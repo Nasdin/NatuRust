@@ -24,6 +24,8 @@ You need a recent [ComfyUI](https://docs.comfy.org/installation/system_requireme
 3. Drag `workflows/01-apply-to-video.json` onto the canvas. Select **Run**. Look in `output/NatuRust` for a five-second MP4 with a moving grid. Turn **show_mesh** off for the rendered fabric. Select **table-base.mp4** for the AI table wipe with centre (0.53, 0.565) and width 660 mm.
 4. To use another shot, choose your own clothed fictional adult in **Load Video**. Adjust **center_x** and **center_y** to the middle of the bodice in the first frame. Use **view_width_mm** to set how wide the frame is at chest depth. Check alignment in mesh mode first.
 
+The starter node uses **400 mL** per side, **none** for support, **1.50** for softness and **1.00** for damping. A kit built in Video Studio carries your chosen fit.
+
 The **motion** menu defaults to **tracked**. Select **bounce**, **lean** or another lab preset to change the simulation drive while keeping the tracking. **rest** shows the source without secondary motion added.
 
 The node returns a batch of RGB images and a CSV string of left and right N3 displacements in millimetres. Its Python adapter runs the same self-contained Rust WebAssembly module as the website. The kit contains no weights or keys.

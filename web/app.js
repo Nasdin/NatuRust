@@ -1,4 +1,4 @@
-import { loadEngine, points, volumes } from "./engine.js";
+import { defaultFit, loadEngine, points, volumes } from "./engine.js";
 import { attachPad } from "./hands.js";
 import { Take } from "./take.js";
 import { Viewer, drawPlot, gapStats } from "./view.js";
@@ -7,10 +7,7 @@ import { attachFilm } from "./film.js";
 
 const byId = (id) => document.getElementById(id);
 const defaults = {
-  volume: 400,
-  condition: "bra",
-  softness: 1,
-  damping: 1,
+  ...defaultFit,
   motion: 6,
   speed: 1,
   mode: matchMedia("(max-width: 640px)").matches ? "solid" : "split",
@@ -72,6 +69,11 @@ const poses = [
   [0, 0, 0],
 ];
 const exercise = (motion) => [0, 7, 8, 9].includes(motion);
+function setOutfit(outfit) {
+  state.outfit = outfit;
+  state.slack = outfit === "dress" ? 1 : outfit === "top" ? 0.45 : 0.08;
+  state.graph = ["tape", "form"].includes(outfit) || exercise(state.motion) ? "motion" : "gap";
+}
 const query = new URLSearchParams(location.search);
 if (location.hash === "#lab" || !location.hash) {
   const motion = [
@@ -87,14 +89,12 @@ if (location.hash === "#lab" || !location.hash) {
     "pushup",
   ].indexOf(query.get("motion"));
   if (motion >= 0) state.motion = motion;
-  if (exercise(motion))
-    Object.assign(state, {
-      frame: "full",
-      outfit: "sports",
-      condition: "sports",
-      slack: 0.08,
-      graph: "motion",
-    });
+  if (exercise(motion)) {
+    state.frame = "full";
+    setOutfit("sports");
+  }
+  const outfit = query.get("outfit");
+  if (["sports", "top", "tape", "form"].includes(outfit)) setOutfit(outfit);
   const frame = query.get("frame");
   if (
     ["beauty", "portrait", "close", "full"].includes(frame) ||
@@ -345,9 +345,7 @@ function setMotion(motion) {
 
 function fitForExercise() {
   if (!state.follow || !exercise(state.motion) || state.outfit !== "dress") return false;
-  state.outfit = "sports";
-  state.condition = "sports";
-  state.slack = 0.08;
+  setOutfit("sports");
   configure();
   return true;
 }
@@ -376,14 +374,12 @@ function bindLab() {
   };
   for (const key of ["frame", "graph", "outfit"])
     byId(key).onchange = (e) => {
-      state[key] = e.target.value;
-      if (key === "frame") viewer.home();
       if (key === "outfit") {
-        const form = ["tape", "form"].includes(state.outfit);
-        state.condition = form ? "none" : state.outfit === "sports" ? "sports" : "bra";
-        state.slack = state.outfit === "dress" ? 1 : state.outfit === "top" ? 0.45 : 0.08;
-        state.graph = form ? "motion" : "gap";
+        setOutfit(e.target.value);
         configure();
+      } else {
+        state[key] = e.target.value;
+        if (key === "frame") viewer.home();
       }
       updateButtons();
     };

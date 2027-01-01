@@ -91,15 +91,44 @@ function clothing(material, tint) {
         vec3 cloth = nrFabric*shade*rib*(1.-seam*.45);
         if (nrStyle<.5) cloth *= mix(1.,.52,1.-smoothstep(1143.,1148.,h));
         if(nrStyle<.5) cloth+=.04*binding;
-        diffuseColor.rgb=mix(diffuseColor.rgb, cloth,coverage);
-        if(nrForm>.5) {
-          diffuseColor.rgb=vec3(.115,.215,.285);
-          if(nrForm>1.5 && f>72.) {
-            vec2 p=vec2(a-77.,h-1205.);
-            float ribbon=min(max(abs(p.x+p.y)-43.,abs(p.x-p.y)-14.),
-                             max(abs(p.x-p.y)-43.,abs(p.x+p.y)-14.));
-            diffuseColor.rgb=mix(diffuseColor.rgb,nrFabric*1.2,1.-smoothstep(-.85,.85,ribbon));
+        float tape = 0.;
+        vec3 dye = nrFabric;
+        if(nrForm>1.5) {
+          // A fired-clay study surface, with a simplified painted head
+          // and graphite leggings. Only the ribbons use the fabric dye.
+          vec3 clay=vec3(.59,.295,.19);
+          // Quantise the head texture into a small painted palette. Keep
+          // highlights in the eyes and the contrast of brows and hair.
+          float tone=dot(diffuseColor.rgb,vec3(.23,.67,.10));
+          vec3 painted=mix(vec3(.037,.018,.023),vec3(.135,.063,.046),smoothstep(.02,.10,tone));
+          painted=mix(painted,vec3(.42,.172,.108),smoothstep(.098,.18,tone));
+          painted=mix(painted,clay,smoothstep(.19,.28,tone));
+          painted=mix(painted,vec3(.78,.49,.36),smoothstep(.44,.59,tone));
+          float neutral=1.-smoothstep(.08,.18,abs(diffuseColor.r-diffuseColor.b));
+          painted=mix(painted,vec3(.86,.77,.68),neutral*smoothstep(.20,.47,tone));
+          vec3 base=mix(clay,painted,smoothstep(1390.,1440.,h));
+          float waist=984.+.0012*min(a*a,26000.);
+          vec3 leggings=vec3(.028,.038,.064)*(1.+.45*smoothstep(waist-26.,waist-24.,h));
+          diffuseColor.rgb=mix(base,leggings,trunk*(1.-smoothstep(waist-1.,waist+1.,h)));
+          if(f>72. && trunk>.5) {
+            // Rest-space coordinates keep the strips attached as the mesh bends.
+            vec2 uv=vec2(a-77.,h-1205.);
+            vec2 p=abs(vec2(uv.x+uv.y,uv.x-uv.y))*.7071;
+            float ribbon=max(max(p.x,p.y)-33.,min(p.x,p.y)-11.);
+            float aa=max(fwidth(ribbon)*.6,.45);
+            tape=1.-smoothstep(-aa,aa,ribbon);
+            float edge=smoothstep(-2.1,-.6,ribbon);
+            float overlap=1.-smoothstep(.2,1.4,abs(p.x-11.));
+            dye=nrFabric*(1.12-.21*overlap-.31*edge)*rib;
+            diffuseColor.rgb=mix(diffuseColor.rgb,dye,tape);
+            // Pick out the narrow selvage of the darkest dye on the navy mesh.
+            float dark=1.-smoothstep(.055,.12,max(max(nrFabric.r,nrFabric.g),nrFabric.b));
+            dye+=dark*vec3(.14,.20,.31)*smoothstep(-3.,-1.,ribbon);
           }
+        } else if(nrForm>.5) {
+          diffuseColor.rgb=vec3(.115,.215,.285);
+        } else {
+          diffuseColor.rgb=mix(diffuseColor.rgb, cloth,coverage);
         }
       `,
         )
@@ -109,7 +138,8 @@ function clothing(material, tint) {
         if(nrNet>.5) {
           float sky = clamp(.5+.5*dot(normal,normalize(vec3(-.28,.52,.84))),0.,1.);
           float edge = pow(1.-abs(normal.z),2.);
-          outgoingLight=vec3(.010,.032,.053)*sky+vec3(.013,.083,.123)*edge;
+          vec3 net=vec3(.010,.032,.053)*sky+vec3(.013,.083,.123)*edge;
+          outgoingLight=mix(net,dye*(.56+.58*sky),tape);
         }
         #include <opaque_fragment>
       `,
@@ -369,7 +399,7 @@ export class Athlete {
       const expand = side * extra * Math.exp(-0.5 * ((center / 63) ** 2 + ((y - 9) / 59) ** 2));
       const xx = x + Math.sign(x) * smooth(Math.abs(x) / 99) * expand * 0.48;
       const yy = y + expand * (0.36 * Math.tanh((y - 9) / 43) - 0.1);
-      // The blue study form is intentionally plain. Fair the ridges of
+      // The study forms are intentionally smooth. Fair the ridges of
       // the baked clothing into a smooth, non-textured training surface.
       const edge =
         smooth((z + 25) / 68) *

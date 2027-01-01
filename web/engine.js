@@ -24,6 +24,14 @@ export const points = [
 ];
 export const volumes = [100, 200, 300, 400, 534.21, 635.07, 743.54, 859.93, 984.55];
 export const conditions = ["none", "bra", "sports", "bikini"];
+// Reset, deep links and generated ComfyUI workflows start with the same fit.
+// Keep native calibration and parity tests at their original unit gains.
+export const defaultFit = Object.freeze({
+  volume: 400,
+  condition: "none",
+  softness: 1.5,
+  damping: 1,
+});
 
 export class Engine {
   constructor(instance, module) {

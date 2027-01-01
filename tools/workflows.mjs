@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
+import { defaultFit } from "../web/engine.js";
 import { framing, directions } from "../web/shots.js";
 import { h3Video, h3Portrait, modelFiles } from "./minimax-workflows.mjs";
 
@@ -85,10 +86,10 @@ function workflow(variant) {
     const opts = {
       fps,
       adult_avatar: true,
-      volume_ml: "400",
-      support: "bra",
-      softness: 1,
-      damping: 1,
+      volume_ml: String(defaultFit.volume),
+      support: defaultFit.condition,
+      softness: defaultFit.softness,
+      damping: defaultFit.damping,
       center_x: u,
       center_y: v,
       view_width_mm: span,

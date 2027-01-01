@@ -269,8 +269,8 @@
         </div>
         <div class="control-panel" id="fitPanel" hidden>
           <div class="range-group">
-            <label for="softness">Softness <output id="softnessOut" for="softness"></output></label
-            ><input id="softness" type="range" min="1" max="2" step="0.01" />
+            <label for="softness">Softness <output id="softnessOut" for="softness">1.50</output></label
+            ><input id="softness" type="range" min="1" max="2" step="0.01" value="1.5" />
           </div>
           <div class="range-group">
             <label for="damping">Damping <output id="dampingOut" for="damping"></output></label
@@ -384,9 +384,8 @@
         <fieldset>
           <legend>Support</legend>
           <div id="conditions" class="choices">
-            <button data-condition="none">None</button
-            ><button data-condition="bra" aria-pressed="true">Bra</button>
-            <button data-condition="sports">Sports</button
+            <button data-condition="none" aria-pressed="true">None</button
+            ><button data-condition="bra">Bra</button> <button data-condition="sports">Sports</button
             ><button data-condition="bikini">Bikini</button>
           </div>
         </fieldset>
@@ -496,9 +495,9 @@
           <fieldset>
             <legend>Support</legend>
             <div class="choices">
-              <button data-support="none">None</button
-              ><button data-support="bra" aria-pressed="true">Bra</button
-              ><button data-support="sports">Sports</button><button data-support="bikini">Bikini</button>
+              <button data-support="none" aria-pressed="true">None</button
+              ><button data-support="bra">Bra</button><button data-support="sports">Sports</button
+              ><button data-support="bikini">Bikini</button>
             </div>
           </fieldset>
           <div class="range-group">
@@ -509,9 +508,9 @@
           </div>
           <div class="range-group">
             <label for="filmSoftness"
-              >Softness <output id="filmSoftnessOut" for="filmSoftness">1.00</output></label
+              >Softness <output id="filmSoftnessOut" for="filmSoftness">1.50</output></label
             >
-            <input id="filmSoftness" type="range" min="1" max="2" step="0.01" value="1" />
+            <input id="filmSoftness" type="range" min="1" max="2" step="0.01" value="1.5" />
           </div>
           <div class="range-group">
             <label for="filmDamping"
@@ -833,9 +832,9 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
         to three seconds of history.
       </p>
       <p>
-        Outfit sets an initial support level. Change Support separately to compare the fits. Exercise
-        motions switch the dress to sportswear for free leg movement. Tape and Mannequin use a smooth
-        study form.
+        Start with Support set to None and Softness at 1.50. Changing outfits or exercises keeps your
+        fit. Exercises switch the dress to sportswear for free leg movement. Tape follows your colour
+        choice on a smooth study form and adds no restraint.
       </p>
       <h3>Make a video</h3>
       <p>

@@ -3,6 +3,7 @@
 // Rows are [height, half-width, front, back].
 import {
   BufferGeometry,
+  Color,
   Float32BufferAttribute,
   Group,
   Mesh,
@@ -169,7 +170,7 @@ const vertexShader = [
 
 const fragmentShader = [
   "varying vec3 n; varying vec2 st; varying vec3 local;",
-  "uniform float wire; uniform float piece; uniform float form; uniform float tip;",
+  "uniform float wire; uniform float piece; uniform float form; uniform float tip; uniform vec3 dye;",
   "float stripe(float x, float w){return 1.-smoothstep(w,w+fwidth(x)*1.1,abs(x));}",
   "void main(){",
   " vec3 N=normalize(n); if(!gl_FrontFacing) N=-N;",
@@ -191,20 +192,22 @@ const fragmentShader = [
   " vec3 color=mix(dark,light,diffuse)+vec3(.16,.20,.23)*gloss;",
   " color*=1.-.46*band; color+=seam*vec3(.15,.22,.23);",
   " color+=vec3(.24,.50,.63)*back+rim*vec3(.30,.55,.62);",
+  " float tape=0.;",
   " if(form>.5){",
   "   color=mix(vec3(.12,.16,.19),vec3(.66,.73,.78),diffuse)+.05*gloss+vec3(.12,.15,.21)*rim;",
+  "   if(form>1.5) color=mix(vec3(.36,.18,.13),vec3(.92,.69,.55),diffuse)+.05*gloss+.12*rim;",
   "   if(form>1.5 && piece<.5){",
   "     vec2 uv=vec2((a-.101)*810., (b-tip)*411.);",
   "     float crossA=max(abs(uv.x+uv.y)*.707-31.,abs(uv.x-uv.y)*.707-10.);",
   "     float crossB=max(abs(uv.x-uv.y)*.707-31.,abs(uv.x+uv.y)*.707-10.);",
-  "     float tape=1.-smoothstep(-.65,.65,min(crossA,crossB));",
-  "     color=mix(color,vec3(.95,.37,.17)*(.37+.62*diffuse),tape);",
+  "     tape=1.-smoothstep(-.65,.65,min(crossA,crossB));",
+  "     color=mix(color,dye*(.64+.44*diffuse),tape);",
   "   }",
   " }",
   " vec2 cells=st*(piece<.5?vec2(64.,32.):vec2(24.,12.));",
   " vec2 lines=abs(fract(cells-.5)-.5)/max(fwidth(cells),vec2(.0001));",
   " float grid=1.-smoothstep(.15,1.,min(lines.x,lines.y));",
-  " color=mix(color,color*.44+vec3(.012,.035,.055)+grid*vec3(.25,.52,.58),wire);",
+  " color=mix(color,color*.44+vec3(.012,.035,.055)+grid*vec3(.25,.52,.58),wire*(1.-.85*tape));",
   " gl_FragColor=vec4(color,1.);",
   "}",
 ].join("\n");
@@ -218,6 +221,7 @@ export class Mannequin {
           wire: { value: 0 },
           piece: { value: kind },
           form: { value: 0 },
+          dye: { value: new Color() },
           tip: { value: (204 + 1000 * rest[0][43]) / 411 },
         },
         vertexShader,
@@ -269,11 +273,13 @@ export class Mannequin {
     deform(this.torso.geometry, this.base, this.bindings, moved);
   }
 
-  wire(enabled, outfit) {
+  wire(enabled, outfit, fabric) {
     this.group.traverse((mesh) => {
       if (!mesh.material) return;
       mesh.material.uniforms.wire.value = enabled ? 1 : 0;
       mesh.material.uniforms.form.value = outfit === "tape" ? 2 : outfit === "form" ? 1 : 0;
+      // This fallback shader writes display-space RGB directly.
+      mesh.material.uniforms.dye.value.set(fabric).convertLinearToSRGB();
     });
   }
 

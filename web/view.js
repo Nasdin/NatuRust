@@ -167,7 +167,7 @@ export class Viewer {
           this.lightStage(settings.lightDirection, settings.elevation);
           dressed.update(this.engine.moved, settings, path, phase, this.engine.gaps);
         } else {
-          this.avatar.wire(mode !== "solid", outfit);
+          this.avatar.wire(mode !== "solid", outfit, settings.fabric);
           this.avatar.update(this.engine.moved);
         }
       }

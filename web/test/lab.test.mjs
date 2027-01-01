@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { Vector3 } from "three";
 import { unzipSync, strFromU8 } from "fflate";
 import { Athlete } from "../athlete.js";
-import { Engine } from "../engine.js";
+import { Engine, defaultFit } from "../engine.js";
 import { loadFigure } from "./figure.mjs";
 import { Paths } from "../stage.js";
 import { Take } from "../take.js";
@@ -15,10 +15,7 @@ const read = (name) => readFile(new URL("../../dist/" + name, import.meta.url));
 const module = await WebAssembly.compile(await read("naturust.wasm"));
 const defaults = {
   motion: 6,
-  volume: 400,
-  condition: "bra",
-  softness: 1,
-  damping: 1,
+  ...defaultFit,
   slack: 1,
   outfit: "dress",
   frame: "beauty",
@@ -40,6 +37,40 @@ function run(engine, n, motion = 3) {
   for (let i = 0; i < n; i++) engine.advance(motion, i);
 }
 const tip = (side) => side[14 * 3 + 2] * 1000;
+
+test("the initial fit matches in both viewers, recordings and all starter nodes", async () => {
+  assert.deepEqual(defaultFit, { volume: 400, condition: "none", softness: 1.5, damping: 1 });
+  const html = (await read("index.html")).toString();
+  for (const id of ["softness", "filmSoftness"]) {
+    assert.match(html, new RegExp(`id="${id}"[^>]*value="1\\.5"`));
+  }
+  for (const group of ["condition", "support"]) {
+    const active = [
+      ...html.matchAll(new RegExp(`data-${group}="([^"]+)"[^>]*aria-pressed="true"`, "g")),
+    ];
+    assert.deepEqual(
+      active.map((m) => m[1]),
+      ["none"],
+    );
+  }
+  const take = new Take(0, defaults);
+  assert.equal(take.initial.softness, 1.5);
+  assert.equal(take.initial.condition, "none");
+  const zip = unzipSync(await read("naturust-comfyui.zip"));
+  const parse = (path) => JSON.parse(strFromU8(zip[path]));
+  let count = 0;
+  for (const path of Object.keys(zip).filter((p) => /^workflows\/0[12]/.test(p))) {
+    const { nodes } = parse(path);
+    const node = nodes.find((n) => n.type === "NatuRustFilm");
+    const { volume_ml, support, softness, damping } = parse(
+      path.replace("workflows/", "workflows/api/"),
+    )[node.id].inputs;
+    assert.deepEqual([volume_ml, support, softness, damping], ["400", "none", 1.5, 1]);
+    assert.deepEqual(node.widgets_values.slice(2, 6), [volume_ml, support, softness, damping]);
+    count++;
+  }
+  assert.equal(count, 4);
+});
 
 test("a pointer tap between frames has a local effect and releases cleanly", () => {
   const e = lab(),
@@ -195,6 +226,26 @@ test("the packaged avatar and fitted cloth move together without changing the in
     else assert.ok(a.garment.mesh.geometry.attributes.position.array.every(Number.isFinite));
   }
   assert.deepEqual(neutral, a.original);
+  a.dispose();
+});
+
+test("tape keeps its swatch through split rendering and outfit changes", async () => {
+  const { scene, animations } = await loadFigure();
+  const a = new Athlete(scene, animations);
+  const e = lab();
+  const { path, phase } = new Paths(e.wasm).at(6, 101);
+  a.fit(e.rest, defaults.volume);
+  for (const fabric of ["#95afcd", "#962348", "#287d82", "#2a3145", "#d7c9ae"]) {
+    for (const outfit of ["sports", "tape"]) {
+      a.update(e.moved, { ...defaults, outfit, fabric }, path, phase, e.gaps);
+      for (const mesh of [true, false]) {
+        a.surface(mesh);
+        assert.equal(a.uniforms.nrNet.value, Number(mesh));
+        assert.equal(a.uniforms.nrForm.value, outfit === "tape" ? 2 : 0);
+        assert.equal("#" + a.uniforms.nrFabric.value.getHexString(), fabric);
+      }
+    }
+  }
   a.dispose();
 });
 

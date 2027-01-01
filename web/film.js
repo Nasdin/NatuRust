@@ -3,7 +3,7 @@ import { attachCalibration } from "./calibrate.js";
 import { clips, filmOptions, filmUrl } from "./shots.js";
 // A reusable Rust instance tracks and renders one film. Its only writable
 // shared region is the RGBA upload buffer. Reacquire views after memory grows.
-import { conditions, volumes } from "./engine.js";
+import { conditions, defaultFit, volumes } from "./engine.js";
 
 const $ = (id) => document.getElementById(id);
 const format = (x) => x.toFixed(2);
@@ -333,7 +333,7 @@ export function attachFilm(lab, settings, changeSettings) {
   };
   $("filmReset").onclick = () => {
     drive.value = "-1";
-    update({ volume: 400, softness: 1, damping: 1, condition: "bra" });
+    update(defaultFit);
   };
   $("filmCsv").onclick = () => {
     if (engine) download(engine.csv(), "naturust-tips.csv");
