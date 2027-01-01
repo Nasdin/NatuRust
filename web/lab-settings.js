@@ -1,6 +1,7 @@
 import { conditions, defaultFit, animationVolumes } from "./engine.js";
 import { study, styles } from "./pattern.js";
 import { motionNames } from "./shots.js";
+import { lightingDefaults, readLights } from "./lighting.js";
 
 export const exercise = (motion) => [0, 7, 8, 9].includes(motion);
 export const slackFor = (outfit) => (outfit === "dress" ? 1 : outfit === "top" ? 0.45 : 0.08);
@@ -42,8 +43,7 @@ export function labSettings({ search = "", hash = "" } = {}, compact = false) {
     outfit: "dress",
     fabric: "#95afcd",
     arms: 24,
-    lightDirection: -32,
-    elevation: 29,
+    ...lightingDefaults,
     follow: true,
     pressure: 24,
     sensitivity: 1,
@@ -59,6 +59,8 @@ export function labSettings({ search = "", hash = "" } = {}, compact = false) {
 
   const query = new URLSearchParams(search);
   if (hash === "#lab" || !hash) {
+    Object.assign(state, readLights(query));
+    if (query.get("tab") === "light") state.tab = "light";
     const motion = motionNames.indexOf(query.get("motion"));
     if (motion >= 0) state.motion = motion;
     const volume = Number(query.get("volume"));

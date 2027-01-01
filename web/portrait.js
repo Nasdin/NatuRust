@@ -27,22 +27,32 @@ export class Portrait {
       const mouth = bell((y - 1467) / 13) * bell(a / 24) * front;
       const noseBridge = bell((y - 1528) / 32) * bell(a / 24) * front;
       const lid = bell((a - 31) / 18) * bell((y - 1536) / 10) * front;
+      // The source head has a flat recess between the lid margins.
+      // Round the centre of the globe and carry its profile up under
+      // the fold. Lash roots sample this same surface after each blink.
+      const eyeY = y - 1536.4 - 0.088 * (a - 32) - 0.21 * Math.sign(u);
+      const eyeX = a - 32;
+      const eye =
+        (1 - smooth((Math.abs(eyeX) - 8) / 9)) * (1 - smooth((Math.abs(eyeY) - 3) / 8)) * front;
+      const globe = 96.58 - 0.157 * eyeX - 0.019 * eyeX * eyeX - 0.034 * eyeY * eyeY;
+      const pad = bell((a - 33) / 15.3) * bell((eyeY + 8.2) / 3.6) * front;
       const chin = bell((y - 1439) / 24) * bell(a / 34) * front;
       // Soften the jaw angle, reduce the brow ridge and lift the cheeks.
       position[k] =
         (x + Math.sign(u) * (5.3 * cheek + 6.55 * jaw - 0.75 * nose) + forehead * (3 - x) * 0.026) /
         1000;
       position[k + 1] = (y + 1.6 * brow - 3.6 * chin - 7 * forehead + 3.31 * mouth + 2.2 * cheek) / 1000;
-      position[k + 2] =
-        (z +
-          6.6 * cheek -
-          4.7 * brow -
-          5.9 * nose -
-          3.2 * noseBridge +
-          3.35 * mouth +
-          2.9 * lid -
-          5 * forehead) /
-        1000;
+      const surface =
+        z +
+        6.6 * cheek -
+        5.5 * brow -
+        5.9 * nose -
+        3.2 * noseBridge +
+        3.35 * mouth +
+        2.9 * lid +
+        1.05 * pad -
+        5 * forehead;
+      position[k + 2] = (surface + (globe - surface) * eye) / 1000;
       if (front > 0 && y > 1430 && y < 1565) {
         const corner = bell((a - 20) / 10) * bell((y - 1467) / 12) * front;
         const lip =

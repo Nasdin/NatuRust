@@ -11,7 +11,7 @@ Live Film runs in your browser. Compare **Original**, **Simulated**, **Tracking 
 ## From the live rig to video
 
 1. Scrub a moving preset such as the [14-second Satin reach](https://nasdin.github.io/NatuRust/?motion=satin&volume=750&view=solid#lab) to pick a starting pose. Press **Play** to resume. Open [the table view](https://nasdin.github.io/NatuRust/?motion=wipe&frame=table&view=split#lab) to frame the hands and cloth. Choose **Close-up** to keep the face and bodice prominent. [Face](https://nasdin.github.io/NatuRust/?motion=walk&outfit=top&frame=face&view=solid#lab) follows the head through pose changes. The two panels render the same pose. The amber segment marks the 15 central neckline samples.
-2. Select **Record 5 s for MiniMax**. Keep the tab visible. Orbit, press, drag and change poses as the timer runs. The lab records simulation samples and camera positions in memory. It uses neither a webcam nor screen capture. A paused model stays still until you interact.
+2. Select **Record 5 s for MiniMax**. Keep the tab visible. Orbit, press, drag and change poses as the timer runs. The lab records simulation samples, light settings and camera positions in memory. It uses neither a webcam nor screen capture. A paused model stays still until you interact.
 3. Review the clean, single-view recording in Video Studio. **Render 5 s guide locally** makes a 576 × 768 MP4 at 30 fps. **Build kit with this pose** makes a ComfyUI project with a 192 × 256 guide at 24 fps, padded with four hold frames for H3. To start over, choose **Use a preset instead** or record again.
 4. Run the [local H3 graph](../comfyui/README.md#minimax-h3-on-your-own-gpu). For an optional paid request, select **MiniMax Cloud**, use your own API key and review the scene direction before submitting. Save the returned task ID so you can resume a job without paying for a second submission. The browser sends the selected portrait, guide and direction to the provider when you submit. Never place a key in the repository or the page URL.
 
@@ -22,6 +22,20 @@ H3 interprets movement from the guide. The public AI samples use a separate LTX 
 The [11-motion comparison](https://nasdin.github.io/NatuRust/motions.mp4) pairs two preset renders at normal speed. To reproduce the Wipe chapter at 0:40, open [Table view](https://nasdin.github.io/NatuRust/?motion=wipe&outfit=top&frame=table&view=solid&fabric=lagoon#lab). Select **Video Studio → Render 5 s guide locally → Download**. Repeat with the [Face camera](https://nasdin.github.io/NatuRust/?motion=wipe&outfit=top&frame=face&view=solid&fabric=lagoon#lab).
 
 Each preset export starts its own solver from the same warm-up and samples it at 30 fps. Align both videos at frame zero. You can compare all 150 frames even if the tab was open for a different length of time. Use **Record 5 s for MiniMax** when you want to keep a particular starting pose, a camera move or a gesture.
+
+## Compare lighting
+
+[Watch the 15-second study](https://nasdin.github.io/NatuRust/skin.mp4) or choose **Guide → Lighting**. Each panel is a local preset render. Open any link below, then choose **Video Studio → Render 5 s guide locally → Download**. Keep the same speed and align frame zero when comparing clips.
+
+| Time | Left | Centre | Right | What to watch |
+| --- | --- | --- | --- | --- |
+| 0–5 s | [Window](https://nasdin.github.io/NatuRust/?motion=walk&outfit=top&frame=face&view=solid&fabric=lagoon&tab=light&light=window&sweep=1&lightDirection=-69&elevation=22#lab) | [Softbox](https://nasdin.github.io/NatuRust/?motion=walk&outfit=top&frame=face&view=solid&fabric=lagoon&tab=light&light=softbox&sweep=1&lightDirection=-69&elevation=22#lab) | [Sunset](https://nasdin.github.io/NatuRust/?motion=walk&outfit=top&frame=face&view=solid&fabric=lagoon&tab=light&light=sunset&sweep=1&lightDirection=-69&elevation=22#lab) | Same walk and Face camera. Watch the light in the eyes and the shadow under the chin. |
+| 5–10 s | [Direct light](https://nasdin.github.io/NatuRust/?motion=turn&outfit=top&frame=face&view=solid&fabric=lagoon&tab=light&light=window&sweep=1&lightDirection=-69&elevation=22&scatter=0&detail=0&lens=0#lab) | [Add scattering](https://nasdin.github.io/NatuRust/?motion=turn&outfit=top&frame=face&view=solid&fabric=lagoon&tab=light&light=window&sweep=1&lightDirection=-69&elevation=22&detail=0&lens=0#lab) | [Add relief and camera finish](https://nasdin.github.io/NatuRust/?motion=turn&outfit=top&frame=face&view=solid&fabric=lagoon&tab=light&light=window&sweep=1&lightDirection=-69&elevation=22#lab) | The same turn under Window. Compare soft shadows and sharp surface reflections. |
+| 10–15 s | [Satin](https://nasdin.github.io/NatuRust/?motion=satin&outfit=dress&frame=beauty&view=solid&fabric=ice%20blue&light=window&tab=light&lightDirection=-69&elevation=22&sweep=1#lab) | [Run](https://nasdin.github.io/NatuRust/?motion=run&outfit=sports&frame=portrait&view=solid&fabric=ruby&light=window&tab=light&lightDirection=-69&elevation=22&sweep=1#lab) | [Wipe](https://nasdin.github.io/NatuRust/?motion=wipe&outfit=top&frame=table&view=solid&fabric=lagoon&light=window&tab=light&lightDirection=-69&elevation=22&sweep=1#lab) | Follow the same light across fabric, shoulders and hands. |
+
+All nine shots use 22° elevation and start at −69°. The orange marker follows the key light to +69° and back. If your system requests reduced motion, turn on **Sweep light** manually. With a paused pose, this moves only the light. Drag **Direction** to stop it.
+
+A preset starts the sweep at the selected angle. When you record a take, the renderer instead replays the light at each captured time, including any manual changes. The customized kit records the starting settings in `SHOT.md` and includes their effect in the guide frames. A video model can change the lighting again.
 
 ## Apply it to a clip
 

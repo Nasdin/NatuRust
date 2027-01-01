@@ -3,6 +3,7 @@
 // displacement returned by the input controller.
 import { Euler, Quaternion, Vector3, OrthographicCamera, PerspectiveCamera } from "three";
 import { rigPath } from "./path.js";
+import { lightingDefaults } from "./lighting.js";
 
 const vec = (...a) => new Vector3(...a);
 const rotation = (...angles) => new Quaternion().setFromEuler(new Euler(...angles, "YXZ"));
@@ -22,8 +23,7 @@ export const physicalKeys = [
   "arms",
   "frame",
   "follow",
-  "lightDirection",
-  "elevation",
+  ...Object.keys(lightingDefaults),
   "lean",
   "turn",
   "tilt",
@@ -32,7 +32,7 @@ export const physicalKeys = [
   "nedo",
 ];
 export function physicalSettings(state) {
-  return Object.fromEntries(physicalKeys.map((k) => [k, state[k]]));
+  return Object.fromEntries(physicalKeys.map((k) => [k, state[k] ?? lightingDefaults[k]]));
 }
 export function readBody(api) {
   return [0, 1, 2].map((i) => api.body_offset(i));

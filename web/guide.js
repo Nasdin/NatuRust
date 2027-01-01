@@ -4,6 +4,7 @@ import { Color, Scene, WebGLRenderer } from "three";
 import { Paths, place, Lenses } from "./stage.js";
 import { Athlete, lightStage } from "./athlete.js";
 import { platform } from "./exercise.js";
+import { lightingAt } from "./lighting.js";
 
 export const width = 576,
   height = 768,
@@ -35,7 +36,7 @@ class FilmRig {
     this.scene.background = new Color(0x243544);
     this.ground = platform();
     this.scene.add(avatar.group, this.ground.group);
-    this.renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    this.renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     this.renderer.setSize(size.width, size.height, false);
     this.light = lightStage(this.scene, this.renderer, this.ground, avatar);
     this.canvas = this.renderer.domElement;
@@ -62,7 +63,7 @@ class FilmRig {
       gaps: this.engine.gaps,
       panel: this.engine.panel,
       contact: this.engine.contact,
-      settings,
+      settings: lightingAt(settings, time),
       body: [0, 0, 0],
     };
   }
@@ -101,9 +102,9 @@ class FilmRig {
     this.avatar.group.quaternion.copy(orientation);
     this.avatar.update(moved, settings, path, phase, gaps, panel, contact);
     aim?.();
-    this.light(settings.lightDirection, settings.elevation, offset);
+    this.light(settings, offset);
     this.avatar.surface(false);
-    this.avatar.render(this.renderer, this.scene, camera);
+    this.avatar.render(this.renderer, this.scene, camera, settings);
   }
 
   dispose() {

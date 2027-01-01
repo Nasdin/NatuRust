@@ -105,20 +105,28 @@ export function hairline(geometry) {
   let seed = 7150182;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   for (const sign of [-1, 1])
-    for (let i = 0; i < 940; i++) {
-      const u = ((i + 0.1 + random() * 0.8) * 103) / 940;
-      const fly = i % 9 === 0,
+    for (let i = 0; i < 1060; i++) {
+      // Below the temple the part turns nearly vertical. Sweep these
+      // strands towards the crown from the lock in front of each ear.
+      const temple = i >= 940;
+      const u = temple ? 102 + random() * 13 : ((i + 0.1 + random() * 0.8) * 103) / 940;
+      const fly = i % 9 === 0 || (temple && i % 5 === 0),
         short = i % 3 === 1;
-      const v =
-        rootAt(u, sign) - (fly ? 7.1 : short ? 3.9 : 1.61) * random() + Math.sin(0.79 * u + sign) * 0.57;
-      const length = short ? 10 + random() * 18 : 35 + random() * 142;
+      const v = temple
+        ? -(15 + random() * (sign < 0 ? 101 : 82))
+        : rootAt(u, sign) -
+          (fly ? 7.1 : short ? 3.9 : 1.61) * random() +
+          Math.sin(0.79 * u + sign) * 0.57;
+      const length = temple ? 44 + random() * 65 : short ? 10 + random() * 18 : 35 + random() * 142;
       const curl = (random() - 0.36) * (fly ? 14 : 4.2);
-      const drift = (0.14 + 0.08 * Math.sin(u * 0.31) + 0.085 * random()) * (1 - u / 111);
-      const height = 0.33 + (fly ? 6.4 : 1.79) * random() ** 2;
+      const drift = temple
+        ? 0.082
+        : (0.14 + 0.08 * Math.sin(u * 0.31) + 0.085 * random()) * (1 - u / 111);
+      const height = 0.33 + (fly ? 8.6 : 1.79) * random() ** 2;
       const width = (fly ? 0.081 : 0.096) + 0.099 * random();
       const tone = 0.0038 + 0.011 * random() ** 3;
       const alpha = fly ? 0.33 : 0.48 + random() * 0.24;
-      const steps = Math.ceil(length / 9) + 3;
+      const steps = Math.ceil(length / (temple ? 6 : 9)) + 3;
       for (let k = 0; k <= steps; k++) {
         const t = k / steps,
           lift = Math.sin(Math.PI * t),

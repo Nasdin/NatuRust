@@ -479,8 +479,21 @@ test("close-up kits preserve the tested first frame, model seed and mask for liv
   const zip = await read("naturust-comfyui.zip");
   for (const take of [null, {}]) {
     const kit = unzipSync(
-      customizeKit(zip, new Uint8Array([1, 2, 3]), { ...defaults, look: "silk", take }),
+      customizeKit(zip, new Uint8Array([1, 2, 3]), {
+        ...defaults,
+        look: "silk",
+        take,
+        lightRig: "softbox",
+        lightDirection: 25,
+        scatter: 0.55,
+        sweep: true,
+        lens: false,
+        exposure: 0.35,
+      }),
     );
+    const shot = strFromU8(kit["SHOT.md"]);
+    assert.match(shot, /Softbox light at 25° and 29° elevation with a five-second sweep/);
+    assert.match(shot, /scattering 55%, surface detail 100%, exposure 0.35 EV, camera finish off/);
     const api = (name) => JSON.parse(strFromU8(kit["workflows/api/" + name + ".json"]));
     const h3 = api("03-minimax-h3-reference");
     const ltx = api("02-portrait-to-video");

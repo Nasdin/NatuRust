@@ -212,7 +212,7 @@ export class Viewer {
             this.engine.contact,
           );
           aim?.();
-          this.lightStage(settings.lightDirection, settings.elevation, offset);
+          this.lightStage(settings, offset);
         } else {
           this.avatar.wire(mode !== "solid", outfit, settings.fabric);
           this.avatar.update(this.engine.moved);
@@ -228,7 +228,7 @@ export class Viewer {
           );
         renderer.setViewport(i * panel, 0, panel, h);
         if (split) renderer.setScissor(i * panel, 0, panel, h);
-        if (dressed) dressed.render(renderer, this.scene, camera);
+        if (dressed) dressed.render(renderer, this.scene, camera, settings);
         else renderer.render(this.scene, camera);
       }
     }

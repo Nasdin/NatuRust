@@ -1,5 +1,5 @@
-import { Matrix3, Vector3 } from "three";
-import { skinField } from "./dermis.js";
+import { Color, Matrix3, Vector3 } from "three";
+import { skinField, skinSlopes } from "./dermis.js";
 import { skyVisibility } from "./occlusion.js";
 import { relief, skinFunctions, skinColour, skinNormal, skinLight } from "./skin.js";
 
@@ -9,6 +9,8 @@ import { relief, skinFunctions, skinColour, skinNormal, skinLight } from "./skin
 const surface = `
   uniform float nrForm;
   uniform float nrNet;
+  uniform sampler2D nrField;
+  uniform float nrDetail;
   varying vec3 nrBlend;
   varying vec4 nrZonesV;
   varying float nrTravel;
@@ -25,6 +27,12 @@ export function clothing(material, tint, lighting) {
   const uniforms = {
     ...lighting,
     nrField: { value: skinField() },
+    nrSlopes: { value: skinSlopes() },
+    nrDetail: { value: 1 },
+    nrScatter: { value: 1 },
+    nrSourceSize: { value: 0.009 },
+    nrCeiling: { value: new Color() },
+    nrFloor: { value: new Color() },
     nrFabric: { value: tint },
     nrStyle: { value: 0 },
     nrPlane: { value: 0 },
@@ -99,7 +107,9 @@ export function clothing(material, tint, lighting) {
         float coverage=0.;
         float tape = 0.;
         float nrWetness=0., nrRoughness=.6,nrHead=0.,nrRelief=0.,nrFuzz=1.;
-        float occlusion=0., groove=0.;
+        vec3 nrSlope=vec3(0.);
+        vec3 nrFinishParams=vec3(.26,.25,0.);
+        float occlusion=0., groove=0., nrWater=0.;
         vec4 nrEye=vec4(0.);
         vec3 dye = nrFabric;
         if(nrForm>.5) {

@@ -11,7 +11,7 @@ import {
 
 const size = 512,
   mask = size - 1;
-let pixels;
+let pixels, slopes;
 function microstructure() {
   const bytes = new Uint8ClampedArray(size * size * 4);
   let state = 40131;
@@ -87,9 +87,8 @@ function microstructure() {
   return new Uint8Array(bytes.buffer);
 }
 
-export function skinField() {
-  pixels ??= microstructure();
-  const texture = new DataTexture(pixels, size, size);
+function tile(bytes) {
+  const texture = new DataTexture(bytes, size, size);
   texture.wrapS = texture.wrapT = RepeatWrapping;
   texture.generateMipmaps = true;
   texture.minFilter = LinearMipmapLinearFilter;
@@ -97,6 +96,38 @@ export function skinField() {
   texture.anisotropy = 2;
   texture.needsUpdate = true;
   return texture;
+}
+
+export function skinField() {
+  pixels ??= microstructure();
+  return tile(pixels);
+}
+
+// Bake the two signed derivatives of the height tile before mipmapping.
+// A distant pore has no resolvable direction, but it still broadens a
+// highlight. Store E[dx² + dy²] so the shader can recover that variance.
+// The last channel represents small islands of oil on the raised surface.
+export function skinSlopes() {
+  if (!slopes) {
+    pixels ??= microstructure();
+    const out = new Uint8ClampedArray(pixels.length);
+    for (let y = 0; y < size; ++y) {
+      const row = y * size;
+      const below = ((y - 1) & mask) * size;
+      const above = ((y + 1) & mask) * size;
+      for (let x = 0; x < size; ++x) {
+        const k = 4 * (row + x);
+        const dx = pixels[4 * (row + ((x + 1) & mask))] - pixels[4 * (row + ((x - 1) & mask))];
+        const dy = pixels[4 * (above + x)] - pixels[4 * (below + x)];
+        out[k] = 128 + dx;
+        out[k + 1] = 128 + dy;
+        out[k + 2] = (dx * dx + dy * dy) / 64;
+        out[k + 3] = 120 + 0.67 * (pixels[k] - 128) + 1.25 * (pixels[k + 3] - 140);
+      }
+    }
+    slopes = new Uint8Array(out.buffer);
+  }
+  return tile(slopes);
 }
 
 const bell = (x) => Math.exp(-x * x);

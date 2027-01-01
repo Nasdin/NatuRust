@@ -1047,6 +1047,12 @@ dialog {
   max-width: 100%;
   margin-bottom: 12px;
 }
+@media (max-width: 405px) {
+  #guide .view-buttons button {
+    padding: 8px 6px;
+    font-size: 11px;
+  }
+}
 #guide video {
   display: block;
   background: var(--inset);
@@ -1753,6 +1759,7 @@ dialog p {
   line-height: 1.5;
 }
 #labTabs {
+  grid-template-columns: 1.24fr 0.74fr 0.93fr 1.04fr 1fr;
   border: 1px solid var(--line);
 }
 #labTabs button {
@@ -1806,12 +1813,6 @@ dialog p {
   background:
     var(--grid) left/50% 100% no-repeat,
     var(--studio) right/50% 100% no-repeat;
-}
-/* Keep the split labels and point overlay above the soft lens falloff. */
-.stage.satin-camera #overlay {
-  background:
-    linear-gradient(0deg, #030b1585, transparent 16%),
-    radial-gradient(ellipse at center, transparent 47%, #07132332 99%);
 }
 .stage.satin-camera::before,
 .stage.satin-camera::after {
@@ -1903,17 +1904,73 @@ dialog p {
 .swatch:hover {
   filter: brightness(1.22);
 }
-.lighting {
-  color: var(--soft);
+#lightPanel,
+#skinControls {
+  gap: 11px;
+}
+#skinControls {
+  display: flex;
+  flex-direction: column;
+}
+.light-set {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  background: none;
+  padding: 0;
+}
+.light-set button {
+  flex-direction: column;
+  gap: 7px;
+  padding: 5px 5px 8px;
+  background: var(--side);
+  border: 1px solid var(--line);
   font-size: 12px;
 }
-.lighting > div {
-  margin: 13px 0;
+.light-set button::before {
+  content: "";
+  width: 100%;
+  height: 25px;
+  border-radius: 4px;
+  background: linear-gradient(114deg, #2d4556, #a4bfc8 42%, #698791 56%, #415563);
 }
-.lighting summary {
-  cursor: pointer;
-  display: list-item;
-  font-weight: 650;
+.light-set button[data-light-rig="softbox"]::before {
+  background: radial-gradient(ellipse at 52% 32%, #b8b3c0 2%, #7d777f 41%, #393641 87%);
+}
+.light-set button[data-light-rig="sunset"]::before {
+  background: linear-gradient(114deg, #b46b4a, #f4bc8c 22%, #af695c 42%, #593d4a 66%, #29253c);
+}
+.light-angles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+#lightPanel .range-group output {
+  font-size: 12px;
+}
+#lightPanel .range-group label {
+  gap: 4px;
+  font-size: 12px;
+}
+#lightPanel .range-group input {
+  margin-top: 2px;
+}
+.light-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.light-actions .toggle {
+  gap: 10px;
+}
+#restoreLight {
+  font-size: 12px;
+  padding: 0;
+}
+@media (max-width: 360px) {
+  .light-angles {
+    gap: 10px;
+  }
 }
 .send-actions {
   margin-top: auto;

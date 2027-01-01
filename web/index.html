@@ -272,6 +272,7 @@
           ><button data-tab="fit" aria-controls="fitPanel">Fit</button
           ><button data-tab="pose" aria-controls="posePanel">Pose</button
           ><button data-tab="touch" aria-controls="touchPanel">Touch</button>
+          <button data-tab="light" aria-controls="lightPanel">Light</button>
         </div>
         <div class="control-panel" id="motionPanel">
           <div id="motions" class="choices motion-choices" role="group" aria-label="Motion">
@@ -360,6 +361,57 @@
             ><input id="arms" type="range" min="6" max="145" step="1" />
           </div>
         </div>
+        <div class="control-panel" id="lightPanel" hidden>
+          <div class="choices light-set" role="group" aria-label="Studio lighting">
+            <button data-light-rig="window">Window</button>
+            <button data-light-rig="softbox">Softbox</button>
+            <button data-light-rig="sunset">Sunset</button>
+          </div>
+          <div class="light-angles">
+            <div class="range-group">
+              <label for="lightDirection"
+                >Direction <output id="lightDirectionOut" for="lightDirection"></output
+              ></label>
+              <input id="lightDirection" type="range" min="-180" max="180" step="1" />
+            </div>
+            <div class="range-group">
+              <label for="elevation"
+                >Elevation <output id="elevationOut" for="elevation"></output
+              ></label>
+              <input id="elevation" type="range" min="-30" max="90" step="1" />
+            </div>
+          </div>
+          <div id="skinControls">
+            <div class="range-group">
+              <label for="scatter"
+                >Subsurface scattering <output id="scatterOut" for="scatter"></output
+              ></label>
+              <input id="scatter" type="range" min="0" max="1.5" step="0.05" />
+            </div>
+            <div class="range-group">
+              <label for="detail">Skin detail <output id="detailOut" for="detail"></output></label>
+              <input id="detail" type="range" min="0" max="1.5" step="0.05" />
+            </div>
+            <div class="range-group">
+              <label for="exposure">Exposure <output id="exposureOut" for="exposure"></output></label>
+              <input id="exposure" type="range" min="-1.5" max="1.5" step="0.05" />
+            </div>
+            <label
+              class="toggle"
+              title="Soft focus away from the subject, highlight roll-off, grain and lens falloff"
+              >Camera finish<input id="lens" type="checkbox" /><span></span
+            ></label>
+          </div>
+          <p id="lightHelp" hidden></p>
+          <div class="light-actions">
+            <label
+              class="toggle"
+              title="Move the light in a five-second loop, even while the pose is paused"
+              >Sweep light<input id="sweep" type="checkbox" /><span></span
+            ></label>
+            <button id="restoreLight" type="button" class="text-btn">Reset lighting</button>
+          </div>
+        </div>
         <div class="control-panel" id="touchPanel" hidden>
           <p>
             Press and drag either side, or use two fingers to squeeze. Drag the pad to shake the model.
@@ -444,18 +496,6 @@
           </div>
         </fieldset>
 
-        <details class="lighting">
-          <summary>Studio lighting</summary>
-          <div class="range-group">
-            <label for="lightDirection"
-              >Direction <output id="lightDirectionOut" for="lightDirection"></output></label
-            ><input id="lightDirection" type="range" min="-180" max="180" step="1" />
-          </div>
-          <div class="range-group">
-            <label for="elevation">Elevation <output id="elevationOut" for="elevation"></output></label
-            ><input id="elevation" type="range" min="-30" max="90" step="1" />
-          </div>
-        </details>
         <div class="send-actions">
           <button class="primary" id="captureTake">
             <svg><use href="#i-record" /></svg><span>Record 5 s for MiniMax</span>
@@ -1017,6 +1057,7 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
       <div class="view-buttons" role="group" aria-label="Guide video">
         <button aria-controls="tourPanel" aria-pressed="true">Walkthrough</button>
         <button aria-controls="comparisonPanel" aria-pressed="false">All 11 motions</button>
+        <button aria-controls="lightingFilm" aria-pressed="false">Lighting</button>
       </div>
       <section id="tourPanel">
         <video
@@ -1065,6 +1106,22 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
         </p>
         <p role="status" hidden></p>
       </section>
+      <section id="lightingFilm" hidden>
+        <video
+          controls
+          playsinline
+          muted
+          preload="none"
+          data-poster-src="./skin.jpg"
+          aria-label="Three studio lights, skin shading and the same light on three motions"
+        >
+          <track kind="captions" src="./skin.vtt" srclang="en" label="English" />
+        </video>
+        <p class="walkthrough-links">
+          <span>Lighting study · 15 s</span>
+          <a download href="./skin.mp4">Download MP4</a>
+        </p>
+      </section>
       <h3>Explore the simulation</h3>
       <p>
         In Touch, press and drag either side. Hold both with two fingers to squeeze. Drag the body to
@@ -1083,8 +1140,13 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
         Start with Support set to None and Softness at 1.50. Try Run or Jump in the same outfit.
         Selecting Satin restores the dress. Mannequin shows the bare clay study. Tape adds two coloured
         crosses at the N3 landmarks. Both use the same fitted surface. Every motion drives the same body,
-        soft tissue and garment. Choose Face to follow the head across motions. Open Studio lighting to
-        inspect the skin from head to toe.
+        soft tissue and garment. Choose Face to follow the head across motions.
+      </p>
+      <p>
+        In Light, choose Window, Softbox or Sunset. Pause the pose and turn on Sweep light. The light
+        travels from side to side every five seconds. Drag Direction to stop the sweep. Try lowering
+        Subsurface scattering to see how shadows change. Turn off Camera finish for a sharper view.
+        Record a take to keep the light changes and camera moves.
       </p>
       <p>
         In Fit, enable Motion map. Travel measures movement in millimetres before the skeleton rotates.

@@ -7,7 +7,8 @@ import {
   RepeatWrapping,
   LinearMipmapLinearFilter,
 } from "three";
-import { skinField, skinZones } from "../dermis.js";
+import { skinField, skinSlopes, skinZones } from "../dermis.js";
+import { diffusionProfile } from "../diffusion.js";
 import { posedNormals } from "../normals.js";
 
 test("relief, pigment, colour and roughness share a reproducible mipmapped rest tile", () => {
@@ -26,6 +27,57 @@ test("relief, pigment, colour and roughness share a reproducible mipmapped rest 
   a.dispose();
   assert.equal(b.image.data.byteLength, 512 * 512 * 4);
   b.dispose();
+});
+
+test("pore derivatives wrap at the tile edges and preserve unresolved highlight variance", () => {
+  const tile = skinField(),
+    slopes = skinSlopes();
+  const { width: w, height: h, data: p } = tile.image;
+  const s = slopes.image.data;
+  assert.equal(slopes.minFilter, LinearMipmapLinearFilter);
+  assert.equal(slopes.wrapS, RepeatWrapping);
+  assert.equal(slopes.wrapT, RepeatWrapping);
+  assert.ok(slopes.generateMipmaps);
+  const at = (x, y) => p[4 * (((y + h) % h) * w + ((x + w) % w))];
+  const byte = (x) => Math.max(0, Math.min(255, x));
+  let meanX = 0,
+    meanY = 0,
+    energy = 0;
+  const oil = new Set();
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = 4 * (y * w + x);
+      const dx = at(x + 1, y) - at(x - 1, y),
+        dy = at(x, y + 1) - at(x, y - 1);
+      if (x === 0 || x === w - 1 || y === 0 || y === h - 1 || i % 277 === 0) {
+        assert.equal(s[i], byte(128 + dx));
+        assert.equal(s[i + 1], byte(128 + dy));
+        assert.ok(Math.abs(s[i + 2] - byte((dx * dx + dy * dy) / 64)) <= 0.5);
+      }
+      meanX += s[i] - 128;
+      meanY += s[i + 1] - 128;
+      energy += s[i + 2] * 64;
+      oil.add(s[i + 3]);
+    }
+  const count = w * h;
+  // At the final mip, a flat mean slope must still scatter a highlight.
+  assert.ok(Math.hypot(meanX, meanY) / count < 0.04);
+  assert.ok(energy / count > 100 && oil.size > 160);
+  slopes.dispose();
+  tile.dispose();
+});
+
+test("diffusion preserves uniform irradiance and carries red furthest", () => {
+  const profiles = [1.32, 0.56, 0.28].map(diffusionProfile);
+  for (const weights of profiles) {
+    assert.equal(weights.length, 4);
+    assert.ok(weights.every((x) => x > 0 && x < 1));
+    assert.ok(Math.abs(weights.reduce((x, y) => x + y) - 1) < 1e-12);
+  }
+  for (let i = 1; i <= 3; i++) {
+    const [red, green, blue] = profiles.map((w) => w.slice(i).reduce((a, b) => a + b));
+    assert.ok(red > green && green > blue);
+  }
 });
 
 test("the same body material distinguishes the face, ear, shoulder, elbow, wrist, hand, knee and foot", () => {

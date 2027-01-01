@@ -258,6 +258,9 @@ test("every static preview and download resolves in the built site", async () =>
     "motions.mp4",
     "motions.vtt",
     "motions.jpg",
+    "skin.mp4",
+    "skin.jpg",
+    "skin.vtt",
     "silk.png",
   ])
     assert.ok(refs.has(path), path);
@@ -286,6 +289,7 @@ async function videoInfo(data) {
 for (const [name, fps] of [
   ["walkthrough", 24],
   ["motions", 30],
+  ["skin", 30],
 ]) {
   test(`${name} has a complete video track and matching English captions`, async () => {
     const file = (ext) => new URL(`../dist/${name}.${ext}`, import.meta.url);
@@ -310,6 +314,11 @@ for (const [name, fps] of [
       last = end;
     }
     assert.ok(Math.abs(duration - last) < 0.001);
+    if (name === "skin") {
+      assert.equal(duration, 15);
+      assert.equal(chapters.length, 3);
+      assert.equal(video.width * 9, video.height * 16);
+    }
     if (name === "motions") {
       assert.equal(duration, 55);
       assert.equal(chapters.length, 11);

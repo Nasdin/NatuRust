@@ -16,7 +16,9 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { skinZones } from "./dermis.js";
 import { keyDepthRange } from "./skin.js";
+import { lightingDefaults, lights } from "./lighting.js";
 import { Diffusion } from "./diffusion.js";
+import { StudioCamera } from "./optics.js";
 import { SkyVisibility } from "./occlusion.js";
 import { clothing } from "./material.js";
 import { palmFrame } from "./palm.js";
@@ -55,7 +57,7 @@ export function lightStage(scene, renderer, ground, actor) {
     );
     throw new Error("The 3D material could not load. Reload the page or try a browser with WebGL 2.");
   };
-  const key = new DirectionalLight(0xfff2e9, 2.46);
+  const key = new DirectionalLight();
   // Keep shadow detail in close-ups. The full shot must include the feet.
   // Split view shares a single depth pass across both viewports.
   renderer.shadowMap.enabled = true;
@@ -77,14 +79,35 @@ export function lightStage(scene, renderer, ground, actor) {
   key.shadow.bias = -0.00025;
   key.shadow.intensity = 0.79;
   scene.add(key.target);
-  const rim = new DirectionalLight(0xc1dfff, 2.65);
-  rim.position.set(485, 355, -510);
-  const fill = new DirectionalLight(0xe0eaff, 0.76);
-  fill.position.set(230, 56, 195);
-  scene.add(new HemisphereLight(0xfff8ef, 0xaba6bb, 1.86), key, rim, fill);
+  const rim = new DirectionalLight();
+  const fill = new DirectionalLight();
+  const sky = new HemisphereLight();
+  scene.add(sky, key, rim, fill);
   const focus = new Vector3();
-  return (azimuth, elevation, chest) => {
+  const setLight = (light, [tint, power]) => {
+    light.color.setHex(tint);
+    light.intensity = power;
+  };
+  return (
+    {
+      lightRig,
+      lightDirection = lightingDefaults.lightDirection,
+      elevation = lightingDefaults.elevation,
+    },
+    chest,
+  ) => {
     contacts();
+    const rig = lights[lightRig] ?? lights.window;
+    setLight(key, rig.key);
+    setLight(fill, rig.fill);
+    setLight(rim, rig.rim);
+    sky.color.setHex(rig.sky);
+    sky.groundColor.setHex(rig.floor);
+    sky.intensity = rig.ambient;
+    const { nrCeiling, nrFloor, nrSourceSize } = actor.uniforms;
+    nrCeiling.value.copy(sky.color).multiplyScalar(rig.ambient * 0.136);
+    nrFloor.value.copy(sky.groundColor).multiplyScalar(rig.ambient * 0.102);
+    nrSourceSize.value = rig.sourceSize;
     const full = ground.group.visible && ground.side.visible;
     const zoom = full ? 0.555 : 1;
     if (key.shadow.camera.zoom !== zoom) {
@@ -93,13 +116,20 @@ export function lightStage(scene, renderer, ground, actor) {
     }
     if (full) focus.set(0, -457, 0).applyQuaternion(ground.group.quaternion).add(ground.group.position);
     else focus.copy(chest);
-    const az = azimuth * toRad,
+    const az = lightDirection * toRad,
       el = elevation * toRad;
+    // Wall bounce comes from across the room. Moving the key to the
+    // right brings the return light and rim around to the other side.
+    const opposite = -Math.sin(az) * Math.cos(el);
+    fill.position.set(1.1 * opposite, 0.18 - 0.21 * Math.sin(el), 0.68);
+    rim.position.set(1.57 * opposite, 0.52 + 0.26 * Math.sin(el), -0.92);
+    key.shadow.radius = (3.7 + 185 * rig.sourceSize) * zoom;
     key.target.position.copy(focus);
     key.position
       .set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el))
       .multiplyScalar(2200)
       .add(focus);
+    actor.optics.direction(key.position, focus);
     renderer.shadowMap.needsUpdate = true;
   };
 }
@@ -175,6 +205,7 @@ export class Athlete {
     this.refreshNormals = posedNormals(mesh);
     this.tint = new Color("#167f86");
     this.diffusion = new Diffusion();
+    this.optics = new StudioCamera();
     this.sky = new SkyVisibility(mesh);
     this.uniforms = clothing(mesh.material, this.tint, {
       nrBlocker: this.sky.uniform,
@@ -275,15 +306,21 @@ export class Athlete {
     this.skirt.grid.value = layer;
   }
 
-  render(renderer, scene, camera) {
+  render(renderer, scene, camera, settings) {
     const { nrForm, nrNet } = this.uniforms;
-    if (!nrForm.value && !nrNet.value) this.sky.update(camera);
-    this.diffusion.render(renderer, scene, camera, !nrForm.value && !nrNet.value);
+    if (nrForm.value || nrNet.value) {
+      renderer.render(scene, camera);
+      return;
+    }
+    this.sky.update(camera);
+    this.optics.render(renderer, scene, camera, this, settings);
   }
 
   dispose() {
+    this.optics.dispose();
     this.diffusion.dispose();
     this.uniforms.nrField.value.dispose();
+    this.uniforms.nrSlopes.value.dispose();
     this.garment?.dispose();
     this.group.removeFromParent();
     this.group.traverse((obj) => {
@@ -299,6 +336,8 @@ export class Athlete {
 
   update(moved, settings, pose, phase, gaps, panel, { pressing = false, plane = 0, response } = {}) {
     const { outfit, fabric, arms, motion, follow, slack = 1 } = settings;
+    this.uniforms.nrDetail.value = settings.detail ?? 1;
+    this.uniforms.nrScatter.value = settings.scatter ?? 1;
     const positions = this.mesh.geometry.attributes.position.array;
     positions.set(this.base);
     let row;

@@ -1,6 +1,7 @@
 // Pure, local customization. The package never needs any cloud credentials.
 import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
 import { action } from "./minimax.js";
+import { shotLighting } from "./lighting.js";
 
 import { framing, references, directions } from "./shots.js";
 const outfits = {
@@ -15,7 +16,20 @@ const outfits = {
 export function customizeKit(
   bytes,
   guide,
-  { look, motion, volume, condition, softness, damping, speed, take, nedo = true, slack, outfit: cut },
+  {
+    look,
+    motion,
+    volume,
+    condition,
+    softness,
+    damping,
+    speed,
+    take,
+    nedo = true,
+    slack,
+    outfit: cut,
+    ...settings
+  },
   jpeg,
 ) {
   if (!Object.hasOwn(framing, look) || !Number.isInteger(motion) || !action[motion])
@@ -141,6 +155,8 @@ export function customizeKit(
       "The H3 guide has 120 motion frames plus four repeated frames. A video model can change the movement. Inspect its result before adding extra motion in workflow 01.",
       "",
       "## Initial guide settings",
+      "",
+      shotLighting(settings),
       "",
       "NeDO refinement " +
         (nedo ? "on" : "off") +

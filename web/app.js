@@ -3,6 +3,7 @@ import { loadEngine, points, animationVolumes } from "./engine.js";
 import { attachPad, zoomAt } from "./hands.js";
 import { study } from "./pattern.js";
 import { dress, exercise, initialShot, labSettings } from "./lab-settings.js";
+import { lightingAt, lightingDefaults } from "./lighting.js";
 import { Take } from "./take.js";
 import { Viewer, drawPlot } from "./view.js";
 import { Timeline, appendSample } from "./timeline.js";
@@ -36,13 +37,28 @@ async function openValidation() {
   }
 }
 let playing = !reduced.matches;
+if (reduced.matches) state.sweep = false;
+let lightTime = 0;
 let stepIndex = 0,
   elapsed = 0,
   playbackTime = 0,
   debt = 0,
   previousTime = 0;
 let previousView, releasePad, take;
-const groups = ["motion", "speed", "mode", "condition", "outfit", "tab", "tool", "fabric", "metric"];
+const groups = [
+  "motion",
+  "speed",
+  "mode",
+  "condition",
+  "outfit",
+  "tab",
+  "tool",
+  "fabric",
+  "metric",
+  "lightRig",
+];
+const buttons = (name) =>
+  document.querySelectorAll(name === "lightRig" ? "[data-light-rig]" : "[data-" + name + "]");
 const sliders = [
   "volume",
   "softness",
@@ -50,6 +66,9 @@ const sliders = [
   "arms",
   "lightDirection",
   "elevation",
+  "scatter",
+  "detail",
+  "exposure",
   "lean",
   "turn",
   "tilt",
@@ -57,7 +76,7 @@ const sliders = [
   "sensitivity",
   "slack",
 ];
-const toggles = ["markers", "trails", "follow", "nedo", "motionMap"];
+const toggles = ["markers", "trails", "follow", "nedo", "motionMap", "lens", "sweep"];
 const angles = ["lean", "turn", "tilt", "arms", "lightDirection", "elevation"];
 const poses = [
   [0, 0, 0],
@@ -89,9 +108,36 @@ function report(error) {
   console.error(error);
 }
 
+function usesLighting() {
+  return (
+    viewer.mode !== "points" && (state.mode === "split" || (state.mode === "solid" && !state.motionMap))
+  );
+}
+
+function sliderLabel(name, value) {
+  if (name === "volume") return value + " mL";
+  if (name === "pressure") return value + " mm";
+  if (angles.includes(name)) return value + "°";
+  if (name === "exposure") return (value > 0 ? "+" : "") + value.toFixed(2) + " EV";
+  if (["slack", "detail", "scatter"].includes(name)) return Math.round(value * 100) + "%";
+  return value.toFixed(2) + (name === "sensitivity" ? "×" : "");
+}
+
+function showSlider(name, value) {
+  const input = byId(name);
+  input.value = name === "volume" ? animationVolumes.indexOf(value) : value;
+  const text = sliderLabel(name, value);
+  byId(name + "Out").value = text;
+  input.setAttribute("aria-valuetext", text);
+  input.style.setProperty(
+    "--progress",
+    (100 * (Number(input.value) - Number(input.min))) / (Number(input.max) - Number(input.min)) + "%",
+  );
+}
+
 function updateButtons() {
   for (const name of groups) {
-    for (const button of document.querySelectorAll("[data-" + name + "]")) {
+    for (const button of buttons(name)) {
       const value = button.dataset[name];
       button.setAttribute(
         "aria-pressed",
@@ -100,25 +146,9 @@ function updateButtons() {
     }
   }
   for (const name of sliders) {
-    const input = byId(name);
-    input.value = name === "volume" ? animationVolumes.indexOf(state[name]) : state[name];
-    const value = state[name];
-    const text =
-      name === "volume"
-        ? value + " mL"
-        : name === "pressure"
-          ? value + " mm"
-          : angles.includes(name)
-            ? value + "°"
-            : name === "slack"
-              ? Math.round(value * 100) + "%"
-              : value.toFixed(2) + (name === "sensitivity" ? "×" : "");
-    byId(name + "Out").value = text;
-    input.setAttribute("aria-valuetext", text);
-    input.style.setProperty(
-      "--progress",
-      (100 * (Number(input.value) - Number(input.min))) / (Number(input.max) - Number(input.min)) + "%",
-    );
+    const value =
+      name === "lightDirection" ? Math.round(lightingAt(state, lightTime).lightDirection) : state[name];
+    showSlider(name, value);
   }
   for (const name of toggles) byId(name).checked = state[name];
   byId("motionMap").disabled = state.mode === "points" || viewer?.mode === "points";
@@ -160,6 +190,19 @@ function updateButtons() {
     );
   }
   const form = Boolean(study(state.outfit));
+  const pointsOnly = viewer.mode === "points";
+  const lit = usesLighting();
+  const canShade = lit && !form;
+  for (const group of document.querySelectorAll("#lightPanel > div")) group.hidden = !lit;
+  byId("skinControls").hidden = !canShade;
+  byId("lightHelp").hidden = canShade;
+  byId("lightHelp").textContent = pointsOnly
+    ? "Lighting requires WebGL 2. The motion points and measurements still work here."
+    : lit
+      ? "Choose a fabric outfit to inspect skin and camera effects."
+      : state.motionMap && state.mode !== "points"
+        ? "Choose Split to light the figure beside the motion map."
+        : "Choose Solid or Split above the viewer to adjust the light.";
   byId("formInfo").hidden = !form;
   byId("formInfo").textContent =
     state.outfit === "form"
@@ -240,14 +283,19 @@ function draw(time) {
   }
   try {
     const active = playing || engine.wasm.interacting();
+    const delta = Math.min(0.25, Math.max(0, (time - previousTime) / 1000));
     if (active) {
       const dt = engine.wasm.interval(playing ? state.motion : 3);
-      debt += Math.min(0.25, Math.max(0, (time - previousTime) / 1000)) * state.speed;
+      debt += delta * state.speed;
       while (debt >= dt) {
         advance(dt, !playing);
         debt -= dt;
       }
     }
+    if (state.sweep && usesLighting()) lightTime += delta;
+    const frame = lightingAt(state, lightTime);
+    if (state.sweep && Math.round(frame.lightDirection) !== byId("lightDirection").valueAsNumber)
+      showSlider("lightDirection", Math.round(frame.lightDirection));
     previousTime = time;
     // Avoid rebuilding mesh normals and redrawing a stationary chart on every
     // refresh while paused. Camera, selection and resize changes still draw.
@@ -255,7 +303,7 @@ function draw(time) {
       active || take
         ? null
         : [
-            JSON.stringify(state),
+            JSON.stringify(frame),
             viewer.yaw,
             viewer.pitch,
             viewer.zoom,
@@ -272,10 +320,10 @@ function draw(time) {
       return;
     }
     previousView = signature;
-    viewer.draw(state, history, stepIndex, playbackTime);
+    viewer.draw(frame, history, stepIndex, playbackTime);
     showTime();
     if (take && viewer.athlete) {
-      const remaining = take.capture(time, state, viewer);
+      const remaining = take.capture(time, frame, viewer);
       byId("recordTimer").textContent = "● REC  " + remaining.toFixed(1) + " s";
       if (remaining <= 0) {
         const finished = take;
@@ -397,7 +445,7 @@ function bindLab() {
     }
     if (!viewer.athlete) return;
     if (byId("lab").hidden || take) return;
-    take = new Take(performance.now(), state);
+    take = new Take(performance.now(), lightingAt(state, lightTime));
     byId("recordTimer").hidden = false;
     byId("captureTake").dataset.busy = "true";
     byId("captureTake").querySelector("span").textContent = "Cancel recording";
@@ -427,7 +475,7 @@ function bindLab() {
       updateButtons();
     };
   for (const name of groups) {
-    for (const button of document.querySelectorAll("[data-" + name + "]")) {
+    for (const button of buttons(name)) {
       button.onclick = () => {
         const value = button.dataset[name];
         const next = typeof state[name] === "number" ? Number(value) : value;
@@ -451,6 +499,7 @@ function bindLab() {
   for (const name of sliders) {
     byId(name).oninput = (e) => {
       const v = Number(e.target.value);
+      if (name === "lightDirection") state.sweep = false;
       state[name] = name === "volume" ? animationVolumes[v] : v;
       if (name === "volume") configure(true);
       else if (name === "arms") engine.armPose(state);
@@ -462,6 +511,10 @@ function bindLab() {
   }
   for (const name of toggles)
     byId(name).onchange = (e) => {
+      if (name === "sweep") {
+        state.lightDirection = Math.round(lightingAt(state, lightTime).lightDirection);
+        lightTime = 0;
+      }
       state[name] = e.target.checked;
       if (name === "follow") engine.armPose(state);
       if (name === "markers" && state.markers) state.graph = "motion";
@@ -471,6 +524,10 @@ function bindLab() {
     byId(name).onchange = (e) => {
       state[name] = Number(e.target.value);
     };
+  byId("restoreLight").onclick = () => {
+    Object.assign(state, lightingDefaults);
+    updateButtons();
+  };
   byId("defaults").onclick = () => {
     Object.assign(state, labSettings({}, compact.matches));
     if (viewer.mode === "points") state.mode = "points";

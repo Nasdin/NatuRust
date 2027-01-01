@@ -5,6 +5,7 @@ import { Vector3 } from "three";
 import { Engine } from "../engine.js";
 import { Athlete } from "../athlete.js";
 import { labSettings } from "../lab-settings.js";
+import { focusDistance } from "../optics.js";
 import { Paths, Lenses, place, cameraState } from "../stage.js";
 import { palmDown, platform } from "../exercise.js";
 import { tableY } from "../table.js";
@@ -42,7 +43,9 @@ const maxAbs = (arr) => arr.reduce((r, v) => Math.max(r, Math.abs(v)), 0);
 const difference = (x, y) => maxAbs(x.map((v, i) => v - y[i]));
 
 test("all motion presets share the same mesh, skeleton, body fit and material coordinates", async (t) => {
-  const { actor, engine, draw } = await rig(t);
+  const { actor, engine, draw, settings } = await rig(t);
+  settings.scatter = 0.65;
+  settings.detail = 1.15;
   const mesh = actor.mesh,
     skeleton = mesh.skeleton;
   const base = actor.base.slice(),
@@ -58,6 +61,8 @@ test("all motion presets share the same mesh, skeleton, body fit and material co
     for (let n = 0; n <= 17; n++) engine.advance(motion, n);
     draw(motion, 17);
     assert.equal(actor.mesh, mesh);
+    assert.equal(actor.uniforms.nrScatter.value, 0.65);
+    assert.equal(actor.uniforms.nrDetail.value, 1.15);
     assert.equal(actor.mesh.skeleton, skeleton);
     assert.deepEqual(actor.base, base);
     assert.deepEqual(mesh.geometry.attributes.nrRest.array, base);
@@ -177,6 +182,12 @@ test("the face camera keeps the posed skull in shot and matches the recorded cam
     }
     assert.equal(cam.isPerspectiveCamera, true);
     actor.sky.update(cam);
+    const eye = new Vector3(0.003, 1.536, 0.096)
+      .applyMatrix4(actor.headBind)
+      .applyMatrix4(actor.head.matrixWorld);
+    const depth = focusDistance(cam, actor, "face");
+    assert.ok(depth > cam.near && depth < cam.far);
+    assert.ok(Math.abs(cam.position.z - eye.z - depth) < 1e-6);
     // The first blocker is rigidly attached to the skull. Applying the
     // inverse view must put it back in place, including after panning.
     const head = new Vector3(0.003, 1.557, -0.007)

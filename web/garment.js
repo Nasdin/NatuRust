@@ -125,7 +125,7 @@ export function weave(tint, grid, style) {
       #ifdef NR_SATIN
         // Reconstruct the local thread directions from the posed cloth.
         // The long, narrow lobe follows the weave when a fold turns.
-        vec3 view=normalize(vViewPosition);
+        vec3 view=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
         vec3 ex=dFdx(-vViewPosition), ey=dFdy(-vViewPosition);
         vec2 tx=dFdx(nrUV),ty=dFdy(nrUV);
         vec3 strand=ex*ty.y-ey*tx.y;
@@ -138,31 +138,47 @@ export function weave(tint, grid, style) {
         vec3 refl=reflect(-view,normal);
         float incidence=clamp(dot(normal,view),0.,1.);
         float grazing=pow(1.-incidence,3.);
-        float warp=0.;
+        vec3 fibre=mix(sqrt(diffuseColor.rgb),vec3(1.),.53);
+        vec3 highlight=vec3(0.);
         #if NUM_DIR_LIGHTS > 0
           vec3 toKey=directionalLights[0].direction;
           vec3 halfDir=normalize(view+toKey);
           vec2 axis=vec2(dot(halfDir,tangent),dot(halfDir,bitangent));
           float nh=clamp(dot(normal,halfDir),0.,1.);
-          warp=exp(-dot(axis*axis,vec2(7.,62.))/max(.06,nh*nh))*smoothstep(-.14,.56,dot(toKey,normal));
+          float warp=exp(-dot(axis*axis,vec2(7.,62.))/max(.06,nh*nh))*smoothstep(-.14,.56,dot(toKey,normal));
+          // A blocked key cannot leave a bright stripe in a deep fold.
+          float lit=1.;
+          #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+            DirectionalLightShadow key=directionalLightShadows[0];
+            lit=getShadow(directionalShadowMap[0],key.shadowMapSize,key.shadowIntensity,key.shadowBias,key.shadowRadius,vDirectionalShadowCoord[0]);
+          #endif
+          vec3 delta=refl-toKey;
+          float strip=exp(-42.*pow(abs(delta.x-.35*delta.y),2.)-1.6*dot(delta,delta));
+          highlight=directionalLights[0].color*.39*lit*(.55*warp+.22*strip);
         #endif
-        vec3 fibre=mix(sqrt(diffuseColor.rgb),vec3(1.),.53);
-        vec3 sheen=fibre*mix(vec3(.70,.81,.99),vec3(1.,.96,.93),smoothstep(-.72,.73,refl.y));
-        float soft=exp(-14.*pow(abs(refl.y+.28*refl.x-.27),2.));
-        float strip=exp(-42.*pow(abs(refl.x-.35*refl.y+.6),2.));
-        float ceiling=exp(-17.*pow(abs(refl.y+.19*refl.x+.56),2.));
+        #if NUM_DIR_LIGHTS >= 3
+          float bounce=dot(refl,directionalLights[2].direction);
+          float rim=dot(refl,directionalLights[1].direction);
+          highlight+=directionalLights[2].color*.38*exp(5.*(bounce-1.));
+          highlight+=directionalLights[1].color*.09*exp(7.*(rim-1.));
+        #endif
+        vec3 room=vec3(.74,.82,.96);
+        #if NUM_HEMI_LIGHTS > 0
+          room=.69*mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,smoothstep(-.72,.73,refl.y));
+        #endif
+        float ceiling=exp(-14.*pow(abs(refl.y+.28*refl.x-.32),2.));
+        float floorLight=exp(-17.*pow(abs(refl.y+.19*refl.x+.56),2.));
         float light=.32+.68*smoothstep(-.66,.73,normal.y+.67*normal.z);
         float turn=1.-smoothstep(.0,.056,abs(nrUV.y-.059));
-        float glint=warp*.53+soft*.29+strip*.14+ceiling*.13+grazing*.45;
+        highlight+=room*(ceiling*.24+floorLight*.115+grazing*.44+.22*edge);
         // Fade the thread detail before a pixel covers a complete thread.
         vec2 thread=nrUV*vec2(1056.,325.);
         vec2 detail=1.-smoothstep(vec2(.12),vec2(.54),fwidth(thread));
         float weave=dot(detail,sin(6.2831853*thread))*0.035;
         float bias=sin(39.*nrUV.x+2.8*nrUV.y)*.025;
         outgoingLight*=.54+.08*normal.y+weave+bias;
-        outgoingLight+=sheen*((glint+.23*edge)*light)*(1.+1.9*weave);
+        outgoingLight+=fibre*highlight*light*(1.+1.9*weave);
         outgoingLight*=1.-.27*turn-.12*stitch;
-        outgoingLight/=1.+.37*max(outgoingLight-.52,0.);
         if(!gl_FrontFacing) outgoingLight*=.29;
       #else
         float hem=1.-smoothstep(.033,.044,1.-nrUV.y);
