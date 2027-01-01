@@ -80,7 +80,7 @@ float nrDistance(float d) {
   float n=nrLens.x, f=nrLens.y;
   return nrLens.w>.5 ? n*f/(f+(n-f)*d) : n+(f-n)*d;
 }
-vec3 nrDiffuseLight(vec3 here, float z, vec3 normal) {
+vec3 nrDiffuseLight(vec3 here, float z, vec3 normal,float head) {
   vec2 uv=(gl_FragCoord.xy-nrViewport.xy)/nrViewport.zw;
   vec2 stepUV=nrLens.z*vec2(nrViewport.w/nrViewport.z,1.)/mix(1.,max(z,.01),nrLens.w);
   // Three diffusion scales in scene millimetres. Red light travels
@@ -98,14 +98,19 @@ vec3 nrDiffuseLight(vec3 here, float z, vec3 normal) {
     float delta=dz/(2.6+radius*1.22);
     float visible=1.-smoothstep(.52,1.52,abs(delta));
     if(any(lessThan(probe,vec2(0.)))||any(greaterThan(probe,vec2(1.))))visible=0.;
-    else if(i>=6) {
+    else {
       // A close surface can occlude incident light without contributing
       // any of its own pigment. Project the offset back into eye space.
       vec2 xy=dir*radius+(probe-.5)*nrLens.w*dz/(stepUV*z);
       vec3 diff=vec3(xy,-dz);
       float len=max(length(diff),.01);
       float facing=max(0.,dot(diff,normal)/len-.14);
-      occlusion+=facing*(1.-smoothstep(21.,97.,len));
+      if(i>=6)occlusion+=facing*(1.-smoothstep(21.,97.,len));
+      // Opaque cloth near the receiving surface blocks the surrounding
+      // light. Let a moving strap lift away, and ignore distant foreground
+      // silhouettes and the wet eye mask in the diffusion buffer.
+      float contact=(1.-head)*smoothstep(.82,.986,hit.a)*(1.-smoothstep(3.,14.,len));
+      occlusion+=contact*smoothstep(.11,.59,facing)*.62;
     }
     weight*=visible*(1.-hit.a);
     flux+=weight*hit.rgb;

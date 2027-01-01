@@ -38,11 +38,17 @@ Motion Lab opens on **Satin** with the satin dress. Motion Lab, Live Film and th
 
 ### The same avatar in every motion
 
-Run, Bounce, Dance, Rest, Lean, Turn, Wipe, Walk, Jump, Push-up and Satin use one fitted skin, skeleton and Rust motion system. Scrub any moving preset. Rest holds the pose for touch tests. The same contact, tissue and cloth layers run in Motion Lab and in the clean 3D guide. [Run in satin](https://nasdin.github.io/NatuRust/?motion=run&outfit=dress&view=split#lab) to see the hem move over a lifted knee.
+Run, Bounce, Dance, Rest, Lean, Turn, Wipe, Walk, Jump, Push-up and Satin share one skeleton, skin and Rust motion system. Rest holds the pose for touch tests. Motion Lab and exported 3D guides use the same contact, tissue and cloth calculations.
 
-[![A screen recording of the Face camera orbiting a walking character as the studio light changes](assets/skin.gif)](https://nasdin.github.io/NatuRust/skin.mp4)
+<p>
+  <a href="https://nasdin.github.io/NatuRust/?motion=walk&amp;outfit=top&amp;frame=face&amp;view=solid&amp;fabric=lagoon#lab"><img src="assets/skin.gif" width="40%" alt="The Face camera circles the walking character as the light moves across her skin"></a>
+  <a href="https://nasdin.github.io/NatuRust/?motion=wipe&amp;outfit=top&amp;frame=table&amp;view=solid&amp;fabric=lagoon&amp;orbit=-6#lab"><img src="assets/wipe.gif" width="31%" alt="The same character leans forward, keeping one hand on the towel and the other on the table"></a>
+  <a href="https://nasdin.github.io/NatuRust/?motion=run&amp;outfit=sports&amp;frame=full&amp;view=solid&amp;fabric=ruby&amp;orbit=57#lab"><img src="assets/stride.gif" width="26%" alt="Side view of the running stride, from foot contact through flight"></a>
+</p>
 
-Try [Face camera on Walk](https://nasdin.github.io/NatuRust/?motion=walk&outfit=top&frame=face&view=solid#lab), then switch to Jump or Satin. The camera keeps the head in frame. Open **Studio lighting** and turn the light across the shoulders. Skin grain follows the fitted surface down to the hands and feet. Bending changes the creases and highlights. The renderer spreads diffuse light under the skin while keeping the eyes, hair and fabric sharp. This is a real-time CG character. Live Film works on the pixels of a supplied clip, and Validation tests the original motion predictor.
+Click a recording to open its shot. In **Walk**, turn the light under **Studio lighting**. Grain stays attached to the skin while creases and highlights change as the joints bend. In **Wipe**, follow the fingertips across the towel. In **Run**, pause at toe-off and scrub through the flight phase. [Run in satin](https://nasdin.github.io/NatuRust/?motion=run&outfit=dress&view=split#lab) to see the hem move over the knee.
+
+[Watch the lighting pass at full resolution](https://nasdin.github.io/NatuRust/skin.mp4). Keep the **Face** camera selected and switch motions to follow the head. This is a real-time CG character. Live Film works on the pixels of a supplied clip, and Validation tests the original motion predictor.
 
 [How the rig, skin and cloth work](docs/deformation.md) · [Shoulder and joint measurements](docs/validation.md#joint-shape-and-shoulder-checks)
 

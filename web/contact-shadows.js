@@ -3,7 +3,7 @@
 import { Vector3 } from "three";
 
 // Heel, ball, toe and three palm landmarks per side in the CC0 bind frame, mm.
-const landmarks = [-1, 1].flatMap((side) =>
+const anchors = [-1, 1].flatMap((side) =>
   [
     [148, 6, -54],
     [160, 3, 69],
@@ -13,6 +13,21 @@ const landmarks = [-1, 1].flatMap((side) =>
     [404, 743, 60],
   ].map(([x, y, z]) => new Vector3(side * x, y, z)),
 );
+// Each fingertip has its own contact patch. These are material points on
+// the pads, so the position used for shading follows the Rust finger fit.
+const pads = [
+  [-391.8, 784.3, 94.3],
+  [-408.7, 755.8, 70.6],
+  [-407.7, 745.9, 50.8],
+  [-409.8, 759.8, 36],
+  [-408.8, 769.1, 25.4],
+  [389.8, 789.1, 88.2],
+  [405.7, 753.9, 71],
+  [408.3, 745.6, 53.6],
+  [412.3, 758.9, 40.2],
+  [409.9, 770, 22.6],
+];
+const landmarks = anchors.concat(pads.map((p) => new Vector3(...p)));
 
 function nearest(bind) {
   const point = new Vector3();
@@ -22,8 +37,7 @@ function nearest(bind) {
     const y = bind.getY(i);
     if (y > 950 || (y > 50 && y < 690)) continue;
     point.fromBufferAttribute(bind, i);
-    const start = (point.x < 0 ? 0 : 6) + (y > 50 ? 3 : 0);
-    for (let j = start; j < start + 3; j++) {
+    for (let j = 0; j < landmarks.length; j++) {
       const d = point.distanceToSquared(landmarks[j]);
       if (d < dist[j]) {
         dist[j] = d;
@@ -51,17 +65,18 @@ export function contactShadows(ground, mesh) {
           "#include <begin_vertex>\nnrReceiver=(modelMatrix * vec4(position,1.)).xyz;",
         );
       shader.fragmentShader =
-        "varying vec3 nrReceiver;\nuniform vec3 nrContacts[12];\n" +
+        `varying vec3 nrReceiver;\nuniform vec3 nrContacts[${landmarks.length}];\n` +
         shader.fragmentShader.replace(
           "#include <opaque_fragment>",
           `
         float shade=0.;
-        for(int i=0; i<12; i++){
+        for(int i=0; i<${landmarks.length}; i++){
           vec3 delta=nrContacts[i]-nrReceiver;
           float d=dot(delta,delta);
-          shade+=.56*exp2(-d/1360.)+.21*exp2(-d/6500.);
+          if(i<${anchors.length})shade+=.56*exp2(-d/1360.)+.21*exp2(-d/6500.);
+          else shade+=1.05*exp2(-d/175.)+.296*exp2(-d/612.);
         }
-        outgoingLight*=max(.30,exp2(-1.54*shade));
+        outgoingLight*=max(.085,exp2(-1.54*shade));
         #include <opaque_fragment>`,
         );
     };

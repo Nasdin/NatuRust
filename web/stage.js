@@ -7,6 +7,9 @@ import { rigPath } from "./path.js";
 const vec = (...a) => new Vector3(...a);
 const rotation = (...angles) => new Quaternion().setFromEuler(new Euler(...angles, "YXZ"));
 const rad = Math.PI / 180;
+// Keep separate camera transforms. Tracking the skull must never shift
+// the fixed table camera after a user changes framing during a take.
+const faceDistance = 940;
 export const physicalKeys = [
   "volume",
   "condition",
@@ -71,7 +74,9 @@ export class Paths {
 export class Lenses {
   orthographic = new OrthographicCamera();
   portrait = new PerspectiveCamera();
+  headshot = new PerspectiveCamera();
   for(settings, actor) {
+    if (actor && settings.frame === "face") return this.headshot;
     return actor && settings.frame === "beauty" && settings.motion === 10 && settings.follow
       ? this.portrait
       : this.orthographic;
@@ -87,7 +92,7 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
     portrait = actor && frame === "portrait",
     face = actor && frame === "face";
   const wiping = follow && (motion === 6 || motion === 10) && actor;
-  const satin = camera.isPerspectiveCamera;
+  const satin = camera.isPerspectiveCamera && !face;
   const counter = wiping && frame === "table";
   const closeup = actor && frame === "beauty";
   const track = follow && !upright;
@@ -112,9 +117,9 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
                 ? [486, 720]
                 : [560, 502];
   const scale = Math.min(w / width, h / height) * view.zoom;
-  if (satin) {
-    const distance = 470;
-    camera.position.z = distance;
+  if (camera.isPerspectiveCamera) {
+    const distance = face ? faceDistance : 470;
+    camera.position.set(0, 0, distance);
     camera.fov = (2 * Math.atan(h / (2 * scale * distance))) / rad;
     camera.aspect = w / h;
     camera.near = 5;
@@ -209,14 +214,16 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
           .applyMatrix4(actor.head.matrixWorld);
         const gesture = vec(...body).applyQuaternion(orientation);
         camera.position.x = head.x - view.panX / perMM - gesture.x;
+        camera.position.z = head.z + faceDistance - gesture.z;
         // Project the far crown as well. Leave room for the bun as the head
         // bows, easing through the point where it rises above the hairline.
         const bun = vec(0.003, 1.663, -0.139)
           .applyMatrix4(actor.headBind)
           .applyMatrix4(actor.head.matrixWorld);
-        const excess = bun.y - head.y - 146;
+        const distanceScale = (camera.position.z - bun.z) / faceDistance;
+        const excess = bun.y - head.y + 70 - 216 * distanceScale;
         const rise = 0.5 * (excess + Math.hypot(excess, 12));
-        camera.position.y = head.y - 76 + rise + view.panY / perMM - gesture.y;
+        camera.position.y = head.y - 70 + rise + view.panY / perMM - gesture.y;
         camera.updateMatrixWorld();
       }
     : null;

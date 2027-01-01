@@ -12,6 +12,7 @@ export function palmFrame(mesh) {
     return new Vector3().setFromMatrixPosition(m).multiplyScalar(1000);
   }
   return {
+    nrPalmLoad: { value: 0 },
     nrPalm: {
       value: new Matrix3().setFromMatrix4(new Matrix4().makeRotationFromQuaternion(palmDown(1))),
     },
@@ -22,6 +23,7 @@ export function palmFrame(mesh) {
 
 export const palmFunctions = `
 uniform mat3 nrPalm;
+uniform float nrPalmLoad;
 uniform vec3 nrWristL;
 uniform vec3 nrWristR;
 // Return distance to a round-cornered nail plate and the position along it.
@@ -76,7 +78,7 @@ void nrFoot(vec3 p,inout vec3 color,inout float wet,inout float relief) {
   nrPlate(plate,color,wet,relief);
 }
 
-void nrHand(vec3 p,inout vec3 color,inout float wet,inout float relief) {
+void nrHand(vec3 p,vec3 posed,inout vec3 color,inout float wet,inout float relief) {
   bool left=p.x>0.;
   vec3 hand=p-(left?nrWristL:nrWristR);
   hand.x*=sign(p.x);
@@ -97,6 +99,13 @@ void nrHand(vec3 p,inout vec3 color,inout float wet,inout float relief) {
   color+=vec3(.029,-.044,-.029)*nrBell(root/15.)*back;
   relief-=.22*creases;
   color*=1.-.086*creases;
+  if(nrPalmLoad>0.){
+    vec3 d=posed-(left?nrWristL:nrWristR);
+    d.x*=sign(p.x);
+    float gap=(nrPalm*d).y+(left?19.:28.);
+    color+=vec3(.025,-.068,-.054)*nrBell((gap-5.)/3.9);
+    color*=1.-.39*(1.-smoothstep(.2,6.6,gap));
+  }
   if(l<119.)return;
   vec2 plate=nrNail(local-(left?vec3(-32.,2.7,155.):vec3(-34.,4.,155.)),vec2(5.85,7.4),.097);
   vec2 indexNail=nrNail(local-(left?vec3(-7.,2.,184.2):vec3(-4.,2.6,184.)),vec2(5.5,7.9),.26);

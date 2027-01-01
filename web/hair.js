@@ -27,6 +27,30 @@ const hairlinePoints = [
   [96, 15, 20],
   [104, -8, 3],
 ];
+// Reuse the same piecewise-linear curve for the scalp shader. The UV
+// boundary runs straight across the forehead in the original atlas.
+export const rootProfile = `
+float nrHairline(float x, float h, float z, float atlas) {
+  if(h<1520. || z<8.) return atlas;
+  float u=100.*atan(abs(x),length(vec2(h-1540.,z)));
+  float v=100.*atan(h-1540.,z);
+  vec2 line=vec2(${hairlinePoints[0][1]}.,${hairlinePoints[0][2]}.);
+  ${hairlinePoints
+    .slice(1)
+    .map(([edge, l, r], i) => {
+      const [start, a, b] = hairlinePoints[i];
+      return `line+=vec2(${l - a}.,${r - b}.)*clamp((u-${start}.)/${edge - start}.,0.,1.);`;
+    })
+    .join("\n")}
+  float d=v-(x<0.?line.x:line.y)-.46*sin(.79*u+sign(x)*smoothstep(0.,5.,u));
+  float t=u-.194*d;
+  float strands=nrNoise(vec3(t*1.07,d*.121,sign(x)*11.));
+  float flecks=nrNoise(vec3(t*3.26,d*.215,sign(x)*23.));
+  float edge=d+1.87*strands+1.64*flecks+.41*sin(.45*u);
+  float taper=1.-smoothstep(72.,95.,u);
+  return mix(atlas,smoothstep(-4.1,4.3,edge),taper*smoothstep(1520.,1545.,h));
+}
+`;
 function rootAt(u, side) {
   const i = hairlinePoints.findIndex((r) => r[0] >= u);
   const a = hairlinePoints[i - 1],
@@ -86,14 +110,14 @@ export function hairline(geometry) {
       const fly = i % 9 === 0,
         short = i % 3 === 1;
       const v =
-        rootAt(u, sign) - (fly ? 7.1 : short ? 3.9 : 1.61) * random() + Math.sin(0.79 * u + sign) * 1.53;
+        rootAt(u, sign) - (fly ? 7.1 : short ? 3.9 : 1.61) * random() + Math.sin(0.79 * u + sign) * 0.57;
       const length = short ? 10 + random() * 18 : 35 + random() * 142;
       const curl = (random() - 0.36) * (fly ? 14 : 4.2);
       const drift = (0.14 + 0.08 * Math.sin(u * 0.31) + 0.085 * random()) * (1 - u / 111);
       const height = 0.33 + (fly ? 6.4 : 1.79) * random() ** 2;
       const width = (fly ? 0.081 : 0.096) + 0.099 * random();
       const tone = 0.0038 + 0.011 * random() ** 3;
-      const alpha = fly ? 0.231 : 0.42 + random() * 0.28;
+      const alpha = fly ? 0.33 : 0.48 + random() * 0.24;
       const steps = Math.ceil(length / 9) + 3;
       for (let k = 0; k <= steps; k++) {
         const t = k / steps,

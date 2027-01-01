@@ -99,6 +99,6 @@ export class Table {
     this.bench.position.z = motion === 10 ? 180 : 0;
     const [x, , z] = countertopWrist(path, -1);
     this.cloth.position.x = x + 10;
-    this.cloth.position.z = z + 67;
+    this.cloth.position.z = z + 94;
   }
 }

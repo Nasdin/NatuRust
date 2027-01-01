@@ -1,9 +1,10 @@
 //! Rust/WASM entry points for the browser rig. The host may write to
-//! film upload, motion and refinement scratch buffers. All remaining
+//! film upload, hand fit, motion and refinement scratch buffers. All remaining
 //! views are read-only and valid until reconfiguration, checkpoint restore or memory growth.
 mod body;
 mod expression;
 mod film;
+mod fingers;
 mod interaction;
 mod neckline;
 mod panel;

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Vector3 } from "three";
 import { unzipSync, strFromU8 } from "fflate";
-import { labSettings } from "../lab-settings.js";
+import { initialShot, labSettings } from "../lab-settings.js";
 import { Athlete } from "../athlete.js";
 import { Engine, defaultFit } from "../engine.js";
 import { loadFigure } from "./figure.mjs";
@@ -62,6 +62,20 @@ test("Satin and its dress are selected on arrival and reset, with deep links kep
     assert.equal(labSettings({ search: "?motion=run" }, compact).outfit, "sports");
     assert.equal(labSettings({ search: "?outfit=form&motion=rest" }, compact).outfit, "form");
     assert.deepEqual(labSettings({}, compact), initial);
+  }
+});
+
+test("a linked shot opens at the chosen orbit and only uses available swatches", () => {
+  const palette = [{ title: "Ruby", dataset: { fabric: "#962348" } }];
+  const search = "?orbit=-90&fabric=ruby";
+  assert.deepEqual(initialShot({ search, hash: "#lab" }, palette), {
+    yaw: -Math.PI / 2,
+    fabric: "#962348",
+  });
+  const front = { yaw: 0, fabric: undefined };
+  assert.deepEqual(initialShot({ search, hash: "#film" }, palette), front);
+  for (const angle of ["-181", "360", "NaN", "Infinity", "90rad"]) {
+    assert.deepEqual(initialShot({ search: `?orbit=${angle}&fabric=fff` }, palette), front);
   }
 });
 

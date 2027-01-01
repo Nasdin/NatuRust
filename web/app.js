@@ -1,7 +1,7 @@
 import { loadEngine, points, animationVolumes } from "./engine.js";
 import { attachPad, zoomAt } from "./hands.js";
 import { study } from "./pattern.js";
-import { dress, exercise, labSettings } from "./lab-settings.js";
+import { dress, exercise, initialShot, labSettings } from "./lab-settings.js";
 import { Take } from "./take.js";
 import { Viewer, drawPlot } from "./view.js";
 import { Timeline, appendSample } from "./timeline.js";
@@ -557,6 +557,9 @@ async function start() {
     state.point = index;
     byId("point").value = index;
   });
+  const shot = initialShot(location, document.querySelectorAll("[data-fabric]"));
+  viewer.yaw = shot.yaw;
+  if (shot.fabric) state.fabric = shot.fabric;
   if (viewer.mode === "points") state.mode = "points";
   configure();
   bindLab();

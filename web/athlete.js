@@ -15,9 +15,12 @@ import {
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { skinZones } from "./dermis.js";
+import { keyDepthRange } from "./skin.js";
 import { Diffusion } from "./diffusion.js";
+import { SkyVisibility } from "./occlusion.js";
 import { clothing } from "./material.js";
 import { palmFrame } from "./palm.js";
+import { fingers } from "./fingers.js";
 import { contactShadows } from "./contact-shadows.js";
 import { Fringe } from "./fringe.js";
 import { Portrait } from "./portrait.js";
@@ -65,7 +68,7 @@ export function lightStage(scene, renderer, ground, actor) {
     top: 660,
     bottom: -660,
     near: 250,
-    far: 4250,
+    far: 250 + keyDepthRange,
   });
   key.shadow.camera.updateProjectionMatrix();
   key.shadow.mapSize.set(1024, 1024);
@@ -119,7 +122,7 @@ export class Athlete {
     if (!mesh) throw new Error("The figure is missing its skeleton.");
     this.mesh = mesh;
     mesh.castShadow = mesh.receiveShadow = true;
-    this.exercise = new Exercise(figure, mesh.skeleton, clips);
+    this.exercise = new Exercise(figure, mesh, clips);
     mesh.frustumCulled = false;
     const geometry = mesh.geometry;
     // Separate the interleaved GLB attributes that change with the fit.
@@ -172,7 +175,9 @@ export class Athlete {
     this.refreshNormals = posedNormals(mesh);
     this.tint = new Color("#167f86");
     this.diffusion = new Diffusion();
+    this.sky = new SkyVisibility(mesh);
     this.uniforms = clothing(mesh.material, this.tint, {
+      nrBlocker: this.sky.uniform,
       ...this.diffusion.uniforms,
       ...palmFrame(mesh),
     });
@@ -199,6 +204,7 @@ export class Athlete {
   }
 
   attachSolver(api) {
+    this.fingers = fingers(this.mesh, this.uniforms, api);
     this.body = new BodyMotion(this, api);
   }
 
@@ -271,6 +277,7 @@ export class Athlete {
 
   render(renderer, scene, camera) {
     const { nrForm, nrNet } = this.uniforms;
+    if (!nrForm.value && !nrNet.value) this.sky.update(camera);
     this.diffusion.render(renderer, scene, camera, !nrForm.value && !nrNet.value);
   }
 
@@ -325,6 +332,7 @@ export class Athlete {
     }
     const isAuthored = this.exercise.apply(follow ? motion : -1, phase, pose);
     if (!isAuthored) this.placeArms(follow ? pose.arm : 0, arms);
+    this.fingers?.(positions, follow ? motion : 3, phase);
     this.shapeJoints(positions);
     // Both the shoulder wrap and the waist seam need this frame's bones.
     this.group.updateMatrixWorld(true);

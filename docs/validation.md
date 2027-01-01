@@ -41,15 +41,16 @@ The [shoulder test](../web/test/deform.test.mjs) examines 10,833 triangles acros
 | Motion | Samples | Mean flagged per sample before the fit change | Mean after | Peak after |
 | --- | ---: | ---: | ---: | ---: |
 | Satin | 336 | 158.09 | 56.46 | 159 |
-| Run | 111 | 64.86 | 21.40 | 95 |
+| Run | 111 | 64.86 | 21.39 | 95 |
 
 The comparison uses the [previous skin binding](https://github.com/Nasdin/NatuRust/tree/be81c46a20fd393aa965436a919f67404bf71b4d/web) and the same motion input. These thresholds catch large local distortions that a landmark test can miss. They allow some folding at the armpit. They do not detect every intersection or estimate a human tissue property.
 
 ## Checks across all 11 presets
 
 - The arm test compares 86,976 coordinates at the shoulders, elbows and wrists in the Rust contact calculation and the posed skeleton. The largest difference was 0.01562 mm. The four stored tracks use steps of 1/32 mm.
-- The [swept-volume test](../web/test/deform.test.mjs) integrates normal displacement across the dense fitted surface. For 3,010 samples covering all ten presets besides Satin at 750 mL, the largest residual per side was 0.00002230 mL. For 336 Satin frames at each size, it was 0.00002060 mL at 750 mL and 0.00003801 mL at 984.55 mL. The numerical tolerance is 0.001 mL. These numbers describe a constraint on **changes** in enclosed volume. They give no independent estimate of body size.
-- The [attachment test](../web/test/registration.test.mjs) samples 400 strap stitches over the five garments. The largest distance to the posed body was 2.5 mm, including the designed 2.5 mm inset. A separate interior check casts rays from the collar through both straps at multiple phases of all 11 presets. Among 18,291 rays that met shoulder triangles, the smallest radial clearance was 0.47 mm and the median was 3.83 mm. The sample excludes the head and the two end seams.
+- The [contact test](../web/test/deform.test.mjs) samples 4,690 poses. It checks Run for ground penetration and a flight phase, and checks the other ten motions against their support height or prescribed lift. The largest height error in those ten was 1.188 mm. Across 25,800 fingertip checks in Wipe, Satin and Push-up, the greatest distance to the supporting plane was 0.761 mm. The wiping pads stayed at least 16.59 mm inside the towel. The test measures distances. It does not measure contact force.
+- The [swept-volume test](../web/test/deform.test.mjs) integrates normal displacement across the dense fitted surface. For 3,010 samples covering all ten presets besides Satin at 750 mL, the largest residual per side was 0.00002355 mL. For 336 Satin frames at each size, it was 0.00002060 mL at 750 mL and 0.00003801 mL at 984.55 mL. The numerical tolerance is 0.001 mL. These numbers describe a constraint on **changes** in enclosed volume. They give no independent estimate of body size.
+- The [attachment test](../web/test/registration.test.mjs) samples 400 strap stitches over the five garments. The largest distance to the posed body was 2.5 mm, including the designed 2.5 mm inset. A separate interior check casts rays from the collar through both straps at multiple phases of all 11 presets. Among 18,294 rays that met shoulder triangles, the smallest radial clearance was 0.47 mm and the median was 3.83 mm. The sample excludes the head and the two end seams.
 - The [timeline test](../web/test/lab.test.mjs) compares jumps to earlier and later samples with uninterrupted playback. It checks the tissue, arm contact, cloth and graph history. The [skin test](../web/test/skin.test.mjs) checks area under rigid motion, stretch, compression and a texture seam. The area map measures the displayed surface, including joint blending and skin deformation.
 
 ## The Satin reach
@@ -66,7 +67,7 @@ The garments use a 15 × 7 elastic grid in Rust. A 75-column front panel interpo
 
 The [surface shader](../web/skin.js) uses one skin material from face to feet. Pores, fine lines, roughness and pigment are defined in the rest coordinates of the 3D mesh. The [normals](../web/normals.js) follow the posed triangles across UV seams. Facial controls change the geometry of the lids, mouth and cheeks. The 3D head uses procedural details with no projected portrait. The original atlas supplies the base hair colour and the painted study mode. Fine hair follows the head, while the lashes follow the eyelid pose. Shadows at the hands and feet use the positions of the moving mesh.
 
-The [screen-space diffusion pass](../web/diffusion.js) spreads diffuse illumination at several distances, with a wider profile in red. A depth check limits bleeding between surfaces. It preserves the specular reflection at the native render resolution and skips mesh views, study materials and viewports under 240 physical pixels high. This approximates subsurface scattering using visible surfaces. Light travelling through hidden geometry is outside the model.
+The [screen-space diffusion pass](../web/diffusion.js) spreads diffuse illumination at several distances, with a wider profile in red. A depth check limits bleeding between surfaces. It preserves the specular reflection at the native render resolution and skips mesh views, study materials and viewports under 240 physical pixels high. The key light also uses a shadow map to approximate transmission through thin tissue. The [skeleton](../web/occlusion.js) provides coarse occlusion for surfaces outside the camera view. These are approximations to scattering and visibility. They do not trace light paths through the body.
 
 ## Interpreting the results
 

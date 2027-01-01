@@ -10,6 +10,19 @@ export function dress(state, outfit) {
   state.graph = study(outfit) || exercise(state.motion) ? "motion" : "gap";
 }
 
+// Apply the framing of a linked shot once. Reset and preset changes can
+// still use the usual front view. Only accept colours from the live palette.
+export function initialShot({ search, hash }, swatches) {
+  const query = new URLSearchParams(!hash || hash === "#lab" ? search : "");
+  const orbit = Number(query.get("orbit"));
+  const name = query.get("fabric")?.toLowerCase();
+  const swatch = Array.from(swatches).find((s) => s.title.toLowerCase() === name);
+  return {
+    yaw: Math.abs(orbit) <= 180 ? (orbit * Math.PI) / 180 : 0,
+    fabric: swatch?.dataset.fabric,
+  };
+}
+
 // First paint, Reset and incoming links use the same motion options.
 // A link to another workspace must not alter the lab's starting pose.
 export function labSettings({ search = "", hash = "" } = {}, compact = false) {

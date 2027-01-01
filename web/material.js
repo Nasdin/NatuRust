@@ -1,5 +1,6 @@
 import { Matrix3, Vector3 } from "three";
 import { skinField } from "./dermis.js";
+import { skyVisibility } from "./occlusion.js";
 import { relief, skinFunctions, skinColour, skinNormal, skinLight } from "./skin.js";
 
 // Both shader stages use the same varying declarations. The fitted
@@ -12,6 +13,7 @@ const surface = `
   varying vec4 nrZonesV;
   varying float nrTravel;
   varying vec4 nrSoft;
+  varying vec4 nrBlocked;
   varying vec2 nrCut;
   varying vec4 nrBody;
   varying vec3 nrSurface;
@@ -40,6 +42,7 @@ export function clothing(material, tint, lighting) {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader =
       surface +
+      skyVisibility +
       `
       attribute vec3 nrAxis;
       attribute vec4 nrZones;
@@ -49,6 +52,12 @@ export function clothing(material, tint, lighting) {
       attribute vec2 nrLining;
       ` +
       shader.vertexShader
+        .replace(
+          "#include <project_vertex>",
+          `#include <project_vertex>
+          nrBlocked=vec4(0.);
+          if(nrForm<.5 && nrNet<.5) nrBlocked=nrObstruction(mvPosition.xyz,nrSoft.xyz);`,
+        )
         // The CPU already accumulated these directions from posed triangles.
         .replace(
           "#include <skinnormal_vertex>",

@@ -6,7 +6,8 @@ import { Engine } from "../engine.js";
 import { Athlete } from "../athlete.js";
 import { labSettings } from "../lab-settings.js";
 import { Paths, Lenses, place, cameraState } from "../stage.js";
-import { platform } from "../exercise.js";
+import { palmDown, platform } from "../exercise.js";
+import { tableY } from "../table.js";
 import { contactShadows } from "../contact-shadows.js";
 import { Take } from "../take.js";
 import { loadFigure } from "./figure.mjs";
@@ -174,6 +175,17 @@ test("the face camera keeps the posed skull in shot and matches the recorded cam
       assert.equal(cam.position.y, 0);
       return;
     }
+    assert.equal(cam.isPerspectiveCamera, true);
+    actor.sky.update(cam);
+    // The first blocker is rigidly attached to the skull. Applying the
+    // inverse view must put it back in place, including after panning.
+    const head = new Vector3(0.003, 1.557, -0.007)
+      .applyMatrix4(actor.headBind)
+      .applyMatrix4(actor.head.matrixWorld);
+    const blockers = actor.uniforms.nrBlocker.value;
+    assert.ok(blockers.every((p) => p.toArray().every(Number.isFinite) && p.w > 0));
+    const actual = new Vector3().copy(blockers[0]).applyMatrix4(cam.matrixWorld);
+    assert.ok(head.distanceTo(actual) < 1e-5);
     const crown = new Vector3();
     const { nrBind } = actor.mesh.geometry.attributes;
     let top = -Infinity;
@@ -200,6 +212,113 @@ test("the face camera keeps the posed skull in shot and matches the recorded cam
     assert.ok(moved.offset.distanceTo(replay.offset) < 1e-5);
   }
   shoot(0, 0, viewer, 850, 430, "full");
+  shoot(10, 0, viewer, 850, 430, "beauty");
+});
+
+test("the posed soles and fingertip pads meet their moving support surfaces", async (t) => {
+  const { engine, actor, settings, draw } = await rig(t);
+  const paths = new Paths(engine.wasm),
+    ground = platform(),
+    camera = new Lenses().orthographic;
+  const { mesh } = actor,
+    { nrBind } = mesh.geometry.attributes;
+  const feet = [[], []],
+    pads = Array.from({ length: 10 }, () => []);
+  const point = new Vector3();
+  for (let i = 0; i < nrBind.count; i++) {
+    point.fromBufferAttribute(nrBind, i);
+    const left = point.x > 0;
+    if (point.y < 85) feet[+left].push(i);
+    if (Math.abs(point.x) < 300 || point.y > 855) continue;
+    const wrist = actor.uniforms[left ? "nrWristL" : "nrWristR"].value;
+    point.sub(wrist).applyQuaternion(palmDown(left ? 1 : -1));
+    const x = left ? point.x : -point.x - 3.3;
+    const digit = x < -22 ? 0 : x < 3 ? 1 : x < 23 ? 2 : x < 37 ? 3 : 4;
+    if (point.z + (left ? 0 : 11.1) > [130, 165, 170, 155, 132][digit]) pads[digit + 5 * left].push(i);
+  }
+  assert.ok(pads.every((p) => p.length > 40));
+  const view = { panX: 0, panY: 0, yaw: 0.57, pitch: 0.16, zoom: 1, panInPixels: true };
+  let peak = 0,
+    count = 0,
+    contact = 0,
+    reach = 0,
+    margin = Infinity,
+    air = 0;
+  const lowest = (ids, inv) => {
+    let y = Infinity;
+    for (const i of ids) {
+      mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld).applyMatrix4(inv);
+      y = Math.min(y, point.y);
+    }
+    return y;
+  };
+  for (let motion = 0; motion < 11; motion++) {
+    const n = engine.wasm.clip_len(motion),
+      every = process.env.NATURUST_SWEEP ? 1 : Math.ceil(n / 10);
+    const state = { ...settings, frame: "full", motion };
+    for (let k = 0; k < n; k += every) {
+      const { path, phase } = paths.at(motion, k + 1);
+      const { orientation, offset } = place(
+        camera,
+        ground,
+        820,
+        408,
+        state,
+        view,
+        [0, 0, 0],
+        path,
+        actor,
+      );
+      actor.group.position.copy(offset);
+      actor.group.quaternion.copy(orientation);
+      // Hands on the table and floor hold a fixed shape. The calf
+      // patches end above these sole samples. Reuse the deformed skin
+      // and advance its skeleton between full draws.
+      if (!k) draw(motion, k);
+      else {
+        actor.exercise.apply(motion, phase, path);
+        actor.group.updateMatrixWorld(true);
+      }
+      ground.group.updateMatrixWorld(true);
+      const inv = ground.group.matrixWorld.clone().invert();
+      const h = feet.map((ids) => lowest(ids, inv) + 1193 - (path.lift || 0));
+      const low = Math.min(...h);
+      if (motion === 0) {
+        if (low > 15) air++;
+        assert.ok(low > -0.1, `Run below floor by ${-low} mm`);
+      } else {
+        const residual = motion === 7 ? Math.abs(low) : maxAbs(h);
+        peak = Math.max(residual, peak);
+        assert.ok(residual < (motion === 9 ? 1.6 : 0.6), `Sole gap ${residual} mm at ${motion}/${k}`);
+      }
+      count++;
+      if (![6, 9, 10].includes(motion)) continue;
+      const cloth = ground.table.cloth.matrixWorld.clone().invert();
+      for (const [j, ids] of pads.entries()) {
+        const wiping = j < 5 && motion !== 9;
+        const plane = motion === 9 ? -1193 : tableY + (wiping ? 12 : 0);
+        const gap = Math.abs(lowest(ids, inv) - plane);
+        contact++;
+        reach = Math.max(reach, gap);
+        assert.ok(gap < 1.2, `Digit ${j} gap ${gap} at ${motion}/${k}`);
+        if (wiping)
+          for (const id of ids) {
+            mesh.getVertexPosition(id, point).applyMatrix4(mesh.matrixWorld).applyMatrix4(cloth);
+            if (point.y < 14)
+              margin = Math.min(margin, 87 - Math.abs(point.x), 102.5 - Math.abs(point.z));
+          }
+      }
+    }
+  }
+  assert.ok(air > 0);
+  assert.ok(margin > 3 && Number.isFinite(margin), `Wiping fingers missed the towel by ${-margin}`);
+  t.diagnostic(
+    `${count} poses, maximum sole error ${peak.toFixed(3)} mm. ${contact} pad contacts, maximum gap ${reach.toFixed(3)} mm, towel margin ${margin.toFixed(2)} mm.`,
+  );
+  ground.group.traverse((o) => {
+    o.geometry?.dispose();
+    o.material?.dispose();
+  });
 });
 
 test("the platform and cloth use the same moving contact samples through a push-up and a jump", async (t) => {

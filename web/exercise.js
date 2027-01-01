@@ -14,6 +14,7 @@ import {
 } from "three";
 
 import { Table, countertopWrist } from "./table.js";
+import { Sole, gaitClearance } from "./sole.js";
 
 const vec = (...v) => new Vector3(...v);
 const rootY = -1193;
@@ -70,6 +71,26 @@ class Limb {
       .add(pelvis.position);
     const parent = this.parent.clone().multiply(pelvis.rotation.clone().invert());
     this.aim(target, pole, inverse, start, parent);
+  }
+
+  // Correct just the stance leg. The original joint plane sets the bend
+  // direction. Transport the authored twists and keep the foot orientation
+  // so the toe animation, pelvis and measured upper-body drive survive.
+  ground(up, dy) {
+    if (Math.abs(dy) < 1e-5) return;
+    const hip = position(this.root),
+      knee = position(this.mid),
+      ankle = position(this.tip);
+    const target = ankle.clone().addScaledVector(up, dy);
+    const next = bend(hip, target, unit(hip, knee), hip.distanceTo(knee), knee.distanceTo(ankle));
+    const a = q().setFromUnitVectors(unit(hip, knee), unit(hip, next)).multiply(orientation(this.root));
+    const b = q()
+      .setFromUnitVectors(unit(knee, ankle), unit(next, target))
+      .multiply(orientation(this.mid));
+    const c = orientation(this.tip);
+    this.root.quaternion.copy(orientation(this.root.parent).invert()).multiply(a);
+    this.mid.quaternion.copy(a.invert()).multiply(b);
+    this.tip.quaternion.copy(b.invert()).multiply(c);
   }
 
   // Convert the source sprint to a jog by bringing a high recovering
@@ -201,7 +222,8 @@ class Lumbar {
 }
 
 export class Exercise {
-  constructor(figure, skeleton, clips) {
+  constructor(figure, mesh, clips) {
+    const { skeleton } = mesh;
     figure.updateMatrixWorld(true);
     this.mixer = new AnimationMixer(figure);
     this.tracks = new Map();
@@ -237,6 +259,9 @@ export class Exercise {
       leg: limb(side, "UpLeg", "Leg", "Foot"),
       arm: limb(side, "Arm", "ForeArm", "Hand"),
     }));
+    for (const side of this.sides) side.sole = new Sole(mesh, side.leg, side.sign);
+    this.floor = gaitClearance(figure, mesh);
+    this.space = figure.parent;
   }
 
   apply(motion, phase, pose) {
@@ -260,34 +285,44 @@ export class Exercise {
     if (this.action) {
       // The mixer skips unchanged tracks on a paused frame. Restore the
       // source rotations first so the retargeting cannot accumulate.
-      if (motion === 0 && this.sourcePose) {
+      if (this.sourcePose) {
         for (const [bone, rotation] of this.sourcePose) bone.quaternion.copy(rotation);
       }
       this.mixer.setTime(this.action.getClip().duration * phase);
+      this.sourcePose = this.sides.flatMap(({ arm, leg }) =>
+        [arm.root, arm.mid, arm.tip, leg.root, leg.mid, leg.tip].map((bone) => [
+          bone,
+          bone.quaternion.clone(),
+        ]),
+      );
       if (motion === 0) {
-        this.sourcePose = this.sides.flatMap(({ arm, leg }) =>
-          [arm.root, arm.mid, arm.tip, leg.root, leg.mid, leg.tip].map((bone) => [
-            bone,
-            bone.quaternion.clone(),
-          ]),
-        );
         for (const { arm, leg, sign } of this.sides) {
           arm.jog(sign);
           leg.stride(sign);
         }
       }
-      // The authored clips use centimetres and have a slight floor bias.
-      // Only compensate the root, preserving the run's airborne interval.
+      // A constant root calibration (clip units are cm) leaves room for a
+      // bent knee at full extension. Do not push the head up and down to
+      // follow the difference in ankle height as the supporting foot changes.
       this.baseline = this.hips.position.y;
-      this.hips.position.y -= motion === 0 ? 1.34 : 2.5;
+      this.hips.position.y -= motion === 0 ? 1.34 : 2.85;
+      const feet = this.floor();
+      const clearance = Math.min(...feet) - rootY;
+      const t = motion === 0 ? Math.min(1, Math.max(0, clearance / 12)) : 0;
+      const up = vec(0, 1, 0).transformDirection(this.space.matrixWorld);
+      for (const [i, side] of this.sides.entries()) {
+        const f = Math.min(1, Math.max(0, (feet[i] - rootY - clearance) / 42));
+        side.leg.ground(up, -clearance * (1 - t * t * (3 - 2 * t)) * (1 - f * f * (3 - 2 * f)));
+      }
       return true;
     }
-    if (![4, 5, 6, 8, 9, 10].includes(motion)) return false;
+    const stance = [1, 2, 4, 5, 6].includes(motion);
+    if (!stance && ![8, 9, 10].includes(motion)) return false;
     const inverse = q()
       .setFromEuler(new Euler(pose.pitch, pose.yaw, pose.roll, "YXZ"))
       .invert();
     const local = (v) => v.sub(vec(pose.x, pose.y, pose.z)).applyQuaternion(inverse);
-    const pelvis = motion === 10 ? this.lumbar.place(inverse) : null;
+    const pelvis = motion === 10 || stance ? this.lumbar.place(inverse) : null;
     if (motion === 10) {
       // Split the world-space target between the cervical joints. Looking
       // at the working hand must not twist the whole neck from one point.
@@ -309,11 +344,13 @@ export class Exercise {
       const lookDown = motion === 6 ? 0.09 - 0.17 * Math.cos(phase * 2 * Math.PI) : -0.36 * pose.pitch;
       this.head.quaternion.copy(this.headRest).multiply(q().setFromAxisAngle(vec(1, 0, 0), lookDown));
     }
-    for (const { sign, arm, leg } of this.sides) {
+    for (const { sign, arm, leg, sole } of this.sides) {
       if (motion !== 9) {
-        const foot = local(leg.end.clone().add(vec(0, pose.lift || 0, pelvis ? 84 : 0)));
+        const step = motion === 10 || motion === 6 ? 84 : stance ? 40 : 0;
+        const foot = local(leg.end.clone().add(vec(0, pose.lift || 0, step)));
         const pole = vec(0, 0, 1).applyQuaternion(inverse);
-        if (pelvis) leg.plant(foot, pole, inverse, pelvis);
+        if (stance) sole.support(leg, pelvis, foot, pole, inverse);
+        else if (pelvis) leg.plant(foot, pole, inverse, pelvis);
         else leg.aim(foot, pole, inverse);
       }
       if (motion === 6 || motion === 10) {

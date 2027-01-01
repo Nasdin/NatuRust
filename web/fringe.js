@@ -38,9 +38,12 @@ export class Fringe extends Mesh {
     let seed = 396013;
     const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
     for (const sign of [-1, 1]) {
-      for (let j = 0; j < 82; j++) {
-        const q = -0.81 + 1.78 * ((j + random()) / 82);
-        const arch = 1 - q * q,
+      for (let j = 0; j < 122; j++) {
+        const lower = j >= 82;
+        const q = lower
+          ? -0.63 + 1.53 * ((j - 82 + random()) / 40)
+          : -0.81 + 1.78 * ((j + random()) / 82);
+        const arch = (1 - q * q) ** 0.862,
           x = 3 + sign * (32 + q * 16.75),
           y = 1536.4 + q * 1.47 + 0.21 * sign;
         const half = 0.21 * (random() - 0.5);
@@ -48,17 +51,19 @@ export class Fringe extends Mesh {
         // between neighbouring anchors as the upper eyelid closes.
         const track = Array.from({ length: 13 }, (_, i) => chart(x, y - 6 + i));
         if (!track.every(Boolean)) continue;
-        const l = (4.4 + 2.55 * q + 2.42 * random()) * (1 - 0.42 * q * q);
+        const l =
+          (4.4 + 2.55 * q + 2.42 * random()) * (1 - 0.42 * q * q) * (lower ? 0.16 + 0.36 * random() : 1);
         fibres.push({
           track,
+          lower,
           q,
           arch,
           half,
           sign,
           l,
           splay: sign * (q * 0.47 + 0.23 + 0.3 * (random() - 0.5)),
-          width: 0.125 + random() * 0.09,
-          tone: 0.013 + random() * 0.019,
+          width: (lower ? 0.039 : 0.125) + random() * 0.09,
+          tone: (lower ? 0.114 : 0.013) + random() * 0.019,
         });
       }
       for (let j = 0; j < 138; j++) {
@@ -137,7 +142,8 @@ export class Fringe extends Mesh {
       if (track) {
         const bottom = -(4.05 + 0.47 * down) * arch * (1 + 0.12 * q);
         const top = (5.21 - 4.28 * down) * arch * (1 - 0.19 * q);
-        const h = mix(top, bottom + 0.32 * Math.sin(q * Math.PI), blink) + f.half + 6;
+        const level = f.lower ? bottom - 0.8 : mix(top, bottom + 0.32 * Math.sin(q * Math.PI), blink);
+        const h = level + f.half + 6;
         const row = Math.max(0, Math.min(Math.floor(h), 11));
         read(root, track[row]).lerp(read(tip, track[row + 1]), clamp(h - row));
       } else {
@@ -148,7 +154,8 @@ export class Fringe extends Mesh {
         const t = j / steps;
         const x = track ? root.x + l * f.splay * t : mix(root.x, tip.x, t);
         const y = track
-          ? root.y + l * t * (0.62 * t - 0.094 - 0.783 * blink - 0.21 * down)
+          ? root.y +
+            l * t * (f.lower ? -0.42 - 0.23 * t : 0.62 * t - 0.094 - 0.783 * blink - 0.21 * down)
           : mix(root.y, tip.y, t) + 0.26 * Math.sin(t * Math.PI);
         const z = track
           ? root.z + 0.21 + l * t * (1 - 0.24 * t - 0.22 * blink)
