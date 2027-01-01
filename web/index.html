@@ -1014,21 +1014,57 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
         One avatar moves through every pose. Rust simulates 19 breast landmarks per side. NeDO helps
         refine the tissue and fabric in your browser.
       </p>
-      <video
-        id="walkthrough"
-        controls
-        playsinline
-        muted
-        preload="none"
-        data-poster-src="./walkthrough.jpg"
-        aria-label="NatuRust – NeDO walkthrough"
-      >
-        <track kind="captions" src="./walkthrough.vtt" srclang="en" label="English" />
-      </video>
-      <p class="walkthrough-links">
-        <span>Video guide · 1 min 18 s</span>
-        <a id="downloadGuide" download href="./walkthrough.mp4">Download MP4</a>
-      </p>
+      <div class="view-buttons" role="group" aria-label="Guide video">
+        <button aria-controls="tourPanel" aria-pressed="true">Walkthrough</button>
+        <button aria-controls="comparisonPanel" aria-pressed="false">All 11 motions</button>
+      </div>
+      <section id="tourPanel">
+        <video
+          id="walkthrough"
+          controls
+          playsinline
+          muted
+          preload="none"
+          data-poster-src="./walkthrough.jpg"
+          aria-label="NatuRust – NeDO walkthrough"
+        >
+          <track kind="captions" src="./walkthrough.vtt" srclang="en" label="English" />
+        </video>
+        <p class="walkthrough-links">
+          <span>Video guide · 1 min 18 s</span>
+          <a id="downloadGuide" download href="./walkthrough.mp4">Download MP4</a>
+        </p>
+      </section>
+      <section id="comparisonPanel" hidden>
+        <video
+          id="comparison"
+          controls
+          playsinline
+          muted
+          preload="none"
+          data-poster-src="./motions.jpg"
+          aria-label="All 11 motions paired with the Face camera"
+        >
+          <track kind="captions" src="./motions.vtt" srclang="en" label="English" />
+        </video>
+        <p class="walkthrough-links">
+          <select id="motionChapter" aria-label="Jump to a motion">
+            <option value="0">0:00 · Walk</option>
+            <option value="5">0:05 · Run</option>
+            <option value="10">0:10 · Jump</option>
+            <option value="15">0:15 · Push-up</option>
+            <option value="20">0:20 · Bounce</option>
+            <option value="25">0:25 · Dance</option>
+            <option value="30">0:30 · Turn</option>
+            <option value="35">0:35 · Lean</option>
+            <option value="40">0:40 · Wipe</option>
+            <option value="45">0:45 · Rest</option>
+            <option value="50">0:50 · Satin</option>
+          </select>
+          <a download href="./motions.mp4">Download MP4 · 55 s</a>
+        </p>
+        <p role="status" hidden></p>
+      </section>
       <h3>Explore the simulation</h3>
       <p>
         In Touch, press and drag either side. Hold both with two fingers to squeeze. Drag the body to

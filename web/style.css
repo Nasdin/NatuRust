@@ -1042,7 +1042,12 @@ dialog {
   max-height: 88svh;
   overscroll-behavior: contain;
 }
-#walkthrough {
+#guide .view-buttons {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 12px;
+}
+#guide video {
   display: block;
   background: var(--inset);
   width: 100%;
@@ -1050,8 +1055,12 @@ dialog {
   max-height: 53svh;
   border-radius: 10px;
 }
+#guide #comparison {
+  aspect-ratio: 2 / 1;
+}
 .walkthrough-links {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 6px 12px;
   justify-content: space-between;

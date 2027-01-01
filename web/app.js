@@ -1,3 +1,4 @@
+import { bindGuide } from "./guide-player.js";
 import { loadEngine, points, animationVolumes } from "./engine.js";
 import { attachPad, zoomAt } from "./hands.js";
 import { study } from "./pattern.js";
@@ -537,19 +538,7 @@ function route() {
 
 async function start() {
   byId("retryReplay").onclick = openValidation;
-  const guide = byId("guide");
-  const walkthrough = byId("walkthrough");
-  byId("help").onclick = () => {
-    // Keep the walkthrough out of the initial simulation download.
-    if (!walkthrough.src) {
-      walkthrough.poster = walkthrough.dataset.posterSrc;
-      walkthrough.src = byId("downloadGuide").href;
-    }
-    guide.showModal();
-    guide.scrollTop = 0;
-  };
-  byId("closeGuide").onclick = () => guide.close();
-  guide.onclose = () => walkthrough.pause();
+  bindGuide(byId);
   for (const [index, label] of points.entries()) byId("point").add(new Option(label, index));
   engine = await loadEngine("./naturust.wasm");
   timeline = new Timeline(engine);

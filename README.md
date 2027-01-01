@@ -38,6 +38,10 @@ Motion Lab opens on **Satin** with the satin dress. Motion Lab, Live Film and th
 
 ### The same avatar in every motion
 
+[**Watch all 11 motions in 55 seconds**](https://nasdin.github.io/NatuRust/motions.mp4) · [Download MP4](assets/motions.mp4) · [English captions](assets/motions.vtt)
+
+Open **Guide → All 11 motions** to jump to a chapter. Each five-second pair comes from two exports of the same preset at 30 fps. The wider shot shows the pose. The Face camera follows the head through the same frames. [Reproduce a pair](docs/film.md#compare-two-cameras)
+
 Run, Bounce, Dance, Rest, Lean, Turn, Wipe, Walk, Jump, Push-up and Satin share one skeleton, skin and Rust motion system. Rest holds the pose for touch tests. Motion Lab and exported 3D guides use the same contact, tissue and cloth calculations.
 
 <p>

@@ -255,42 +255,63 @@ test("every static preview and download resolves in the built site", async () =>
     "walkthrough.mp4",
     "walkthrough.vtt",
     "walkthrough.jpg",
+    "motions.mp4",
+    "motions.vtt",
+    "motions.jpg",
     "silk.png",
   ])
     assert.ok(refs.has(path), path);
   for (const path of refs) assert.ok((await readFile(new URL(path, root))).length > 0, path);
 });
 
-test("the silent walkthrough has a complete video track and matching English captions", async () => {
-  const { Input, BufferSource, MP4 } = await import("mediabunny");
-  const file = (ext) => new URL("../dist/walkthrough." + ext, import.meta.url);
-  const input = new Input({ source: new BufferSource(await readFile(file("mp4"))), formats: [MP4] });
-  try {
-    const track = await input.getPrimaryVideoTrack();
-    assert.equal(await track.getCodec(), "avc");
-    const { packetCount, averagePacketRate } = await track.computePacketStats();
-    const duration = await track.computeDuration();
-    assert.equal(averagePacketRate, 24);
-    assert.equal(packetCount, Math.round(24 * duration));
-    const vtt = await readFile(file("vtt"), "utf8");
-    const [signature, ...cues] = vtt.trim().split(/\r?\n\r?\n/);
-    assert.equal(signature, "WEBVTT");
-    assert.ok(cues.length > 0);
-    const seconds = (stamp) => stamp.split(":").reduce((t, n) => 60 * t + Number(n), 0);
-    let last = 0;
-    for (const cue of cues) {
-      const [stamp, ...lines] = cue.split(/\r?\n/);
-      const [start, end] = stamp.split(" --> ").map(seconds);
-      assert.ok(lines.join("").trim());
-      assert.equal(start, last);
-      assert.ok(end > start);
-      last = end;
+for (const [name, fps] of [
+  ["walkthrough", 24],
+  ["motions", 30],
+]) {
+  test(`${name} has a complete video track and matching English captions`, async () => {
+    const { Input, BufferSource, MP4 } = await import("mediabunny");
+    const file = (ext) => new URL(`../dist/${name}.${ext}`, import.meta.url);
+    const input = new Input({ source: new BufferSource(await readFile(file("mp4"))), formats: [MP4] });
+    try {
+      const track = await input.getPrimaryVideoTrack();
+      assert.equal(await track.getCodec(), "avc");
+      const { packetCount, averagePacketRate } = await track.computePacketStats();
+      const duration = await track.computeDuration();
+      assert.equal(averagePacketRate, fps);
+      assert.equal(packetCount, Math.round(fps * duration));
+      const vtt = await readFile(file("vtt"), "utf8");
+      const [signature, ...cues] = vtt.trim().split(/\r?\n\r?\n/);
+      assert.equal(signature, "WEBVTT");
+      assert.ok(cues.length > 0);
+      const seconds = (stamp) => stamp.split(":").reduce((t, n) => 60 * t + Number(n), 0);
+      const chapters = [];
+      let last = 0;
+      for (const cue of cues) {
+        const [stamp, ...lines] = cue.split(/\r?\n/);
+        const [start, end] = stamp.split(" --> ").map(seconds);
+        assert.ok(lines.join("").trim());
+        chapters.push([start, lines[0].split(" · ")[0]]);
+        assert.equal(start, last);
+        assert.ok(end > start);
+        last = end;
+      }
+      assert.ok(Math.abs(duration - last) < 0.001);
+      if (name === "motions") {
+        assert.equal(duration, 55);
+        assert.equal(chapters.length, 11);
+        const page = await readFile(new URL("../dist/index.html", import.meta.url), "utf8");
+        const selector = page.split('id="motionChapter"')[1].split("</select>")[0];
+        const options = Array.from(
+          selector.matchAll(/<option value="(\d+)">0:\d+ · ([^<]+)<\/option>/g),
+          ([, t, label]) => [Number(t), label],
+        );
+        assert.deepEqual(options, chapters);
+      }
+    } finally {
+      input.dispose();
     }
-    assert.ok(Math.abs(duration - last) < 0.001);
-  } finally {
-    input.dispose();
-  }
-});
+  });
+}
 
 test("retired film links fall back to the close-up and no retired assets are shipped", async () => {
   const { clips, filmOptions, defaultClip } = await import("./shots.js");

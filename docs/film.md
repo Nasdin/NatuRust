@@ -13,6 +13,12 @@ Live Film runs in your browser. Compare **Original**, **Simulated**, **Tracking 
 
 H3 interprets movement from the guide. The public AI samples use a separate LTX image-to-video workflow. To see the fitted simulation on a clip, use the next step.
 
+## Compare two cameras
+
+The [11-motion comparison](https://nasdin.github.io/NatuRust/motions.mp4) pairs two preset renders at normal speed. To reproduce the Wipe chapter at 0:40, open [Table view](https://nasdin.github.io/NatuRust/?motion=wipe&outfit=top&frame=table&view=solid&fabric=lagoon#lab). Select **Video Studio → Render 5 s guide locally → Download**. Repeat with the [Face camera](https://nasdin.github.io/NatuRust/?motion=wipe&outfit=top&frame=face&view=solid&fabric=lagoon#lab).
+
+Each preset export starts its own solver from the same warm-up and samples it at 30 fps. Align both videos at frame zero. You can compare all 150 frames even if the tab was open for a different length of time. Use **Record 5 s for MiniMax** when you want to keep a particular starting pose, a camera move or a gesture.
+
 ## Apply it to a clip
 
 1. In **Try your own generated clip**, choose a constant-frame-rate video up to one minute. Start with a short 24 fps front view of one clothed fictional adult. Keep the shoulders visible and the camera fixed.
