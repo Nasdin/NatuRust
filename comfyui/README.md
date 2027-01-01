@@ -26,7 +26,7 @@ You need a recent [ComfyUI](https://docs.comfy.org/installation/system_requireme
 
 The starter node uses **400 mL** per side, **none** for support, **1.50** for softness and **1.00** for damping. A kit built in Video Studio carries your chosen fit.
 
-The **motion** menu defaults to **tracked**. Select **bounce**, **lean** or another lab preset to change the simulation drive while keeping the tracking. **rest** shows the source without secondary motion added.
+The **motion** menu defaults to **tracked**. Select **satin**, **bounce**, **lean** or another lab preset to change the simulation drive while keeping the tracking. **rest** shows the source without secondary motion added.
 
 The node returns a batch of RGB images and a CSV string of left and right N3 displacements in millimetres. Its Python adapter runs the same self-contained Rust WebAssembly module as the website. The kit contains no weights or keys.
 

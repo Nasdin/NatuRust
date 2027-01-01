@@ -1,7 +1,8 @@
-import { OrthographicCamera, Quaternion, Scene, Vector3, WebGLRenderer } from "three";
+import { Quaternion, Scene, Vector3, WebGLRenderer } from "three";
 import { Mannequin, positionAt } from "./mannequin.js";
+import { study } from "./pattern.js";
 import { points } from "./engine.js";
-import { Paths, cameraState, place, readBody } from "./stage.js";
+import { Lenses, Paths, cameraState, place, readBody } from "./stage.js";
 import { platform } from "./exercise.js";
 import { attachHands } from "./hands.js";
 
@@ -40,7 +41,7 @@ export class Viewer {
     this.engine = engine;
     this.canvas = document.querySelector("#scene");
     this.overlay = document.querySelector("#overlay");
-    this.camera = new OrthographicCamera(-1, 1, 1, -1, 1, 3000);
+    this.lenses = new Lenses();
     this.scene = new Scene();
     this.paths = new Paths(engine.wasm);
     this.revision = 0;
@@ -115,11 +116,11 @@ export class Viewer {
     const { mode, markers, trails, point, outfit } = settings;
     const { ctx, width: w, height: h } = fitCanvas(this.overlay);
     if (!w || !h) return;
-    const camera = this.camera;
     const dots = this.mode === "points" || mode === "points";
     const realistic = !dots && !!this.renderer;
     if (realistic && !this.athlete) this.loadFigure();
     const dressed = realistic && this.athlete;
+    const camera = this.lenses.for(settings, dressed);
     const split = !!(dressed && mode === "split");
     const panel = split ? w / 2 : w;
     this.zoom = Math.min(3, Math.max(0.57, this.zoom));
@@ -164,7 +165,7 @@ export class Viewer {
         actor.group.position.copy(offset);
         if (dressed) {
           this.lightStage(settings.lightDirection, settings.elevation);
-          dressed.update(this.engine.moved, settings, path, phase, this.engine.gaps);
+          dressed.update(this.engine.moved, settings, path, phase, this.engine.gaps, this.engine.panel);
         } else {
           this.avatar.wire(mode !== "solid", outfit, settings.fabric);
           this.avatar.update(this.engine.moved);
@@ -181,7 +182,9 @@ export class Viewer {
     const project = (v) => {
       if (dressed) v.applyMatrix4(dressed.chest);
       else v.applyQuaternion(this.orientation).add(offset);
-      return [panel * 0.5 + scale * v.x, h * 0.5 - scale * v.y, v.z];
+      const depth = v.z;
+      v.project(camera);
+      return [panel * 0.5 * (1 + v.x), h * 0.5 * (1 - v.y), depth];
     };
     const anchor = project(new Vector3(0, 0, 0));
     this.overBody = (x, y) =>
@@ -201,13 +204,10 @@ export class Viewer {
       ctx.fillRect(panel, 0, 1, h);
       ctx.textAlign = "center";
       ctx.font = "500 10px Plex, monospace";
-      for (const [i, label] of [
-        ["tape", "form"].includes(outfit) ? "BODY GRID" : "GARMENT MESH",
-        "SOLID",
-      ].entries()) {
+      for (const [i, label] of [study(outfit) ? "BODY GRID" : "GARMENT MESH", "SOLID"].entries()) {
         const x =
           panel * (i + 0.5) +
-          (panel > 325 && ["table", "full"].includes(settings.frame)
+          (panel > 325 && (["table", "full"].includes(settings.frame) || camera.isPerspectiveCamera)
             ? (i ? 1 : -1) * (panel / 2 - 70)
             : 0);
         ctx.fillStyle = "#0b141ddd";

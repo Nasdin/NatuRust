@@ -1,23 +1,22 @@
 // The registered torso shares the Grab3D rig with the head and limbs.
 // Positions and rig joints are metres. The rest of the lab works in mm.
 import {
-  BufferGeometry,
   Color,
   DirectionalLight,
   Float32BufferAttribute,
   Uint16BufferAttribute,
   Group,
   HemisphereLight,
-  Mesh,
-  MeshStandardMaterial,
   Quaternion,
   Vector3,
-  DoubleSide,
   Matrix4,
   DynamicDrawUsage,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clothing } from "./material.js";
+import { Portrait } from "./portrait.js";
+import { styles, study } from "./pattern.js";
+import { Skirt } from "./skirt.js";
 import { Garment } from "./garment.js";
 import { Exercise } from "./exercise.js";
 import { asset } from "./assets.js";
@@ -31,59 +30,17 @@ const axisX = new Vector3(1, 0, 0);
 const toRad = Math.PI / 180;
 
 export function lightStage(scene) {
-  const key = new DirectionalLight(0xfff3e5, 2.05);
-  const rim = new DirectionalLight(0xb9deff, 3.25);
+  const key = new DirectionalLight(0xfff1eb, 2.28);
+  const rim = new DirectionalLight(0xc1dfff, 2.65);
   rim.position.set(465, 370, -390);
-  const fill = new DirectionalLight(0xd8e7ff, 0.55);
+  const fill = new DirectionalLight(0xe0e7ff, 0.84);
   fill.position.set(230, 56, 195);
-  scene.add(new HemisphereLight(0xfff8ef, 0xaba6bb, 1.65), key, rim, fill);
+  scene.add(new HemisphereLight(0xfff8ef, 0xaba6bb, 1.86), key, rim, fill);
   return (azimuth, elevation) => {
     const az = azimuth * toRad,
       el = elevation * toRad;
     key.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
   };
-}
-
-// Closed, lightly pleated skirt around the hips, with its top under the
-// waist seam. Ring values are [height, radius X, front edge, back edge].
-function skirt(tint) {
-  const rows = [
-    [1017, 141, 109, -68],
-    [1002, 151, 121, -78],
-    [973, 162, 124, -104],
-    [926, 179, 127, -129],
-    [862, 202, 123, -148],
-    [805, 216, 135, -153],
-    [738, 222, 143, -143],
-    [681, 227, 143, -143],
-    [592, 235, 147, -149],
-    [581, 237, 148, -150],
-    [578, 236, 147, -149],
-  ];
-  const positions = [],
-    indices = [];
-  for (const [row, [y, r, front, back]] of rows.entries()) {
-    const flare = clamp((955 - y) / 330);
-    for (let i = 0; i < 96; i++) {
-      const a = (i / 96) * Math.PI * 2;
-      const fold = flare * (Math.sin(11 * a) * 4.6 + 2.5 * Math.cos(17 * a));
-      positions.push(
-        Math.sin(a) * (r + fold),
-        y - y0,
-        (front + back) * 0.5 + Math.cos(a) * ((front - back) * 0.5 + fold) - z0,
-      );
-      if (row) {
-        const j = row * 96 + i,
-          k = row * 96 + ((i + 1) % 96);
-        indices.push(j, k, j - 96, k, k - 96, j - 96);
-      }
-    }
-  }
-  const geo = new BufferGeometry();
-  geo.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return new Mesh(geo, new MeshStandardMaterial({ color: tint, roughness: 0.35, side: DoubleSide }));
 }
 
 export class Athlete {
@@ -139,11 +96,13 @@ export class Athlete {
       coordinates.push(1000 * position.getX(i), 1000 * position.getY(i), 1000 * position.getZ(i), w);
     }
     geometry.setAttribute("nrBind", new Float32BufferAttribute(coordinates, 4));
+    geometry.setAttribute("nrLining", new Float32BufferAttribute(position.count * 2, 2));
+    this.portrait = new Portrait(position.array);
     this.original = position.array.slice();
     this.refreshNormals = torsoNormals(geometry);
     this.tint = new Color("#167f86");
     this.uniforms = clothing(mesh.material, this.tint);
-    this.skirt = skirt(this.tint);
+    this.skirt = new Skirt(this.mesh, this.trunk, this.tint);
     this.group.add(this.skirt);
     this.armBones = [];
     for (const [name, sign] of [
@@ -168,9 +127,10 @@ export class Athlete {
     pos.array.set(this.original);
     skinWeight.array.set(this.weights);
     skinIndex.array.set(this.joints);
-    const fit = surfaceFit(rest);
+    const fit = surfaceFit(rest, this.original);
     this.uniforms.nrTip.value.set(fit.tip[0], fit.tip[1] + y0, fit.tip[2]);
     const bindings = [];
+    const { nrBind } = this.mesh.geometry.attributes;
     this.volume = volume;
     this.rest = rest;
     this.garment?.dispose();
@@ -183,6 +143,7 @@ export class Athlete {
       if (y < -147 || y > 171 || Math.abs(x) > 210 || z < -60 || this.trunk[i] < 0.08) continue;
       const [xx, yy, zz] = fit.position(x, y, z, this.trunk[i]);
       pos.setXYZ(i, xx / 1000, (yy + y0) / 1000, (zz + z0) / 1000);
+      nrBind.setXYZ(i, xx, yy + y0, zz + z0);
       const weights = fit.bind(xx, yy, zz);
       if (!weights.length) continue;
       bindings.push([k, weights]);
@@ -205,18 +166,22 @@ export class Athlete {
     this.base = pos.array.slice();
     this.motion = new SkinMotion(bindings);
     this.refreshNormals();
+    nrBind.needsUpdate = true;
     skinWeight.needsUpdate = skinIndex.needsUpdate = true;
     pos.needsUpdate = true;
   }
 
   surface(net) {
     this.uniforms.nrNet.value = net ? 1 : 0;
-    if (this.garment) this.garment.grid.value = net ? 1 : 0;
-    this.skirt.material.wireframe = net;
-    this.skirt.material.color.set(net ? 0x3de3e2 : this.tint);
+    if (this.garment) {
+      this.garment.grid.value = net ? 1 : 0;
+      this.garment.straps.surface(net);
+    }
+    this.skirt.grid.value = net ? 1 : 0;
   }
 
   dispose() {
+    this.garment?.dispose();
     this.group.removeFromParent();
     this.group.traverse((obj) => {
       obj.geometry?.dispose();
@@ -229,13 +194,21 @@ export class Athlete {
     });
   }
 
-  update(moved, { outfit, fabric, arms, motion, follow }, pose, phase, gaps) {
+  update(moved, { outfit, fabric, arms, motion, follow, slack = 1 }, pose, phase, gaps, panel) {
     this.motion.apply(this.mesh.geometry.attributes.position, this.base, moved);
+    this.portrait.pose(
+      this.mesh.geometry.attributes.position.array,
+      this.base,
+      this.uniforms,
+      follow ? motion : 3,
+      pose,
+      phase,
+    );
     this.refreshNormals();
     this.tint.set(fabric);
-    this.uniforms.nrStyle.value = outfit === "dress" ? 2 : outfit === "top" ? 1 : 0;
-    this.uniforms.nrForm.value = outfit === "tape" ? 2 : outfit === "form" ? 1 : 0;
-    this.mesh.material.normalScale.setScalar(this.uniforms.nrForm.value ? 0 : 1);
+    this.uniforms.nrStyle.value = Math.max(0, styles.indexOf(outfit));
+    this.uniforms.nrForm.value = study(outfit);
+    this.mesh.material.normalScale.setScalar(this.uniforms.nrForm.value ? 0 : 0.52);
     const clothed = !this.uniforms.nrForm.value;
     if (clothed && this.garment?.style !== outfit) {
       this.garment?.dispose();
@@ -245,13 +218,13 @@ export class Athlete {
     }
     if (this.garment) {
       this.garment.mesh.visible = clothed;
-      if (clothed) this.garment.update(this.tint, gaps);
+      if (clothed) this.garment.update(this.tint, gaps, panel, slack);
     }
     this.skirt.visible = outfit === "dress";
-    this.skirt.material.color.copy(this.tint);
     const isAuthored = this.exercise.apply(follow ? motion : -1, phase, pose);
     this.spine.updateWorldMatrix(true, false);
     this.chest.multiplyMatrices(this.spine.matrixWorld, this.spineInverse);
+    if (this.skirt.visible) this.skirt.update(this.garment.mesh, follow ? pose : null, panel);
     if (isAuthored) return;
     const swing = follow ? pose.arm : 0;
     const jump = follow && motion === 8 ? pose.squat * 0.68 - pose.lift * 0.0065 : 0;

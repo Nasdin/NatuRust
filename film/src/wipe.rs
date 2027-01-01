@@ -57,22 +57,26 @@ impl WipeFrame {
             0.38 * (pitch.cos() - 1.) - 0.012 * lean,
             0.38 * pitch.sin(),
         ];
+        Self::with_hands(
+            chest,
+            [pitch, yaw, roll],
+            [
+                [-0.212 + 0.267 * wipe, 0.302 + 0.044 * lean],
+                [0.212, 0.269],
+            ],
+        )
+    }
+
+    pub(super) fn with_hands(chest: Vec3, [pitch, yaw, roll]: Vec3, hands: [[f64; 2]; 2]) -> Self {
         let rot = rotation(pitch, yaw, roll);
         let mut angles = [0.; 2];
         let arms = from_fn(|arm| {
             let sign = if arm == 0 { -1. } else { 1. };
             let socket = [sign * 0.170, 0.099, -0.037];
             let shoulder = from_fn(|i| chest[i] + dot(rot[i], socket));
-            let wrist = if arm == 0 {
-                // The moving palm rests on the cloth, 12 mm above the wood.
-                [
-                    -0.212 + 0.267 * wipe,
-                    TABLE_HEIGHT + 0.042,
-                    0.302 + 0.044 * lean,
-                ]
-            } else {
-                [0.212, TABLE_HEIGHT + 0.030, 0.269]
-            };
+            // The moving palm rests on the cloth, 12 mm above the wood.
+            let [x, z] = hands[arm];
+            let wrist = [x, TABLE_HEIGHT + if arm == 0 { 0.042 } else { 0.030 }, z];
             let elbow = elbow(shoulder, wrist, sign);
             let upper = from_fn(|i| elbow[i] - shoulder[i]);
             let local = |axis: usize| dot(upper, rot.map(|row| row[axis]));

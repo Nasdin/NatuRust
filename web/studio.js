@@ -3,7 +3,19 @@ import { asset } from "./assets.js";
 import { generatePortrait, submitVideo, videoRequest, getVideo } from "./minimax.js";
 
 const $ = (id) => document.getElementById(id);
-const motions = ["Run", "Bounce", "Dance", "Rest", "Lean", "Turn", "Wipe", "Walk", "Jump", "Push-up"];
+const motions = [
+  "Run",
+  "Bounce",
+  "Dance",
+  "Rest",
+  "Lean",
+  "Turn",
+  "Wipe",
+  "Walk",
+  "Jump",
+  "Push-up",
+  "Satin",
+];
 const defaultPortrait = "./silk.png";
 import { clips, defaultClip } from "./shots.js";
 

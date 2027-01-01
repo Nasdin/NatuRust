@@ -289,6 +289,25 @@ def fair_seams(p, w, f, generated):
     w[:, 10] += transfer.sum(axis=1)
 
 
+def portrait_normals(p, normal):
+    # The scan splits the face, neck and arms into many disjoint UV charts.
+    # Average the area normals in a short physical neighbourhood on each
+    # surface. This leaves the silhouette and all skin weights unchanged.
+    chosen = np.flatnonzero((p[:, 1] > 1380) | (abs(p[:, 0]) > 195))
+    tree = cKDTree(p[chosen])
+    near = tree.sparse_distance_matrix(tree, 12, output_type="coo_matrix")
+    a, b = near.row, near.col
+    source = normal[chosen]
+    lengths = np.linalg.norm(source, axis=1, keepdims=True)
+    orient = source / np.maximum(1e-9, lengths)
+    width = np.where(p[chosen, 1] > 1430, 5.7, 8.4)
+    weight = np.exp(-((near.data / width[a]) ** 2))
+    weight *= smooth(np.sum(orient[a] * orient[b], axis=1) + 0.12)
+    blurred = np.zeros_like(source)
+    np.add.at(blurred, a, weight[:, None] * source[b])
+    normal[chosen] = blurred
+
+
 def rebuild(source, output):
     binary = Path(source).read_bytes()
     if hashlib.sha256(binary).hexdigest() != SOURCE:
@@ -327,6 +346,7 @@ def rebuild(source, output):
     face = np.cross(b - a, c - a)
     for ix2 in f.T:
         np.add.at(normal, ix2, face)
+    portrait_normals(p, normal)
     length = np.linalg.norm(normal, axis=1, keepdims=True)
     normal[length[:, 0] < 1.0e-8] = [0, 0, 1]
     v["normal"] = normal / np.linalg.norm(normal, axis=1, keepdims=True)

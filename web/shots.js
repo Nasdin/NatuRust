@@ -94,7 +94,19 @@ export function selectClip(search) {
 }
 
 // Same order as Preset::ALL in Rust. Unknown values use tracked motion.
-const motionNames = ["run", "bounce", "dance", "rest", "lean", "turn", "wipe", "walk", "jump", "pushup"];
+const motionNames = [
+  "run",
+  "bounce",
+  "dance",
+  "rest",
+  "lean",
+  "turn",
+  "wipe",
+  "walk",
+  "jump",
+  "pushup",
+  "satin",
+];
 export function filmOptions(search) {
   const params = new URLSearchParams(search);
   const view = params.get("view");

@@ -83,6 +83,7 @@ export const action = [
   "walking at an even pace",
   "bending her knees, making a small vertical jump and landing gently",
   "doing a controlled push-up on an exercise mat with both hands planted",
+  "leaning over a table, reaching in a smooth arc with her right hand and shifting her weight back as the loose satin neckline swings and falls into folds",
 ];
 
 function dataSize(url) {

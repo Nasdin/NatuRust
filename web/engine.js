@@ -49,7 +49,7 @@ export class Engine {
     if (!this.wasm.configure(volume, index, softness, damping, 1)) {
       throw new RangeError("Unsupported model or tuning");
     }
-    this.gapView = this.frameViews = undefined;
+    this.panelView = this.gapView = this.frameViews = undefined;
     if (slack != null) this.setDrape(slack);
     if (lean || tilt || weightless) this.pose({ lean, tilt, weightless });
     this.rest = [this.read(0, true).slice(), this.read(1, true).slice()];
@@ -87,6 +87,16 @@ export class Engine {
       this.gapView = address ? new Float64Array(this.wasm.memory.buffer, address, 75) : undefined;
     }
     return this.gapView;
+  }
+
+  get panel() {
+    if (this.panelView?.buffer !== this.wasm.memory.buffer) {
+      const address = this.wasm.panel();
+      this.panelView = address
+        ? new Float64Array(this.wasm.memory.buffer, address, 15 * 7 * 3)
+        : undefined;
+    }
+    return this.panelView;
   }
 
   advance(clip, frame) {

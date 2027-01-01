@@ -4,6 +4,7 @@
 mod film;
 mod interaction;
 mod neckline;
+mod panel;
 use naturust::{CONDITIONS, Config, Drive, Frame, Side, SwayModel};
 use naturust_film::{Clip, Preset, WipeFrame, rig_frame};
 use std::{cell::RefCell, ptr};
@@ -52,7 +53,7 @@ impl Pair {
 
 thread_local! {
     static PAIR: RefCell<Option<Pair>> = const { RefCell::new(None) };
-    static CLIPS: [Clip; 10] = Preset::ALL.map(Clip::new);
+    static CLIPS: [Clip; Preset::ALL.len()] = Preset::ALL.map(Clip::new);
 }
 
 /// Exact source pose of a synthetic gesture, in metres and radians.
@@ -76,6 +77,19 @@ pub extern "C" fn wipe_joint(index: usize, arm: usize, joint: usize, axis: usize
         return f64::NAN;
     }
     WipeFrame::at(index).arms[arm][joint][axis]
+}
+
+/// Wrist positions and head angles of the sixteen-second satin study.
+#[unsafe(no_mangle)]
+pub extern "C" fn sweep_pose(index: usize, axis: usize) -> f64 {
+    if index >= naturust_film::SWEEP_FRAMES {
+        return f64::NAN;
+    }
+    match axis {
+        0..=5 => naturust_film::sweep(index).arms[axis / 3][2][axis % 3],
+        6..=8 => naturust_film::sweep_head(index)[axis - 6],
+        _ => f64::NAN,
+    }
 }
 
 #[unsafe(no_mangle)]

@@ -1,12 +1,13 @@
 //! A narrow elastic trim riding on the animated body. Each sample has a
 //! single degree of freedom along local +Z, measured in millimetres.
 //! This visual extension is separate from the fitted NatuPy model.
-use super::PAIR;
+use super::{PAIR, panel::Panel};
 use naturust::{Drive, Frame};
 
 pub const SAMPLES: usize = 75;
 
 pub(super) struct Neckline {
+    pub(super) panel: Panel,
     slack: f64,
     gap: [f64; SAMPLES],
     speed: [f64; SAMPLES],
@@ -17,6 +18,7 @@ pub(super) struct Neckline {
 impl Neckline {
     fn new(slack: f64) -> Self {
         Self {
+            panel: Panel::new(),
             slack,
             gap: [2.; SAMPLES],
             speed: [0.; SAMPLES],
@@ -30,6 +32,7 @@ impl Neckline {
     }
 
     pub fn advance(&mut self, dt: f64, drive: Drive, body: &[Frame; 2]) {
+        self.panel.advance(dt, drive, body, self.slack);
         // Screen left is the avatar's right. The attachment accelerates
         // with the local readouts as well as with the thorax.
         let depth = [body[1].0[14][2], body[0].0[14][2]];

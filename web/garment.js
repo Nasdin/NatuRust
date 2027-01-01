@@ -10,10 +10,16 @@ import {
   SkinnedMesh,
   Uint16BufferAttribute,
 } from "three";
+import { Straps } from "./straps.js";
+import { Cowl } from "./satin.js";
+import { cut, arc } from "./pattern.js";
 
-const N = 75,
-  columns = 148,
+const N = 75;
+export const columns = 148,
   rows = 32;
+export function angleAt(col) {
+  return col < N ? (arc * (col - 37)) / 37 : arc + ((2 * Math.PI - 2 * arc) * (col - 74)) / 74;
+}
 const smooth = (x) => {
   const t = Math.max(0, Math.min(1, x));
   return t * t * (3 - 2 * t);
@@ -43,16 +49,16 @@ function sections(mesh, trunk, rest) {
     if (hi < 975 || lo > 1360 || Math.min(trunk[a], trunk[b], trunk[c]) < 0.975) continue;
     for (let j = bin(lo); j <= bin(hi); ++j) bins[j].push(i);
   }
-  return function intersect(s, c, y, x = 0) {
+  return function intersect(s, c, y) {
     let far = 0,
       best;
     for (const index of bins[bin(y)]) {
       const a = indices[index] * 3,
         b = indices[index + 1] * 3,
         d = indices[index + 2] * 3;
-      const ua = xyz[a] * c - xyz[a + 2] * s - x,
-        ub = xyz[b] * c - xyz[b + 2] * s - x,
-        ud = xyz[d] * c - xyz[d + 2] * s - x;
+      const ua = xyz[a] * c - xyz[a + 2] * s,
+        ub = xyz[b] * c - xyz[b + 2] * s,
+        ud = xyz[d] * c - xyz[d + 2] * s;
       if ((ua < 0 && ub < 0 && ud < 0) || (ua > 0 && ub > 0 && ud > 0)) continue;
       const va = xyz[a + 1] - y,
         vb = xyz[b + 1] - y,
@@ -75,13 +81,14 @@ function sections(mesh, trunk, rest) {
   };
 }
 
-function transferSkin(attributes, hit, ids, values) {
+function transferSkin(attributes, hit, ids, values, arm) {
   const { skinIndex, skinWeight } = attributes;
   const weights = new Map();
   for (let j = 0; j < 3; j++) {
     const i = hit[j] / 3;
     for (let k = 0; k < 4; k++) {
       const joint = skinIndex.getComponent(i, k);
+      if (arm[joint]) continue;
       weights.set(joint, (weights.get(joint) || 0) + hit[j + 3] * skinWeight.getComponent(i, k));
     }
   }
@@ -95,7 +102,7 @@ function transferSkin(attributes, hit, ids, values) {
   }
 }
 
-function weave(tint, grid, style) {
+export function weave(tint, grid, style) {
   const satin = style === "dress";
   const material = new MeshStandardMaterial({
     color: tint,
@@ -114,8 +121,29 @@ function weave(tint, grid, style) {
         "#include <opaque_fragment>",
         `
       float edge = 1.0-smoothstep(.009,.015,nrUV.y);
-      float stitch=1.0-smoothstep(.001,.004,abs(nrUV.y-.02));
+      float stitch=1.0-smoothstep(.001,.005,abs(nrUV.y-.02));
       outgoingLight*=1.+.25*edge-.20*stitch;
+      #ifdef NR_SATIN
+        // Broad strip lights reflected in the warp and weft of the cloth.
+        vec3 view=normalize(vViewPosition);
+        vec3 spec=reflect(-view,normal);
+        float across=spec.y+.22*spec.x;
+        float band=exp(-48.*pow(abs(across-.36),2.))+.55*exp(-34.*pow(abs(across+.58),2.));
+        float strip=exp(-26.*pow(abs(spec.x+.68),2.));
+        float fresnel=pow(clamp(1.-abs(dot(normal,view)),0.,1.),3.);
+        vec3 sheen=mix(vec3(.49,.65,.89),vec3(1.,.976,.94),max(0.,spec.y));
+        float light=.14+.86*smoothstep(-.8,.45,normal.y+.56*normal.z);
+        outgoingLight*=.62+.18*normal.y;
+        outgoingLight+=sheen*(.48*band+.23*strip+.56*fresnel+.16*edge)*light;
+        float fold=1.-smoothstep(.0,.055,abs(nrUV.y-.053));
+        outgoingLight*=1.-.35*fold;
+        if(!gl_FrontFacing) outgoingLight*=.40;
+      #else
+        float hem=1.-smoothstep(.033,.044,1.-nrUV.y);
+        float seam=smoothstep(.047,.06,1.-nrUV.y)*(1.-smoothstep(.06,.072,1.-nrUV.y));
+        outgoingLight*=1.-.27*hem-.16*seam;
+        outgoingLight+=vec3(.092,.08,.069)*(edge+.48*seam);
+      #endif
       if(nrGrid>.5){
         vec2 cells=nrUV*vec2(74.,32.);
         vec2 wire=abs(fract(cells-.5)-.5)/max(fwidth(cells),vec2(.00001));
@@ -129,6 +157,7 @@ function weave(tint, grid, style) {
       `,
       );
   };
+  if (satin) material.defines = { ...material.defines, NR_SATIN: 1 };
   return material;
 }
 
@@ -149,8 +178,8 @@ function fabricNormals(geometry) {
         .fromBufferAttribute(position, right + row)
         .sub(edge.fromBufferAttribute(position, left + row));
       down
-        .fromBufferAttribute(position, at + Math.min(rows, row + 2))
-        .sub(edge.fromBufferAttribute(position, at + Math.max(0, row - 2)));
+        .fromBufferAttribute(position, at + Math.min(rows, row + 1))
+        .sub(edge.fromBufferAttribute(position, at + Math.max(0, row - 1)));
       down.cross(across).normalize();
       normal.setXYZ(at + row, down.x, down.y, down.z);
     }
@@ -161,6 +190,8 @@ function fabricNormals(geometry) {
 export class Garment {
   constructor(body, trunk, style, tint, rest = body.geometry.attributes.position.array) {
     const intersect = sections(body, trunk, rest);
+    const arm = body.skeleton.bones.map((b) => /Arm|Hand/.test(b.name));
+    const satin = style === "dress";
     const geom = new BufferGeometry();
     const xyz = [],
       uv = [],
@@ -170,54 +201,28 @@ export class Garment {
     this.bindings = [];
     this.grid = { value: 0 };
     this.style = style;
-    const endpoints = [[], []];
-    const pointAt = (hit, axis) =>
-      hit.slice(0, 3).reduce((u, k, j) => u + hit[j + 3] * rest[k + axis] * 1000, 0);
-    // The front uses equally spaced x coordinates. A radial projection
-    // alone can double back on itself near the steep side of the bust.
     for (let col = 0; col <= columns; col++) {
-      const front = col < N;
-      const a = front ? (col / 74 - 0.5) * 1.86 : 0.93 + ((col - 74) / 74) * (2 * Math.PI - 1.86);
-
-      const edge = Math.abs(a);
-      const shoulder = style === "dress" ? 59 : style === "sports" ? 32 : 22;
-      const rise = front ? (edge / 0.93) ** 2.25 : 1 - smooth((Math.acos(Math.cos(a)) - 0.93) / 0.53);
-      const high =
-        (style === "top" ? 1295 : 1249) +
-        rise * shoulder -
-        (front ? 0 : (1 - rise) * (style === "top" ? 47 : 33));
-      const polar = Math.acos(Math.cos(a));
-      const underarm = smooth((polar - 0.97) / 0.4) * (1 - smooth((polar - 1.84) / 0.5));
-      const top = high + (1198 - high) * underarm;
-      const bottom = style === "sports" ? 1138 : 995;
+      // The front is sampled twice as densely as the back. Both meet
+      // along the side seams and the final column duplicates the first.
+      const angle = angleAt(col);
+      const { top, bottom } = cut(style, angle);
+      const s = Math.sin(angle),
+        c = Math.cos(angle);
       let previous;
       for (let row = 0; row <= rows; row++) {
-        const v = row / rows,
-          y = top + (bottom - top) * v;
-        const x = front ? 94 * (col / 37 - 1) : 0;
-        const arc = (col - 74) / 74;
-        const angle = front
-          ? 0
-          : endpoints[1][row] + arc * (2 * Math.PI + endpoints[0][row] - endpoints[1][row]);
-        let s = Math.sin(angle),
-          c = Math.cos(angle);
-        let hit = col === columns ? this.bindings[row].hit : intersect(s, c, y, x);
+        const v = row / rows;
+        const y = top + (bottom - top) * v;
+        let hit = col === columns ? this.bindings[row].hit : intersect(s, c, y);
         if (!hit) {
-          for (let j = 1; !hit && j <= 158; j++) hit = intersect(s, c, y - j, x);
+          for (let j = 1; !hit && j <= 158; j++) hit = intersect(s, c, y - j);
         }
         hit ??= previous;
         if (!hit) throw new Error("Could not fit the garment to the model.");
-        if (front) {
-          const normal = Math.atan2(x, pointAt(hit, 2) + 8);
-          s = Math.sin(normal);
-          c = Math.cos(normal);
-          if (col === 0 || col === 74) endpoints[col === 0 ? 0 : 1][row] = normal;
-        }
         previous = hit;
         const k = xyz.length / 3;
         xyz.push(0, 0, 0);
         uv.push(col / columns, v);
-        transferSkin(body.geometry.attributes, hit, ids, weights);
+        transferSkin(body.geometry.attributes, hit, ids, weights, arm);
         this.bindings.push({ hit, s, c, col, v });
         if (row && col) {
           const prev = k - rows - 1;
@@ -234,11 +239,26 @@ export class Garment {
     this.mesh = new SkinnedMesh(geom, weave(tint, this.grid, style));
     this.mesh.frustumCulled = false;
     this.body = body;
+    const { nrLining, nrBind } = body.geometry.attributes;
+    for (let index = 0; index < nrBind.count; index++) {
+      const h = nrBind.getY(index);
+      if (h < 820 || h > 1430) continue;
+      const theta = Math.atan2(nrBind.getX(index), nrBind.getZ(index) + 8);
+      if (satin) {
+        nrLining.setXY(index, 0, 0);
+        continue;
+      }
+      const { top, bottom } = cut(style, theta);
+      nrLining.setXY(index, top, bottom);
+    }
+    nrLining.needsUpdate = true;
+    if (satin) this.cowl = new Cowl(this.bindings, rest, trunk, rows);
     this.mesh.bind(body.skeleton, body.bindMatrix);
     body.add(this.mesh);
+    this.straps = new Straps(body, this.mesh, style, tint, rows);
   }
 
-  update(tint, gaps) {
+  update(tint, gaps, panel, slack = 1) {
     this.mesh.material.color.copy(tint);
     const { geometry } = this.mesh;
     const out = geometry.attributes.position;
@@ -251,20 +271,23 @@ export class Garment {
         out.array[offset + i] = base[a + i] * l + base[b + i] * m + base[d + i] * n;
       // The 75 front samples measure separation in local Z at the trim.
       // The free fold gradually fades into the fitted waist seam.
-      const gap = col < N && gaps ? gaps[col] : 2;
+      const gap = !this.cowl && col < N && gaps ? gaps[col] : 2;
       const loose = this.style === "dress" ? 1 : 0.18;
       const ripple = (0.5 + 0.5 * Math.sin(38 * v + 4 * c + 1.3 * s)) * Math.sin(Math.PI * v);
       const depth = 3.8 + loose * 7 * ripple;
       const drape = smooth(1 - v / 0.72);
-      const front = col < N ? smooth((37 - Math.abs(col - 37)) / 4) : 0;
+      const front = !this.cowl && col < N ? smooth((37 - Math.abs(col - 37)) / 4) : 0;
       out.array[offset] += (s * depth * (1 - front * drape)) / 1000;
       out.array[offset + 2] += (c * depth * (1 - front * drape) + gap * front * drape) / 1000;
     }
+    this.cowl?.project(out.array, base, panel, gaps, slack);
     out.needsUpdate = true;
     fabricNormals(geometry);
+    this.straps.update(tint);
   }
 
   dispose() {
+    this.straps.dispose();
     this.mesh.removeFromParent();
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();

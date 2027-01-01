@@ -8,6 +8,7 @@ mod clips;
 mod exercise;
 mod mesh;
 mod satin;
+mod sweep;
 mod track;
 mod wipe;
 
@@ -16,6 +17,7 @@ pub use exercise::{RigFrame, rig_frame};
 use mesh::Garment;
 use naturust::{Config, Drive, Frame, Side, SwayModel, drive_from_poses};
 use std::fmt;
+pub use sweep::{SWEEP_FRAMES, sweep, sweep_head};
 pub use track::Tracker;
 pub use wipe::{TABLE_HEIGHT, WipeFrame};
 

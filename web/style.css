@@ -1612,6 +1612,54 @@ dialog p {
   grid-template-columns: repeat(10, minmax(0, 1fr));
   gap: 6px;
 }
+.satin-strip {
+  display: grid;
+  grid-template-columns: auto 1fr 84px;
+  gap: 10px;
+  align-items: center;
+  padding-right: 9px;
+  border: 1px solid var(--line);
+  background: #101419;
+  border-radius: 9px;
+}
+.satin-strip button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  background: #1b1f25;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 12px;
+}
+.satin-strip button[aria-pressed="true"],
+.satin-strip button:hover {
+  background: #472a20;
+  box-shadow: inset 0 0 0 1px #fc895750;
+  color: #ff9a6f;
+}
+.satin-strip svg {
+  width: 18px;
+  height: 18px;
+}
+.satin-strip output {
+  font:
+    11px "IBM Plex Mono",
+    monospace;
+  color: var(--soft);
+  text-align: right;
+}
+.satin-strip input:disabled {
+  opacity: 0.28;
+}
+.stage.satin-camera {
+  background: radial-gradient(ellipse at 58% 50%, #58768d, #354f66 43%, #142636 88%);
+}
+.stage.satin-camera::before,
+.stage.satin-camera::after {
+  display: none;
+}
 #motions button {
   grid-column: span 2;
   flex-direction: column;

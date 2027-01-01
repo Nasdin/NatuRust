@@ -61,13 +61,17 @@ function contour(anchors) {
   // Leave room for the sternum between the two inner attachment lines.
   // The closest sports fits have only six arc mm to the first landmark.
   const bridge = (i) => Math.max(119, front[i][2] - 1.55 * front[i][0]);
+  const sternum = (bridge(7) + bridge(12)) * 0.5;
   const all = [
     ...pins,
     ...mirror,
     [0, 123, 77],
     [0, 82, 112],
-    [0, 38, bridge(7)],
+    [0, 55, 118],
+    [0, 35, bridge(7)],
+    [0, 16, sternum],
     [0, 0, bridge(12)],
+    [0, -15, (bridge(12) * 3 + 122) / 4],
     [0, -28, (bridge(12) + 120) / 2],
     [0, floor, 126],
     [0, -104, 129],
@@ -134,25 +138,63 @@ function influence(anchors) {
   };
 }
 
-export function surfaceFit(rest) {
+// Redistribute the existing rings locally, with a vertex exactly at N3.
+// A small relief returns to the fitted surface before the next sample.
+// Only its apex is measured by the source simulation. The surrounding
+// profile is a stylised modelling choice, in mm, shared by every outfit.
+function apex(grid, angle, height) {
+  let u0 = angle,
+    h0 = height,
+    best = Infinity;
+  for (let i = 0; i < grid.length; i += 3) {
+    const y = grid[i + 1] * 1000 - 1193;
+    if (Math.abs(y - height) > 12 || grid[i + 2] < 0.055 || grid[i] < 0.02) continue;
+    const u = arc(grid[i] * 1000, grid[i + 2] * 1000 - 35);
+    const d = (u - angle) ** 2 + (y - height) ** 2;
+    if (d < best) {
+      u0 = u;
+      h0 = y;
+      best = d;
+    }
+  }
+  return (u, y) => {
+    const du = Math.abs(u) - u0,
+      dh = y - h0;
+    const weight = 1 - smooth(Math.hypot(du, dh) / 17);
+    const v = Math.abs(u) + (angle - u0 - 0.52 * du) * weight;
+    return [Math.sign(u) * v, y + (height - h0 - 0.52 * dh) * weight];
+  };
+}
+
+export function surfaceFit(rest, grid) {
   const anchors = Array.from({ length: 19 }, (_, i) => xyz(rest[0], i));
   const radius = contour(anchors);
   const [x, y, z] = anchors[14];
+  const peak = arc(x, z);
+  const tipRadius = Math.hypot(x, z - origin);
+  const align = apex(grid, peak, y);
   return {
-    tip: [arc(x, z) / arcRadius, y, Math.hypot(x, z - origin)],
+    tip: [peak / arcRadius, y, tipRadius],
     bind: influence(anchors),
-    position(x, y, z, trunk = 1) {
+    position(x, h, z, trunk = 1) {
       const u = arc(x, z);
       const blend =
         smooth((235 - Math.abs(u)) / 55) *
-        smooth((y + 131) / 49) *
-        smooth((151 - y) / 56) *
+        smooth((h + 131) / 49) *
+        smooth((151 - h) / 56) *
         smooth((trunk - 0.16) / 0.52);
-      if (!blend) return [x, y, z];
+      if (!blend) return [x, h, z];
       const r = Math.hypot(x, z - origin);
-      if (r < 1) return [x, y, z];
-      const scale = 1 + blend * (radius(u, y) / r - 1);
-      return [x * scale, y, origin + (z - origin) * scale];
+      if (r < 1) return [x, h, z];
+      if (Math.abs(Math.abs(u) - peak) < 22 && Math.abs(h - y) < 22 && blend === 1) {
+        const [v, level] = align(u, h);
+        const d = Math.hypot(((Math.abs(v) - peak) * tipRadius) / arcRadius, level - y);
+        const relief = 4.1 * smooth((d - 0.9) / 5.6) * (1 - smooth((d - 7) / 11));
+        const radial = radius(v, level) - relief;
+        return [radial * Math.sin(v / arcRadius), level, origin + radial * Math.cos(v / arcRadius)];
+      }
+      const scale = 1 + blend * (radius(u, h) / r - 1);
+      return [x * scale, h, origin + (z - origin) * scale];
     },
   };
 }

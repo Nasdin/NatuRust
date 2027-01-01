@@ -97,6 +97,10 @@ export class Exercise {
     }
     this.hips = skeleton.getBoneByName("Hips");
     this.head = skeleton.getBoneByName("Head");
+    this.neck = skeleton.getBoneByName("neck");
+    this.neckRest = this.neck.quaternion.clone();
+    this.neckFrame = orientation(this.neck.parent).invert();
+    this.headFrame = orientation(this.head);
     this.headRest = this.head.quaternion.clone();
     this.bind = skeleton.bones.map((b) => [
       b,
@@ -137,12 +141,31 @@ export class Exercise {
       this.hips.position.y -= motion === 0 ? 1.34 : 2.5;
       return true;
     }
-    if (![4, 5, 6, 8, 9].includes(motion)) return false;
+    if (![4, 5, 6, 8, 9, 10].includes(motion)) return false;
     const inverse = q()
       .setFromEuler(new Euler(pose.pitch, pose.yaw, pose.roll, "YXZ"))
       .invert();
     const local = (v) => v.sub(vec(pose.x, pose.y, pose.z)).applyQuaternion(inverse);
-    if (motion === 4 || motion === 6) {
+    if (motion === 10) {
+      // Split the world-space target between the cervical joints. Looking
+      // at the working hand must not twist the whole neck from one point.
+      const gaze = q().setFromEuler(
+        new Euler(pose.headPitch + 0.26, pose.headYaw, pose.headRoll, "YXZ"),
+      );
+      const correction = inverse.clone().multiply(gaze);
+      const neck = q().slerp(correction, 0.38);
+      this.neck.quaternion
+        .copy(this.neckFrame)
+        .multiply(neck)
+        .multiply(this.neckFrame.clone().invert())
+        .multiply(this.neckRest);
+      this.head.quaternion
+        .copy(this.neck.quaternion)
+        .invert()
+        .multiply(this.neckFrame)
+        .multiply(correction)
+        .multiply(this.headFrame);
+    } else if (motion === 4 || motion === 6) {
       const lookDown = motion === 6 ? 0.09 - 0.17 * Math.cos(phase * 2 * Math.PI) : -0.36 * pose.pitch;
       this.head.quaternion.copy(this.headRest).multiply(q().setFromAxisAngle(vec(1, 0, 0), lookDown));
     }
@@ -151,7 +174,7 @@ export class Exercise {
         const foot = local(leg.end.clone().add(vec(0, pose.lift || 0, 0)));
         leg.aim(foot, vec(0, 0, 1).applyQuaternion(inverse), inverse);
       }
-      if (motion === 6) {
+      if (motion === 6 || motion === 10) {
         const wrist = local(vec(...countertopWrist(pose, sign)));
         const pole = vec(sign * 0.63, -0.52, -1).applyQuaternion(inverse);
         const palm = palmDown(sign);
@@ -165,7 +188,7 @@ export class Exercise {
         arm.aim(wrist, pole, inverse.clone().multiply(palm));
       }
     }
-    return motion === 9 || motion === 6;
+    return motion === 9 || motion === 6 || motion === 10;
   }
 }
 

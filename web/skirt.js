@@ -1,0 +1,139 @@
+// Pick support points on the hips and thighs in the neutral rig. Project
+// their skinned positions onto a succession of planes normal to the skirt.
+// The upper ring follows the actual waist edge, including its joint blend.
+import {
+  BufferGeometry,
+  Float32BufferAttribute,
+  Matrix4,
+  Mesh,
+  Quaternion,
+  Vector3,
+  Euler,
+} from "three";
+import { weave, angleAt, columns, rows } from "./garment.js";
+
+function section(mesh, trunk, h) {
+  const points = mesh.geometry.attributes.position;
+  const ring = [];
+  for (let i = 0; i < points.count; i++) {
+    if (trunk[i] > 0.94 && Math.abs(points.getY(i) * 1000 - h) < 22 && Math.abs(points.getX(i)) < 0.27)
+      ring.push(i);
+  }
+  if (!ring.length) throw new Error("Missing hip section");
+  const selected = new Set();
+  for (let d = 0; d < 20; d++) {
+    const theta = (d * Math.PI) / 10;
+    const x = Math.sin(theta),
+      z = Math.cos(theta);
+    let far = -Infinity;
+    let tip;
+    for (const k of ring) {
+      const r = points.getX(k) * x + points.getZ(k) * z;
+      if (r > far) {
+        far = r;
+        tip = k;
+      }
+    }
+    selected.add(tip);
+  }
+  return [...selected];
+}
+const heights = [
+  987, 963, 937, 911, 885, 859, 833, 807, 781, 755, 729, 703, 677, 651, 625, 599, 582, 577,
+];
+const stride = columns + 1;
+const clamp = (x) => Math.max(0, Math.min(1, x));
+
+export class Skirt extends Mesh {
+  constructor(body, trunk, tint) {
+    const geo = new BufferGeometry();
+    const grid = { value: 0 };
+    super(geo, weave(tint, grid, "dress"));
+    this.grid = grid;
+    this.frustumCulled = false;
+    this.body = body;
+    this.support = heights.map((h) => section(body, trunk, h));
+    this.angles = Array.from({ length: stride }, (_, i) => angleAt(i));
+    const uv = [],
+      index = [];
+    for (let i = 0; i < heights.length; i++)
+      for (let j = 0; j < stride; j++) {
+        uv.push(j / columns, 1 + (987 - heights[i]) / 243);
+        if (i && j) {
+          const k = i * stride + j;
+          index.push(k - stride - 1, k - 1, k - stride, k - 1, k, k - stride);
+        }
+      }
+    geo.setAttribute("position", new Float32BufferAttribute(heights.length * stride * 3, 3));
+    geo.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+    geo.setIndex(index);
+  }
+
+  update(garment, pose, panel) {
+    this.material.color.copy(garment.material.color);
+    this.parent.updateMatrixWorld(true);
+    const inverse = new Matrix4().copy(this.parent.matrixWorld).invert();
+    const p = new Vector3();
+    const local = (mesh, i) => {
+      p.fromBufferAttribute(mesh.geometry.attributes.position, i);
+      mesh.applyBoneTransform(i, p);
+      return p.applyMatrix4(mesh.matrixWorld).applyMatrix4(inverse);
+    };
+    const geo = this.geometry,
+      out = geo.attributes.position;
+    for (let col = 0; col < stride; col++) {
+      local(garment, (rows + 1) * col + rows);
+      out.setXYZ(col, p.x, p.y, p.z);
+    }
+    const q = pose
+      ? new Quaternion().setFromEuler(new Euler(pose.pitch, pose.yaw, pose.roll, "YXZ"))
+      : new Quaternion();
+    const rot = new Quaternion(),
+      unrotate = new Quaternion(),
+      center = new Vector3();
+    const swing = panel?.[201] ?? 0;
+    for (let i = 1; i < heights.length; i++) {
+      const t = clamp((977 - heights[i]) / 300);
+      rot.identity().slerp(q, t * t * (3 - 2 * t));
+      unrotate.copy(rot).invert();
+      let x0 = Infinity,
+        x1 = -Infinity,
+        z0 = Infinity,
+        z1 = -Infinity,
+        mean = 0;
+      for (const k of this.support[i]) {
+        local(this.body, k).applyQuaternion(rot);
+        x0 = Math.min(x0, p.x);
+        x1 = Math.max(x1, p.x);
+        z0 = Math.min(z0, p.z);
+        z1 = Math.max(z1, p.z);
+        mean += p.y + heights[i] - 1000 * this.body.geometry.attributes.position.getY(k);
+      }
+      center.set((x0 + x1) / 2, mean / this.support[i].length, (z0 + z1) / 2);
+      const width = (x1 - x0) / 2 + 6 + t * 37;
+      const depth = (z1 - z0) / 2 + 8 + t * 49;
+      for (let j = 0; j < stride; j++) {
+        const a = this.angles[j];
+        const fold = t * (6 * Math.sin(11 * a + t * 0.7) + 3 * Math.cos(17 * a - 0.05 * swing));
+        // Fullness at the side seams grows below the hips.
+        const nx = Math.sin(a),
+          nz = Math.cos(a);
+        const gain = 1 + t * 0.4 * nx * nx * nz * nz;
+        p.set(gain * nx * (width + fold) + swing * t, 0, gain * nz * (depth + fold))
+          .add(center)
+          .applyQuaternion(unrotate);
+        out.setXYZ(i * stride + j, p.x, p.y, p.z);
+      }
+    }
+    // Relax neighbouring rings without moving a stitch at the waist.
+    for (let pass = 0; pass < 3; pass++)
+      for (let i = stride; i < out.count - stride; i++) {
+        const k = 3 * i;
+        for (let j = k; j < k + 3; j++)
+          out.array[j] =
+            0.5 * out.array[j] + 0.25 * (out.array[j - 3 * stride] + out.array[j + 3 * stride]);
+      }
+    out.needsUpdate = true;
+    geo.computeVertexNormals();
+  }
+}

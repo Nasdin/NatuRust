@@ -12,6 +12,7 @@ import {
   DoubleSide,
 } from "three";
 
+import { study } from "./pattern.js";
 const body = [
   [-204, 122, 66, -112],
   [-184, 117, 65, -110],
@@ -194,8 +195,7 @@ const fragmentShader = [
   " color+=vec3(.24,.50,.63)*back+rim*vec3(.30,.55,.62);",
   " float tape=0.;",
   " if(form>.5){",
-  "   color=mix(vec3(.12,.16,.19),vec3(.66,.73,.78),diffuse)+.05*gloss+vec3(.12,.15,.21)*rim;",
-  "   if(form>1.5) color=mix(vec3(.36,.18,.13),vec3(.92,.69,.55),diffuse)+.05*gloss+.12*rim;",
+  "   color=mix(vec3(.36,.18,.13),vec3(.92,.69,.55),diffuse)+.05*gloss+.12*rim;",
   "   if(form>1.5 && piece<.5){",
   "     vec2 uv=vec2((a-.101)*810., (b-tip)*411.);",
   "     float crossA=max(abs(uv.x+uv.y)*.707-31.,abs(uv.x-uv.y)*.707-10.);",
@@ -277,7 +277,7 @@ export class Mannequin {
     this.group.traverse((mesh) => {
       if (!mesh.material) return;
       mesh.material.uniforms.wire.value = enabled ? 1 : 0;
-      mesh.material.uniforms.form.value = outfit === "tape" ? 2 : outfit === "form" ? 1 : 0;
+      mesh.material.uniforms.form.value = study(outfit);
       // This fallback shader writes display-space RGB directly.
       mesh.material.uniforms.dye.value.set(fabric).convertLinearToSRGB();
     });

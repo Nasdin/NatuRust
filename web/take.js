@@ -21,6 +21,7 @@ export class Take {
         step: pose,
         body: readBody(engine.wasm),
         gaps: engine.gaps.slice(),
+        panel: engine.panel?.slice(),
         moved: engine.moved.map((side) => side.slice()),
       });
     }
@@ -57,6 +58,7 @@ export class Take {
       settings: record(a.settings, b.settings),
       step: { phase: blend(a.step.phase, b.step.phase + w) % 1, path },
       gaps: numbers(a.gaps, b.gaps),
+      panel: a.panel && b.panel ? numbers(a.panel, b.panel) : undefined,
       moved: a.moved.map((side, i) => numbers(side, b.moved[i])),
     };
   }

@@ -1,5 +1,6 @@
 import { defaultFit, loadEngine, points, volumes } from "./engine.js";
 import { attachPad } from "./hands.js";
+import { study, styles } from "./pattern.js";
 import { Take } from "./take.js";
 import { Viewer, drawPlot, gapStats } from "./view.js";
 import { attachStudio } from "./studio.js";
@@ -8,7 +9,7 @@ import { attachFilm } from "./film.js";
 const byId = (id) => document.getElementById(id);
 const defaults = {
   ...defaultFit,
-  motion: 6,
+  motion: 10,
   speed: 1,
   mode: matchMedia("(max-width: 640px)").matches ? "solid" : "split",
   markers: false,
@@ -72,7 +73,7 @@ const exercise = (motion) => [0, 7, 8, 9].includes(motion);
 function setOutfit(outfit) {
   state.outfit = outfit;
   state.slack = outfit === "dress" ? 1 : outfit === "top" ? 0.45 : 0.08;
-  state.graph = ["tape", "form"].includes(outfit) || exercise(state.motion) ? "motion" : "gap";
+  state.graph = study(outfit) || exercise(state.motion) ? "motion" : "gap";
 }
 const query = new URLSearchParams(location.search);
 if (location.hash === "#lab" || !location.hash) {
@@ -87,18 +88,24 @@ if (location.hash === "#lab" || !location.hash) {
     "walk",
     "jump",
     "pushup",
+    "satin",
   ].indexOf(query.get("motion"));
   if (motion >= 0) state.motion = motion;
+  const volume = Number(query.get("volume"));
+  if (volumes.includes(volume)) state.volume = volume;
   if (exercise(motion)) {
     state.frame = "full";
     setOutfit("sports");
   }
+  const support = query.get("support");
+  if (["none", "bra", "sports", "bikini"].includes(support)) state.condition = support;
   const outfit = query.get("outfit");
-  if (["sports", "top", "tape", "form"].includes(outfit)) setOutfit(outfit);
+  if (!(exercise(motion) && outfit === "dress") && (styles.includes(outfit) || study(outfit)))
+    setOutfit(outfit);
   const frame = query.get("frame");
   if (
     ["beauty", "portrait", "close", "full"].includes(frame) ||
-    (frame === "table" && state.motion === 6)
+    (frame === "table" && [6, 10].includes(state.motion))
   )
     state.frame = frame;
   const mode = query.get("view");
@@ -159,7 +166,13 @@ function updateButtons() {
   }
   for (const name of toggles) byId(name).checked = state[name];
   for (const name of ["point", "axis"]) byId(name).value = state[name];
-  const table = state.motion === 6 && state.follow;
+  const table = [6, 10].includes(state.motion) && state.follow;
+  byId("satinTime").disabled = state.motion !== 10;
+  byId("stage").classList.toggle(
+    "satin-camera",
+    state.motion === 10 && state.frame === "beauty" && state.follow && state.mode !== "points",
+  );
+  if (state.motion !== 10) showTime(0);
   byId("frame").querySelector('[value="table"]').disabled = !table;
   if (!table && state.frame === "table") state.frame = "portrait";
   for (const name of ["frame", "outfit", "graph"]) byId(name).value = state[name];
@@ -176,11 +189,16 @@ function updateButtons() {
       ),
     );
   }
-  const form = ["tape", "form"].includes(state.outfit);
+  const form = Boolean(study(state.outfit));
   byId("formInfo").hidden = !form;
+  byId("formInfo").textContent =
+    state.outfit === "form"
+      ? "Bare clay study. Choose an outfit to record a video guide."
+      : "Garment removed. Tape adds no support.";
   byId("slack").disabled = byId("graph").disabled = form;
   byId("captureTake").disabled =
-    !take && (viewer.mode === "points" || state.mode === "points" || !viewer.athlete);
+    !take &&
+    (state.outfit === "form" || viewer.mode === "points" || state.mode === "points" || !viewer.athlete);
   // A skirt cannot follow a running stride with this waist-length fit.
   // Keep exercise poses in the fitted options that move with the legs.
   const training = exercise(state.motion) && state.follow;
@@ -204,7 +222,7 @@ function advance(dt, hold = false) {
   while (history.length && history[0].t < elapsed - 3) history.shift();
 }
 
-function restart(warmup = false) {
+function restart(warmup = false, index = 0) {
   previousView = null;
   viewer.cancelHands();
   releasePad?.();
@@ -218,9 +236,18 @@ function restart(warmup = false) {
   const n = engine.wasm.clip_len(state.motion);
   const pre = warmup ? Math.ceil(3.6 / dt / n) * n + 1 : 1;
   elapsed = -pre * dt;
-  for (let i = 0; i < pre; i++) advance(dt);
-  elapsed = 0;
+  for (let i = 0; i < pre + index; i++) advance(dt);
+  elapsed = index * dt;
   previousTime = performance.now();
+}
+
+function showTime(frame) {
+  const slider = byId("satinTime");
+  slider.value = frame;
+  const stamp = (frame / 24).toFixed(1);
+  slider.setAttribute("aria-valuetext", stamp + " seconds");
+  slider.style.setProperty("--progress", (100 * frame) / 383 + "%");
+  byId("satinClock").value = slider.disabled ? "16 s" : stamp + " / 16 s";
 }
 
 function configure() {
@@ -276,6 +303,7 @@ function draw(time) {
     }
     previousView = signature;
     viewer.draw(state, history, stepIndex);
+    if (state.motion === 10) showTime(Math.floor(((stepIndex - 1) % 1920) / 5));
     if (take && viewer.athlete) {
       const remaining = take.capture(time, state, viewer);
       byId("recordTimer").textContent = "● REC  " + remaining.toFixed(1) + " s";
@@ -332,7 +360,11 @@ function setMotion(motion) {
   state.lean = state.turn = state.tilt = 0;
   state.weightless = false;
   engine.pose(state);
-  if (exercise(motion)) {
+  if (motion === 10) {
+    state.frame = "beauty";
+    setOutfit("dress");
+    engine.setDrape(state.slack);
+  } else if (exercise(motion)) {
     state.frame = "full";
     state.graph = "motion";
   } else if (state.frame === "full") state.frame = "portrait";
@@ -351,6 +383,18 @@ function fitForExercise() {
 }
 
 function bindLab() {
+  const scrub = byId("satinTime");
+  let seek;
+  scrub.oninput = () => {
+    const frame = Number(scrub.value);
+    playing = false;
+    cancelAnimationFrame(seek);
+    seek = requestAnimationFrame(() => {
+      if (state.motion !== 10) return;
+      restart(true, frame * 5);
+      updateButtons();
+    });
+  };
   releasePad = attachPad(engine.wasm, byId("shakePad"), state);
   for (const [id, index] of [
     ["shake", 0],
@@ -375,6 +419,8 @@ function bindLab() {
   for (const key of ["frame", "graph", "outfit"])
     byId(key).onchange = (e) => {
       if (key === "outfit") {
+        if (take && e.target.value === "form") stopTake();
+        if (study(e.target.value) && ["points", "mesh"].includes(state.mode)) state.mode = "solid";
         setOutfit(e.target.value);
         configure();
       } else {
@@ -398,11 +444,15 @@ function bindLab() {
       button.onclick = () => {
         const value = button.dataset[name];
         const next = typeof state[name] === "number" ? Number(value) : value;
-        if (state[name] === next) return;
+        if (state[name] === next && !(name === "motion" && next === 10 && state.outfit !== "dress"))
+          return;
         state[name] = next;
         if (name === "tool" || name === "mode") viewer.cancelHands();
         if (take && state.mode === "points") stopTake();
-        if (name === "condition") configure();
+        if (name === "condition") {
+          if (next !== "none" && !study(state.outfit)) setOutfit(next);
+          configure();
+        }
         if (name === "motion") {
           setMotion(next);
           if (!playing && !reduced.matches) playing = true;
@@ -441,7 +491,7 @@ function bindLab() {
     updateButtons();
   };
   byId("play").onclick = togglePlay;
-  byId("restart").onclick = () => restart(false);
+  byId("restart").onclick = () => restart(state.motion === 10);
   byId("fit").onclick = () => viewer.home();
   byId("csv").onclick = exportCsv;
   document.addEventListener("keydown", (e) => {

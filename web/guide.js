@@ -1,7 +1,7 @@
 // Render a deterministic 5 s video using the model's own sample intervals,
 // independent of display refresh, wall clock, or how fast the encoder runs.
-import { Color, OrthographicCamera, Scene, WebGLRenderer } from "three";
-import { Paths, place } from "./stage.js";
+import { Color, Scene, WebGLRenderer } from "three";
+import { Paths, place, Lenses } from "./stage.js";
 import { Athlete, lightStage } from "./athlete.js";
 import { platform } from "./exercise.js";
 
@@ -39,7 +39,7 @@ class FilmRig {
     this.renderer.setSize(size.width, size.height, false);
     this.canvas = this.renderer.domElement;
     this.canvas.setAttribute("aria-label", "Clothed motion reference");
-    this.camera = new OrthographicCamera();
+    this.lenses = new Lenses();
     this.dt = this.engine.wasm.interval(settings.motion);
     this.index = 0;
     if (!settings.take) {
@@ -60,6 +60,7 @@ class FilmRig {
       view: { yaw: 0, pitch: 0.026, zoom: 1, panX: 0, panY: 0 },
       moved: this.engine.moved,
       gaps: this.engine.gaps,
+      panel: this.engine.panel,
       settings,
       body: [0, 0, 0],
     };
@@ -73,6 +74,7 @@ class FilmRig {
       moved,
       body,
       gaps,
+      panel,
     } = this.sample(time);
     const fit = [settings.volume, settings.condition].join("/");
     if (this.fit !== fit) {
@@ -81,8 +83,9 @@ class FilmRig {
       this.fit = fit;
     }
     const { width, height } = this.size;
+    const camera = this.lenses.for(settings, true);
     const { orientation, offset } = place(
-      this.camera,
+      camera,
       this.ground,
       width,
       height,
@@ -95,9 +98,9 @@ class FilmRig {
     this.avatar.group.position.copy(offset);
     this.avatar.group.quaternion.copy(orientation);
     this.light(settings.lightDirection, settings.elevation);
-    this.avatar.update(moved, settings, path, phase, gaps);
+    this.avatar.update(moved, settings, path, phase, gaps, panel);
     this.avatar.surface(false);
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.render(this.scene, camera);
   }
 
   dispose() {

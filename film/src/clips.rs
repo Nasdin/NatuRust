@@ -18,10 +18,11 @@ pub enum Preset {
     Jump,
     #[cfg_attr(feature = "cli", value(name = "pushup", alias = "push-up"))]
     PushUp,
+    Satin,
 }
 
 impl Preset {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Run,
         Self::Bounce,
         Self::Dance,
@@ -32,6 +33,7 @@ impl Preset {
         Self::Walk,
         Self::Jump,
         Self::PushUp,
+        Self::Satin,
     ];
 }
 

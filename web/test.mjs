@@ -17,7 +17,7 @@ test("the browser module has no imports and requires the adult confirmation", ()
   assert.equal(api.configure(400, 1, 1, 1, 1), 1);
   assert.equal(api.tune(1, 0), 0);
   assert.equal(api.frame(2, false), 0);
-  assert.equal(api.play(10, 0), 0);
+  assert.equal(api.play(11, 0), 0);
 });
 
 test("WebAssembly reproduces all 16,416 upstream golden coordinates", () => {
@@ -59,14 +59,14 @@ test("WebAssembly reproduces all 16,416 upstream golden coordinates", () => {
   console.log("Maximum difference in mm", maxError);
 });
 
-test("both sides, all preset changes, ten motion clips and reset", () => {
+test("both sides, all preset changes, eleven motion clips and reset", () => {
   const engine = new Engine(new WebAssembly.Instance(module));
   for (const volume of volumes)
     for (const condition of conditions) {
       engine.configure({ ...defaults, volume, condition });
       assert.equal(engine.rest[0][42], -engine.rest[1][42]);
       engine.tune({ softness: 1.5, damping: 0.5 });
-      for (let clip = 0; clip < 10; ++clip) {
+      for (let clip = 0; clip < 11; ++clip) {
         assert.ok(engine.wasm.interval(clip) > 0);
         for (let i = 0; i < 420; ++i) engine.advance(clip, i);
         for (const side of engine.moved) {
@@ -90,7 +90,7 @@ test("the film rig follows the current clip and never changes the lab's state", 
   const before = lab.moved.map((d) => d.slice());
   const rig = lab.fork();
   rig.configure({ ...defaults, volume: 743.54 });
-  for (const [clip, count] of [111, 48, 390, 1, 600, 600, 600, 120, 240, 300].entries()) {
+  for (const [clip, count] of [111, 48, 390, 1, 600, 600, 600, 120, 240, 300, 1920].entries()) {
     const path = rigPath(rig.wasm, clip);
     assert.equal(path.length, count);
     if (clip === 4) assert.ok(path[220].pitch > 0.35 && path[220].z > 120);
@@ -98,7 +98,7 @@ test("the film rig follows the current clip and never changes the lab's state", 
     for (const sample of path) {
       const { hands, ...axes } = sample;
       assert.ok(Object.values(axes).every(Number.isFinite));
-      if (clip === 6) assert.ok(hands.flat().every(Number.isFinite));
+      if (clip === 6 || clip === 10) assert.ok(hands.flat().every(Number.isFinite));
     }
     if (clip === 1) {
       const heights = path.map((p) => p.y);
@@ -425,7 +425,7 @@ test("film presets match the exact 3D guide samples and do not depend on seek or
   for (let i = 0; i < 36; i++) assert.ok(api.film_pose(0.525, 0.595, 1, 0));
   assert.ok(api.film_fit(24, 400, 1, 1, 1));
   assert.ok(Math.abs(api.film_tip(14, 0, 1)) < 1e-12);
-  for (let motion = 0; motion < 10; motion++) {
+  for (let motion = 0; motion < 11; motion++) {
     const speed = motion === 4 ? 0.5 : 1;
     const dt = api.interval(motion);
     assert.ok(api.configure(400, 1, 1, 1, 1));
@@ -445,7 +445,7 @@ test("film presets match the exact 3D guide samples and do not depend on seek or
     assert.ok(api.film_render(35, 1));
     assert.ok(api.film_render(0, 0));
     assert.equal(api.film_tip(35, 0, 1), final);
-    assert.equal(api.film_fit_motion(24, 400, 1, 1, 1, 10, 1), 0);
+    assert.equal(api.film_fit_motion(24, 400, 1, 1, 1, 11, 1), 0);
     assert.equal(api.film_fit_motion(24, 400, 1, 1, 1, motion, NaN), 0);
     assert.equal(api.film_tip(35, 0, 1), final);
   }
@@ -460,7 +460,7 @@ test("public film links replay an example, motion and comparison without local f
   assert.equal(link.searchParams.get("v"), "215");
   assert.deepEqual(filmOptions(link.search), { shot: "ruby", motion: 1, mode: "mesh" });
   for (const mode of ["source", "mesh", "sim", "split"]) {
-    for (let motion = -1; motion < 10; motion++) {
+    for (let motion = -1; motion < 11; motion++) {
       const roundtrip = new URL(filmUrl(link.href, "bounce", motion, mode));
       assert.deepEqual(filmOptions(roundtrip.search), { shot: "bounce", motion, mode });
     }

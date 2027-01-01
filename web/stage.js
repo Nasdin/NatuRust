@@ -1,7 +1,7 @@
 // Common camera and skeleton placement for live viewing and offline recording.
 // All world-space coordinates are millimetres, including the floor and the
 // displacement returned by the input controller.
-import { Euler, Quaternion, Vector3 } from "three";
+import { Euler, Quaternion, Vector3, OrthographicCamera, PerspectiveCamera } from "three";
 import { rigPath } from "./path.js";
 
 const vec = (...a) => new Vector3(...a);
@@ -55,6 +55,16 @@ export class Paths {
   }
 }
 
+export class Lenses {
+  orthographic = new OrthographicCamera();
+  portrait = new PerspectiveCamera();
+  for(settings, actor) {
+    return actor && settings.frame === "beauty" && settings.motion === 10 && settings.follow
+      ? this.portrait
+      : this.orthographic;
+  }
+}
+
 export function place(camera, ground, w, h, state, view, body, path, actor, points = false) {
   const { motion, frame, follow } = state;
   const upright = follow && (motion === 0 || motion === 7) && actor;
@@ -62,7 +72,8 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
   const jump = follow && motion === 8 && actor;
   const full = actor && frame === "full",
     portrait = actor && frame === "portrait";
-  const wiping = follow && motion === 6 && actor;
+  const wiping = follow && (motion === 6 || motion === 10) && actor;
+  const satin = camera.isPerspectiveCamera;
   const counter = wiping && frame === "table";
   const closeup = actor && frame === "beauty";
   const track = follow && !upright;
@@ -79,21 +90,31 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
         ? [835, 1195]
         : portrait
           ? [618, 965]
-          : closeup
-            ? [486, 720]
-            : [560, 502];
+          : satin
+            ? [439, 778]
+            : closeup
+              ? [486, 720]
+              : [560, 502];
   const scale = Math.min(w / width, h / height) * view.zoom;
-  camera.left = -w / (2 * scale);
-  camera.right = -camera.left;
-  camera.top = h / (2 * scale);
-  camera.bottom = -camera.top;
-  camera.position.z = 2850;
+  if (satin) {
+    const distance = 485;
+    camera.position.z = distance;
+    camera.fov = (2 * Math.atan(h / (2 * scale * distance))) / rad;
+    camera.aspect = w / h;
+    camera.near = 5;
+  } else {
+    camera.left = -w / (2 * scale);
+    camera.right = -camera.left;
+    camera.top = h / (2 * scale);
+    camera.bottom = -camera.top;
+    camera.position.z = 2850;
+  }
   camera.far = 5200;
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   const angle = new Quaternion().setFromEuler(
     new Euler(
-      view.pitch + (push ? 0.19 : counter ? 0.25 : full ? 0.11 : closeup ? 0.17 : 0),
+      view.pitch + (push ? 0.19 : counter ? 0.25 : full ? 0.11 : satin ? 0.068 : closeup ? 0.17 : 0),
       view.yaw + (push ? 1.14 : 0),
       0,
       "XYZ",
@@ -115,12 +136,14 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
       ? -2
       : portrait
         ? 110
-        : closeup
-          ? 123
-          : actor
-            ? -20
-            : 0;
-  const anchor = vec(0, -center, 0).applyQuaternion(angle);
+        : satin
+          ? 79
+          : closeup
+            ? 123
+            : actor
+              ? -20
+              : 0;
+  const anchor = vec(0, -center, satin ? -305 : 0).applyQuaternion(angle);
   if (!full && !centered && Math.abs(state.tilt) + Math.abs(state.lean) > 40)
     anchor.copy(vec(0, -center, 0).applyQuaternion(orientation));
   anchor.x += view.panX;
@@ -135,7 +158,7 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
   if (ground) {
     ground.group.visible = !!(full || wiping);
     ground.side.visible = ground.shadow.visible = !!full;
-    ground.table.group.visible = !!wiping;
+    ground.table.group.visible = !!wiping && !satin;
     if (wiping) ground.table.follow(path);
     ground.group.quaternion.copy(angle);
     ground.group.position.copy(anchor);

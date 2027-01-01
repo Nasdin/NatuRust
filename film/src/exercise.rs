@@ -10,6 +10,7 @@ pub fn period(clip: Preset) -> usize {
         Preset::Jump => 240,
         Preset::PushUp => 300,
         Preset::Lean | Preset::Turn | Preset::Wipe => 600,
+        Preset::Satin => crate::SWEEP_FRAMES,
         _ => 0,
     }
 }
@@ -99,8 +100,12 @@ pub fn rig_frame(clip: Preset, frame: usize) -> Option<RigFrame> {
                 ..RigFrame::default()
             }
         }
-        Preset::Wipe => {
-            let sample = WipeFrame::at(frame);
+        Preset::Wipe | Preset::Satin => {
+            let sample = if clip == Preset::Satin {
+                crate::sweep(frame)
+            } else {
+                WipeFrame::at(frame)
+            };
             RigFrame {
                 torso: sample.torso,
                 swing: sample.swing,

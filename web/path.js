@@ -24,9 +24,19 @@ export function rigPath(api, clip) {
       lift: api.pose(clip, i, 6) * 1000,
       squat: api.pose(clip, i, 7),
       hands:
-        clip === 6
-          ? [0, 1].map((arm) => [0, 1, 2].map((d) => 1000 * api.wipe_joint(i, arm, 2, d)))
+        clip === 6 || clip === 10
+          ? [0, 1].map((arm) =>
+              [0, 1, 2].map(
+                (d) =>
+                  1000 * (clip === 6 ? api.wipe_joint(i, arm, 2, d) : api.sweep_pose(i, 3 * arm + d)),
+              ),
+            )
           : undefined,
+      ...(clip === 10 && {
+        headPitch: api.sweep_pose(i, 6),
+        headYaw: api.sweep_pose(i, 7),
+        headRoll: api.sweep_pose(i, 8),
+      }),
     }));
   }
   const column = (k) => Array.from({ length: n }, (_, i) => api.channel(clip, i, k));

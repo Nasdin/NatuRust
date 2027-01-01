@@ -75,6 +75,9 @@
         <ellipse cx="5" cy="18" rx="3" ry="2.4" />
         <ellipse cx="17" cy="16" rx="3" ry="2.4" />
       </symbol>
+      <symbol id="i-satin" viewBox="0 0 24 24">
+        <path d="M5 3v5c4 9 10 9 14 0V3M5 8l-2 12c7 2 11 2 18 0L19 8M7 15c3 3 6 3 10 0" />
+      </symbol>
       <symbol id="i-wipe" viewBox="0 0 24 24">
         <path d="M3 19h18M4 15l4-6h12l-4 6zm1-9h8m-3-3 3 3-3 3" />
       </symbol>
@@ -198,7 +201,7 @@
         <section class="chart" aria-label="Live measurements">
           <div class="chart-head">
             <select aria-label="Plot" id="graph">
-              <option value="gap">Neckline gap</option>
+              <option value="gap">Trim gap</option>
               <option value="motion">Displacement</option></select
             ><span id="gapHelp" title="Median separation along local Z at 15 centre and 60 side samples"
               >75 samples</span
@@ -240,6 +243,21 @@
           ><button data-tab="touch" aria-controls="touchPanel">Touch</button>
         </div>
         <div class="control-panel" id="motionPanel">
+          <div class="satin-strip">
+            <button data-motion="10">
+              <svg><use href="#i-satin" /></svg>Satin
+            </button>
+            <input
+              aria-label="Satin motion frame"
+              type="range"
+              id="satinTime"
+              min="0"
+              max="383"
+              step="1"
+              value="0"
+            />
+            <output id="satinClock" for="satinTime">0.0 / 16 s</output>
+          </div>
           <div id="motions" class="choices motion-choices" role="group" aria-label="Motion">
             <button data-motion="6">
               <svg><use href="#i-wipe" /></svg>Wipe</button
@@ -336,7 +354,9 @@
           <label for="outfit"
             >Outfit<select id="outfit">
               <option value="dress">Satin dress</option>
+              <option value="bra">Bra</option>
               <option value="sports">Sports bra</option>
+              <option value="bikini">Bikini</option>
               <option value="top">Fitted top</option>
               <option value="tape">Tape</option>
               <option value="form">Mannequin</option>
@@ -485,6 +505,7 @@
               <option value="7">Walk</option>
               <option value="8">Jump</option>
               <option value="9">Push-up</option>
+              <option value="10">Satin</option>
               <option value="3">Rest</option>
             </select>
           </label>
@@ -687,6 +708,7 @@ A 35-year-old East Asian woman with a neat bun and pearl earrings wearing an opa
                 <option value="7">Walk</option>
                 <option value="8">Jump</option>
                 <option value="9">Push-up</option>
+                <option value="10">Satin</option>
                 <option value="3">Rest</option>
               </select></label
             >
@@ -826,15 +848,15 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
         the canvas focused, use the arrow keys, + and −, J for shake, K for squeeze and Space to pause.
       </p>
       <p>
-        Select Wipe and choose Table view to see both hands. Split shows the same motion on the garment
-        mesh and the dressed figure. The neckline plot reports the median simulated gap at 15 centre and
-        60 side samples. Switch the plot to Displacement to follow a point. N3 is the tip. CSV saves up
-        to three seconds of history.
+        Use the Satin timeline to pause at any of 384 frames. Choose Table view to see both hands. Split
+        shows the same motion on the garment mesh and the dressed figure. Trim gap reports the median
+        simulated edge offset at 15 centre and 60 side samples. Switch the plot to Displacement to follow
+        a point. N3 is the tip. CSV saves up to three seconds of history.
       </p>
       <p>
         Start with Support set to None and Softness at 1.50. Changing outfits or exercises keeps your
-        fit. Exercises switch the dress to sportswear for free leg movement. Tape removes the garment and
-        places two coloured crosses at the N3 landmarks. The body grid follows the fitted surface.
+        fit. Exercises switch the dress to sportswear for free leg movement. Mannequin shows the bare
+        clay study. Tape adds two coloured crosses at the N3 landmarks. Both use the same fitted surface.
       </p>
       <h3>Make a video</h3>
       <p>
