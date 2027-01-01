@@ -1,0 +1,285 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { Vector3 } from "three";
+import { unzipSync, strFromU8 } from "fflate";
+import { Athlete } from "../athlete.js";
+import { Engine } from "../engine.js";
+import { loadFigure } from "./figure.mjs";
+import { Paths } from "../stage.js";
+import { Take } from "../take.js";
+import { customizeKit } from "../kit.js";
+import { directions, references } from "../shots.js";
+
+const read = (name) => readFile(new URL("../../dist/" + name, import.meta.url));
+const module = await WebAssembly.compile(await read("naturust.wasm"));
+const defaults = {
+  motion: 6,
+  volume: 400,
+  condition: "bra",
+  softness: 1,
+  damping: 1,
+  slack: 1,
+  outfit: "dress",
+  frame: "beauty",
+  speed: 1,
+  follow: true,
+  fabric: "#95afcd",
+  arms: 24,
+  turn: 0,
+  lean: 0,
+  tilt: 0,
+  weightless: false,
+};
+function lab(changes = {}) {
+  const engine = new Engine(new WebAssembly.Instance(module), module);
+  engine.configure({ ...defaults, ...changes });
+  return engine;
+}
+function run(engine, n, motion = 3) {
+  for (let i = 0; i < n; i++) engine.advance(motion, i);
+}
+const tip = (side) => side[14 * 3 + 2] * 1000;
+
+test("a pointer tap between frames has a local effect and releases cleanly", () => {
+  const e = lab(),
+    w = e.wasm;
+  assert.equal(w.grip(0, 19, 0, 0, 0), 0);
+  assert.equal(w.grip(0, 14, NaN, 0, 0), 0);
+  assert.equal(w.release_control(3), 0);
+  assert.equal(w.move_body(Infinity, 0, 0), 0);
+  assert.equal(w.interacting(), 0);
+  assert.equal(w.grip(0, 14, 0, 0, -24), 1);
+  assert.equal(w.release_control(0), 1);
+  run(e, 8);
+  assert.ok(tip(e.moved[0]) < -10);
+  assert.ok(Math.abs(tip(e.moved[1])) < 1e-7);
+  run(e, 420);
+  assert.equal(w.interacting(), 0);
+  assert.ok(e.moved.every((side) => side.every((d) => Math.abs(d) < 1e-7)));
+});
+
+test("two hands hold and release independently, with a bounded compression for each fit", () => {
+  let previous = Infinity;
+  for (const condition of ["none", "bikini", "bra", "sports"]) {
+    const e = lab({ condition }),
+      w = e.wasm;
+    for (const i of [0, 1]) assert.equal(w.grip(i, 14, 0, 0, -1000), 1);
+    run(e, 150);
+    const depth = -tip(e.moved[0]);
+    assert.ok(depth > 30 && depth < 42.001 && depth < previous);
+    assert.ok(Math.abs(depth + tip(e.moved[1])) < 1e-7);
+    previous = depth;
+    w.release_control(0);
+    run(e, 160);
+    assert.ok(Math.abs(tip(e.moved[0])) < 0.05);
+    assert.ok(Math.abs(depth + tip(e.moved[1])) < 1e-7);
+    w.reset();
+    run(e, 1);
+    assert.equal(w.interacting(), 0);
+    assert.ok(e.moved.every((side) => side.every((d) => Math.abs(d) < 1e-7)));
+  }
+});
+
+test("pose rotates gravity, drape reacts, and a weightless pose is orientation-independent", () => {
+  const a = lab(),
+    b = lab({ lean: 70 }),
+    c = lab({ lean: 70, slack: 0 });
+  for (const e of [a, b, c]) run(e, 360);
+  assert.ok(b.gaps[37] > a.gaps[37] + 10);
+  assert.ok(c.gaps[37] < b.gaps[37]);
+  assert.notEqual(tip(a.moved[0]), tip(b.moved[0]));
+  const d = lab({ weightless: true }),
+    e = lab({ weightless: true, lean: 90, tilt: -80 });
+  for (const l of [d, e]) run(l, 90);
+  assert.deepEqual(d.moved, e.moved);
+  assert.equal(d.wasm.body_pose(3, 0), 0);
+  assert.equal(d.wasm.drape(-1), 0);
+  assert.equal(d.wasm.weightless(2), 0);
+});
+
+test("body gestures excite the fitted readouts while squeeze displaces both sides locally", () => {
+  const e = lab(),
+    w = e.wasm;
+  assert.equal(w.impulse(2), 0);
+  w.impulse(0);
+  run(e, 46);
+  assert.ok(Math.abs(w.body_offset(0)) > 0.1);
+  assert.ok(Math.abs(tip(e.moved[0])) > 0.01);
+  w.reset();
+  w.impulse(1);
+  run(e, 20);
+  assert.ok(e.moved[0][42] < -0.01 && e.moved[1][42] > 0.01);
+  assert.equal(w.body_offset(0), 0);
+  w.reset();
+  w.move_body(500, -100, 0);
+  run(e, 80);
+  assert.ok(Math.abs(w.body_offset(0) - 100) < 0.01);
+  w.release_control(2);
+  run(e, 400);
+  assert.equal(w.body_offset(0), 0);
+});
+
+test("recorded takes snapshot the live WASM arrays, camera and wrists, even across a cycle boundary", () => {
+  const e = lab(),
+    paths = new Paths(e.wasm);
+  const settings = { ...defaults };
+  const viewer = { engine: e, scale: 2, yaw: 0, pitch: 0, panX: 10, panY: -20, zoom: 1 };
+  const take = new Take(100, settings);
+  assert.throws(() => take.at(0), /no frames/);
+  viewer.pose = paths.at(6, e.wasm.clip_len(6));
+  e.refresh();
+  e.advance(6, 599);
+  const before = e.moved[0].slice();
+  assert.equal(take.capture(100, settings, viewer), 5);
+  assert.equal(take.frames[0].view.panX, 5);
+  viewer.pose = paths.at(6, 1);
+  viewer.panX = 50;
+  e.wasm.impulse(1);
+  run(e, 8);
+  take.capture(200, settings, viewer);
+  const mid = take.at(0.05);
+  assert.equal(mid.view.panX, 15);
+  assert.ok(mid.step.phase > 0.999 && mid.step.phase < 1);
+  assert.deepEqual(take.at(0).moved[0], before);
+  assert.ok(Math.abs(2 * mid.moved[0][44] - before[44] - e.moved[0][44]) < 1e-8);
+  assert.equal(mid.step.path.hands.length, 2);
+  assert.ok(mid.step.path.hands.flat().every(Number.isFinite));
+  settings.motion = 8;
+  settings.volume = 100;
+  viewer.pose = paths.at(8, 1);
+  e.refresh();
+  assert.equal(take.capture(5150, settings, viewer), 0);
+  assert.equal(take.at(2).settings.motion, 6);
+  assert.equal(take.at(6).settings.motion, 8);
+  assert.equal(take.initial.volume, 400);
+});
+
+test("the packaged avatar and fitted cloth move together without changing the input geometry", async () => {
+  const { scene, animations } = await loadFigure();
+  const a = new Athlete(scene, animations),
+    e = lab(),
+    paths = new Paths(e.wasm);
+  const { path, phase } = paths.at(6, 101);
+  e.refresh();
+  a.fit(e.rest, 400);
+  a.update(e.moved, defaults, path, phase, e.gaps);
+  const geometry = a.garment.mesh.geometry;
+  assert.equal(geometry.attributes.position.count, 149 * 33);
+  const before = geometry.attributes.position.array.slice();
+  const weights = geometry.attributes.skinWeight;
+  for (let i = 0; i < weights.count; i++) {
+    const sum = weights.getX(i) + weights.getY(i) + weights.getZ(i) + weights.getW(i);
+    assert.ok(Math.abs(sum - 1) < 1e-5);
+  }
+  e.wasm.grip(0, 14, 15, 10, -30);
+  run(e, 20);
+  a.update(e.moved, defaults, path, phase, e.gaps);
+  const after = geometry.attributes.position.array;
+  assert.ok(after.every(Number.isFinite));
+  assert.ok(after.some((v, i) => Math.abs(v - before[i]) > 0.005));
+  const neutral = a.original.slice();
+  for (const [outfit, volume] of [
+    ["sports", 984.55],
+    ["top", 100],
+    ["form", 400],
+    ["tape", 400],
+    ["dress", 534.21],
+  ]) {
+    e.configure({ ...defaults, volume });
+    a.fit(e.rest, volume);
+    a.update(e.moved, { ...defaults, outfit }, path, phase, e.gaps);
+    assert.equal(a.skirt.visible, outfit === "dress");
+    assert.ok(a.mesh.geometry.attributes.position.array.every(Number.isFinite));
+    if (["tape", "form"].includes(outfit)) assert.ok(!a.garment?.mesh.visible);
+    else assert.ok(a.garment.mesh.geometry.attributes.position.array.every(Number.isFinite));
+  }
+  assert.deepEqual(neutral, a.original);
+  a.dispose();
+});
+
+test("push-up palms and toes stay planted, jump clears the deck, and running is repeatable", async () => {
+  const { scene, animations } = await loadFigure();
+  const a = new Athlete(scene, animations),
+    paths = new Paths(lab().wasm);
+  const skeleton = a.mesh.skeleton;
+  const { position, skinIndex, skinWeight } = a.mesh.geometry.attributes;
+  const groups = new Map(["LeftHand", "RightHand", "LeftToeBase", "RightToeBase"].map((k) => [k, []]));
+  for (let i = 0; i < position.count; i++) {
+    let j = 0;
+    for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, j)) j = k;
+    groups.get(skeleton.bones[skinIndex.getComponent(i, j)].name)?.push(i);
+  }
+  function place(motion, index) {
+    const { path, phase } = paths.at(motion, index + 1);
+    a.group.rotation.set(path.pitch, path.yaw, path.roll, "YXZ");
+    a.group.position.set(path.x, path.y, path.z);
+    a.exercise.apply(motion, phase, path);
+    a.group.updateMatrixWorld(true);
+    return path;
+  }
+  function clearance(points) {
+    let y = Infinity;
+    for (const i of points) {
+      const p = a.mesh.applyBoneTransform(i, new Vector3().fromBufferAttribute(position, i));
+      y = Math.min(y, p.applyMatrix4(a.mesh.matrixWorld).y);
+    }
+    return y + 1193;
+  }
+  for (const i of [0, 55, 100, 150]) {
+    place(9, i);
+    for (const [name, group] of groups) assert.ok(Math.abs(clearance(group)) < 2, name + " " + i);
+  }
+  const { tableY } = await import("../table.js");
+  for (const i of [0, 140, 245, 280, 355, 480, 599]) {
+    place(6, i);
+    assert.ok(Math.abs(clearance(groups.get("LeftHand")) - 1193 - tableY) < 1.5);
+    assert.ok(Math.abs(clearance(groups.get("RightHand")) - 1193 - tableY - 12) < 1.5);
+  }
+  for (const i of [0, 80, 120]) {
+    const path = place(8, i);
+    for (const side of ["Right", "Left"])
+      assert.ok(Math.abs(clearance(groups.get(side + "ToeBase")) - path.lift) < 2);
+  }
+  for (const m of [0, 7]) {
+    const foot = () => skeleton.getBoneByName("LeftFoot").getWorldPosition(new Vector3());
+    place(m, 0);
+    const start = foot();
+    place(m, 24);
+    assert.ok(start.distanceTo(foot()) > 50);
+    place(m, 0);
+    assert.ok(start.distanceTo(foot()) < 1e-4);
+  }
+  a.dispose();
+});
+
+test("close-up kits preserve the tested first frame, model seed and mask for live recordings", async () => {
+  const zip = await read("naturust-comfyui.zip");
+  for (const take of [null, {}]) {
+    const kit = unzipSync(
+      customizeKit(zip, new Uint8Array([1, 2, 3]), { ...defaults, look: "silk", take }),
+    );
+    const api = (name) => JSON.parse(strFromU8(kit["workflows/api/" + name + ".json"]));
+    const h3 = api("03-minimax-h3-reference");
+    const ltx = api("02-portrait-to-video");
+    const inputs = (t) => Object.values(ltx).find((n) => n.class_type === t).inputs;
+    assert.deepEqual([h3[7].inputs.width, h3[7].inputs.height, h3[7].inputs.length], [576, 864, 124]);
+    assert.equal(h3[1].inputs.image, "silk.png");
+    assert.equal(h3[2].inputs.file, "motion-24.mp4");
+    assert.equal(h3[17].inputs.frame_idx, 0);
+    assert.equal(h3[13].inputs.noise_seed, references.silk.seed);
+    if (take) assert.match(h3[7].inputs.prompt, /exact timing/);
+    else assert.equal(h3[7].inputs.prompt, references.silk.prompt);
+    assert.deepEqual(
+      [
+        inputs("MaskComposite").x,
+        inputs("MaskComposite").y,
+        ltx[16].inputs.width,
+        ltx[16].inputs.height,
+      ],
+      directions.silk.mask,
+    );
+    assert.equal(inputs("SamplerCustom").noise_seed, 873);
+    assert.equal(inputs("CLIPTextEncode").text, directions.silk.prompt);
+  }
+});

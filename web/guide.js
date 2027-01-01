@@ -1,92 +1,111 @@
 // Render a deterministic 5 s video using the model's own sample intervals,
 // independent of display refresh, wall clock, or how fast the encoder runs.
 import { Color, OrthographicCamera, Scene, WebGLRenderer } from "three";
-import { Mannequin } from "./mannequin.js";
+import { Paths, place } from "./stage.js";
+import { Athlete, lightStage } from "./athlete.js";
+import { platform } from "./exercise.js";
 
 export const width = 576,
   height = 768,
   fps = 30,
   seconds = 5;
 
-// Recover a periodic display path. The source gives force and angular rates,
-// not global poses. Remove DC terms at each integration to avoid drift.
-function integrate(values, dt) {
-  const mean = (xs) => xs.reduce((s, x) => s + x, 0) / xs.length;
-  const dc = mean(values);
-  let sum = 0;
-  const out = values.map((x) => (sum += (x - dc) * dt));
-  const offset = mean(out);
-  return out.map((x) => x - offset);
+import { rigPath } from "./path.js";
+export { rigPath };
+
+export async function createRig(lab, settings, size = { width, height }) {
+  if (settings.look === "table" && settings.motion === 6 && !settings.take)
+    settings = { ...settings, frame: "table" };
+  const avatar = await Athlete.load();
+  return new FilmRig(lab, settings, size, avatar);
 }
 
-export function rigPath(api, clip) {
-  const n = api.clip_len(clip),
-    dt = api.interval(clip);
-  if (clip === 4 || clip === 5) {
-    return Array.from({ length: n }, (_, i) => ({
-      x: api.pose(clip, i, 0) * 1000,
-      y: api.pose(clip, i, 1) * 1000,
-      z: api.pose(clip, i, 2) * 1000,
-      pitch: api.pose(clip, i, 3),
-      yaw: api.pose(clip, i, 4),
-      roll: api.pose(clip, i, 5),
-      arm: 0,
-    }));
-  }
-  const column = (k) => Array.from({ length: n }, (_, i) => api.channel(clip, i, k));
-  const positions = [0, 1, 2].map((k) => integrate(integrate(column(k), dt), dt).map((x) => -1000 * x));
-  const rotations = [3, 4, 5].map((k) => integrate(column(k), dt));
-  const arms = column(9);
-  // The camera follows the lateral travel of the dancing rig. Only the
-  // display path is stabilized. Local surface displacements are untouched.
-  const follow = Math.min(1, 38 / Math.max(1, ...positions[0].map(Math.abs)));
-  return Array.from({ length: n }, (_, i) => ({
-    x: positions[0][i] * follow,
-    y: positions[1][i],
-    z: positions[2][i],
-    pitch: rotations[0][i],
-    yaw: rotations[1][i],
-    roll: rotations[2][i],
-    arm: arms[i],
-  }));
-}
-
-export class FilmRig {
-  constructor(lab, settings, size = { width, height }) {
+class FilmRig {
+  constructor(lab, settings, size, avatar) {
+    this.settings = settings;
     this.engine = lab.fork();
     this.engine.configure(settings);
-    this.clip = settings.motion;
-    this.speed = settings.speed;
-    this.dt = this.engine.wasm.interval(this.clip);
-    this.path = rigPath(this.engine.wasm, this.clip);
-    this.avatar = new Mannequin(this.engine.rest, true);
+    this.paths = new Paths(this.engine.wasm);
+    this.size = size;
+    this.avatar = avatar;
+    this.avatar.fit(this.engine.rest, settings.volume);
+    this.fit = [settings.volume, settings.condition].join("/");
     this.scene = new Scene();
-    this.scene.background = new Color(0x222d38);
-    this.scene.add(this.avatar.group);
+    this.scene.background = new Color(0x243544);
+    this.ground = platform();
+    this.scene.add(avatar.group, this.ground.group);
+    this.light = lightStage(this.scene);
     this.renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     this.renderer.setSize(size.width, size.height, false);
     this.canvas = this.renderer.domElement;
-    this.canvas.setAttribute("aria-label", "3D mannequin motion reference");
-    this.camera = new OrthographicCamera(-306, 306, 510, -306, 1, 3000);
-    this.camera.position.z = 1200;
+    this.canvas.setAttribute("aria-label", "Clothed motion reference");
+    this.camera = new OrthographicCamera();
+    this.dt = this.engine.wasm.interval(settings.motion);
     this.index = 0;
-    for (let t = 0; t < 3 * this.path.length; t++) this.engine.advance(this.clip, t);
+    if (!settings.take) {
+      const n = this.engine.wasm.clip_len(settings.motion);
+      const warmup = Math.ceil(3.6 / this.dt / n) * n;
+      for (let i = 0; i < warmup; i++) this.engine.advance(settings.motion, i);
+    }
     this.frame(0);
   }
 
+  sample(time) {
+    const settings = this.settings;
+    if (settings.take) return settings.take.at(time % seconds);
+    const target = Math.floor((time * settings.speed) / this.dt);
+    for (; this.index <= target; this.index++) this.engine.advance(settings.motion, this.index);
+    return {
+      step: this.paths.at(settings.motion, this.index),
+      view: { yaw: 0, pitch: 0.026, zoom: 1, panX: 0, panY: 0 },
+      moved: this.engine.moved,
+      gaps: this.engine.gaps,
+      settings,
+      body: [0, 0, 0],
+    };
+  }
+
   frame(time) {
-    const target = Math.floor((time * this.speed) / this.dt);
-    for (; this.index <= target; this.index++) this.engine.advance(this.clip, this.index);
-    const pose = this.path[target % this.path.length];
-    this.avatar.update(this.engine.moved);
-    this.avatar.group.position.set(pose.x, pose.y, pose.z);
-    this.avatar.group.rotation.set(pose.pitch, pose.yaw, pose.roll, "YXZ");
-    for (const [pivot, sign] of this.avatar.arms) pivot.rotation.x = -sign * pose.arm * 0.38;
+    const {
+      settings,
+      step: { path, phase },
+      view,
+      moved,
+      body,
+      gaps,
+    } = this.sample(time);
+    const fit = [settings.volume, settings.condition].join("/");
+    if (this.fit !== fit) {
+      this.engine.configure(settings);
+      this.avatar.fit(this.engine.rest, settings.volume);
+      this.fit = fit;
+    }
+    const { width, height } = this.size;
+    const { orientation, offset } = place(
+      this.camera,
+      this.ground,
+      width,
+      height,
+      settings,
+      view,
+      body,
+      path,
+      this.avatar,
+    );
+    this.avatar.group.position.copy(offset);
+    this.avatar.group.quaternion.copy(orientation);
+    this.light(settings.lightDirection, settings.elevation);
+    this.avatar.update(moved, settings, path, phase, gaps);
+    this.avatar.surface(false);
     this.renderer.render(this.scene, this.camera);
   }
 
   dispose() {
     this.avatar.dispose();
+    this.ground.group.traverse((p) => {
+      p.geometry?.dispose();
+      p.material?.dispose();
+    });
     this.canvas.remove();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
@@ -107,7 +126,7 @@ export async function renderGuide(lab, settings, progress, signal, format = stud
       "H.264 encoding is unavailable. Try a recent Chrome, Edge or Safari with WebCodecs enabled.",
     );
   }
-  const rig = new FilmRig(lab, settings, format);
+  const rig = await createRig(lab, settings, format);
   const out = new Output({
     target: new BufferTarget(),
     format: new Mp4OutputFormat({ fastStart: "in-memory" }),

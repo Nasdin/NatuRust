@@ -133,11 +133,7 @@ pub extern "C" fn film_fit_motion(
         let Some(clip) = clips.get(motion) else {
             return false;
         };
-        let source = MotionSource::Loop {
-            samples: &clip.samples,
-            dt: clip.dt,
-            speed,
-        };
+        let source = clip.source(speed);
         fit(fps, volume, condition, softness, damping, source)
     })
 }
@@ -173,7 +169,7 @@ fn fit(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn film_render(index: usize, overlay: u32) -> bool {
-    if overlay > 1 {
+    if overlay > 2 {
         return false;
     }
     STUDIO.with_borrow_mut(|s| {
@@ -183,6 +179,7 @@ pub extern "C" fn film_render(index: usize, overlay: u32) -> bool {
         s.film.as_mut().is_some_and(|film| {
             film.render(index, &s.input, &mut s.output, overlay == 1)
                 .is_ok()
+                && (overlay != 2 || film.satin_grid(index, &mut s.output).is_ok())
         })
     })
 }

@@ -12,6 +12,9 @@ NatuRust uses the coefficients and reference data from [NatuPy 0.1.0](https://gi
 | Tuning | Changes to stiffness and damping on the supplied motions | Rebuild all 288 rows of [tuning.csv](../validation/tuning.csv) |
 | Film | Known translations, a stationary texture, changed support and seek order | Recover motion, preserve the background, reject malformed frames and reproduce the same output after seeking |
 | Browser | Compiled WebAssembly, bundled clips, provider contracts, UI and API graphs | Read assets on a clean build, test exports and verify ZIP contents and wiring |
+| Interaction | Independent hand constraints, a tap shorter than one display frame, gravity and drape | Keep contacts local, bound compression, preserve a released point’s return to rest and rotate gravity with the pose |
+| Avatar | Skin weights, palm and foot vertices, wrist targets and repeated timestamps | Keep palms and toes on their surfaces, clear the floor on jump and return to the same animation sample |
+| Recording | Stored poses, grips, fit changes, camera positions and the animation cycle boundary | Preserve samples independently of mutable WebAssembly memory and export the selected H3 anchor and LTX mask |
 
 ## Run the checks
 
@@ -26,6 +29,9 @@ cargo test --locked --no-default-features
 cargo run --release --locked --example validate -- --check
 cargo run --release --locked --example tuning -- --check
 npm ci --ignore-scripts --prefix web
+npm run format:check --prefix web
+node tools/workflows.mjs
+git diff --exit-code -- comfyui/workflows
 npm run build --prefix web
 npm test --prefix web
 ```

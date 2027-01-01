@@ -2,7 +2,7 @@
   "1": {
     "class_type": "LoadImage",
     "inputs": {
-      "image": "aria.png"
+      "image": "ruby.png"
     },
     "_meta": {
       "title": "01 · Choose an adult AI portrait"
@@ -31,7 +31,7 @@
   "4": {
     "class_type": "CLIPTextEncode",
     "inputs": {
-      "text": "A waist-up shot of a smiling woman in her mid thirties at an evening reception. She wears an opaque pale ice-blue satin dress and white earrings. She sways gently from side to side, leans forward with a little laugh, then returns to standing. She blinks and smiles warmly. Her shoulders and earrings move naturally. Soft golden lamps in the background, realistic fabric. A locked camera, one continuous shot, normal speed.",
+      "text": "A 35-year-old woman in an opaque ruby-red satin evening dress slowly bows her head and shoulders over the table in a playful laugh. Looking down, she leans in a little farther. Then she looks up with a warm, knowing smile, straightens her back and relaxes, both hands still on the table. Her dark hair is pinned up, her ivory earrings sway gently. The room has warm golden light. The tripod camera stays completely still, showing the top of her head at all times.",
       "clip": [
         "3",
         0
@@ -195,9 +195,9 @@
       "support": "bra",
       "softness": 1,
       "damping": 1,
-      "center_x": 0.525,
-      "center_y": 0.595,
-      "view_width_mm": 590,
+      "center_x": 0.52,
+      "center_y": 0.58,
+      "view_width_mm": 610,
       "show_mesh": false,
       "motion": "tracked",
       "images": [
@@ -225,7 +225,7 @@
   "22": {
     "class_type": "SaveVideo",
     "inputs": {
-      "filename_prefix": "NatuRust/simulated",
+      "filename_prefix": "NatuRust/AI-generated-simulated",
       "format": "mp4",
       "format.codec": "auto",
       "video": [
@@ -234,7 +234,7 @@
       ]
     },
     "_meta": {
-      "title": "Save simulated · MP4"
+      "title": "Save AI-generated-simulated · MP4"
     }
   },
   "23": {
@@ -253,7 +253,7 @@
   "24": {
     "class_type": "SaveVideo",
     "inputs": {
-      "filename_prefix": "NatuRust/source",
+      "filename_prefix": "NatuRust/AI-generated-source",
       "format": "mp4",
       "format.codec": "auto",
       "video": [
@@ -262,7 +262,7 @@
       ]
     },
     "_meta": {
-      "title": "Save source · MP4"
+      "title": "Save AI-generated-source · MP4"
     }
   }
 }

@@ -77,8 +77,12 @@ export const action = [
   "lightly bouncing in place with a small torso twist",
   "swaying gently in place to music",
   "standing quietly with relaxed shoulders",
-  "leaning forward slightly, smiling at a dinner guest, then easing upright again",
+  "leaning forward slightly, smiling at the camera, then easing upright again",
   "turning gracefully toward the camera and shifting her weight onto one hip",
+  "leaning over a wooden table, wiping it with a folded cloth under her right hand, then looking up and smiling",
+  "walking at an even pace",
+  "bending her knees, making a small vertical jump and landing gently",
+  "doing a controlled push-up on an exercise mat with both hands planted",
 ];
 
 function dataSize(url) {
@@ -100,11 +104,13 @@ export function videoRequest(image, video, direction, settings) {
   if (!Number.isInteger(settings.motion) || !action[settings.motion])
     throw new Error("Choose a motion in the lab.");
   const text = [
-    "Film the same original adult woman as in the reference image, " + action[settings.motion] + ".",
+    settings.take
+      ? "Film the same fictional adult woman as in the image, following the movement of the recorded 3D reference."
+      : "Film the same original adult woman as in the reference image, " + action[settings.motion] + ".",
     "Use the image for face, clothing, body proportions, background and lighting.",
     "Match the reference video's timing, body orientation, vertical movement and natural secondary motion of the garment.",
     "The guide is for motion only. Replace the guide mannequin with the fully clothed woman in the portrait.",
-    "Photorealistic single continuous waist-up shot, believable anatomy, realistic fabric and skin texture.",
+    "Photorealistic single continuous shot, match the framing of the motion guide, believable anatomy, realistic fabric and skin texture.",
     direction.trim(),
     "Keep the original opaque outfit securely in place. One fully clothed fictional adult only, no graphics or text.",
   ].join(" ");

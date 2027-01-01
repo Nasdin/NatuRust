@@ -2,10 +2,12 @@
 import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
 import { action } from "./minimax.js";
 
-import { framing, references } from "./shots.js";
+import { framing, references, directions } from "./shots.js";
 const outfits = {
-  aria: "a pale ice-blue satin dinner dress and white drop earrings at a warm reception",
-  ruby: "an opaque ruby-red satin evening gown at a candlelit dinner",
+  silk: "an opaque silver-blue satin dress with a low draped neckline in a blue studio, in a close waist-up view from slightly above",
+  table:
+    "a fitted opaque burgundy satin dress in a warm kitchen, one hand on a folded ivory cloth on a wooden table",
+  ruby: "an opaque ruby-red satin evening gown at a candlelit reception",
   terrace: "a draped emerald satin dress on a terrace at dusk",
   custom: "the same outfit as the portrait, in the original setting",
 };
@@ -13,7 +15,7 @@ const outfits = {
 export function customizeKit(
   bytes,
   guide,
-  { look, motion, volume, condition, softness, damping, speed },
+  { look, motion, volume, condition, softness, damping, speed, take },
   jpeg,
 ) {
   if (!Object.hasOwn(framing, look) || !Number.isInteger(motion) || !action[motion])
@@ -31,20 +33,41 @@ export function customizeKit(
     throw new Error("The guide or portrait is missing. Download the starter kit and try again.");
   const movie = "motion-24.mp4";
   kit["input/" + movie] = guide;
-  const subject = "The fictional 35-year-old woman in " + outfit + " is " + action[motion] + ".";
+  const subject = take
+    ? "The fully clothed fictional 35-year-old woman follows the movements of the clothed 3D figure in the recorded video."
+    : "The fictional 35-year-old woman in " + outfit + " is " + action[motion] + ".";
   const framingPrompt =
     "Realistic fabric and gentle expression. One continuous waist-up shot. The camera stays still. Her outfit remains fully opaque and in place.";
-  const ltx = subject + " " + framingPrompt;
-  const recorded = motion === 4 && speed === 1 ? references[look] : null;
-  const reference =
-    recorded?.prompt ??
-    "Use <Picture 1> for the woman, her clothes and the setting. Follow <Video 1> for movement and timing only. " +
-      ltx;
+  const exact = motion === directions[look]?.motion ? directions[look] : null;
+  const ltx = exact?.prompt ?? subject + " " + framingPrompt;
+  // Close-ups and the wider kitchen portrait use the tested frame-zero
+  // reference at 576 x 864, also for a recorded take. Ruby's frame-47
+  // anchor is only valid with the timing of the original lean.
+  const anchored = ["silk", "table"].includes(look);
+  const recorded =
+    !take && speed === 1 && ((motion === 4 && look === "ruby") || (anchored && motion === 6))
+      ? references[look]
+      : null;
+  const reference = take
+    ? "Recreate the fully clothed woman and setting from <Picture 1>. Follow the exact timing, changing pose and camera motion of the 3D character in <Video 1>. Keep her original opaque outfit and features consistent. One continuous live-action shot."
+    : (recorded?.prompt ??
+      "Use <Picture 1> for the woman, her clothes and the setting. Follow <Video 1> for movement and timing only. " +
+        ltx);
   for (const path of ["02-portrait-to-video", "03-minimax-h3-reference"]) {
     const uiPath = "workflows/" + path + ".json";
     const apiPath = "workflows/api/" + path + ".json";
-    const graph = JSON.parse(strFromU8(kit[uiPath]));
-    const api = JSON.parse(strFromU8(kit[apiPath]));
+    let base = path;
+    if (path.startsWith("02-") && exact) base = look === "silk" ? "02c-ltx-silk" : "02b-ltx-table";
+    if (path.startsWith("03-") && (anchored || recorded?.anchor != null)) {
+      base =
+        look === "table"
+          ? "03c-minimax-h3-table"
+          : look === "silk"
+            ? "03d-minimax-h3-silk"
+            : "03b-minimax-h3-ruby";
+    }
+    const graph = JSON.parse(strFromU8(kit["workflows/" + base + ".json"]));
+    const api = JSON.parse(strFromU8(kit["workflows/api/" + base + ".json"]));
     for (const node of graph.nodes) {
       const inputs = api[node.id].inputs;
       const edit = (name, index, value) => {
@@ -65,8 +88,26 @@ export function customizeKit(
         case "MiniMaxH3ReferenceToVideo":
           edit("prompt", 0, reference);
           break;
+        case "SolidMask":
+          if (node.id === 16 && exact) {
+            edit("width", 1, exact.mask[2]);
+            edit("height", 2, exact.mask[3]);
+          }
+          break;
+        case "MaskComposite":
+          if (exact) {
+            edit("x", 0, exact.mask[0]);
+            edit("y", 1, exact.mask[1]);
+          }
+          break;
+        case "SamplerCustom":
+          if (exact) edit("noise_seed", 1, exact.seed);
+          break;
         case "RandomNoise":
           if (recorded) edit("noise_seed", 0, recorded.seed);
+          break;
+        case "SaveVideo":
+          if (path.startsWith("03-")) edit("filename_prefix", 0, "NatuRust/AI-generated-H3-" + look);
           break;
         case "NatuRustFilm":
           edit("volume_ml", 2, String(volume));
@@ -93,6 +134,8 @@ export function customizeKit(
         " with " +
         movie +
         " at 24 fps. Workflow 02 uses the portrait and text, then applies the Rust simulation.",
+      "",
+      "In ComfyUI open workflows/03-minimax-h3-reference.json for this guide. Numbered variants such as 03d are fixed examples. Workflow 02 is an independent image-to-video option and does not take motion from the MP4.",
       "",
       "The H3 guide has 120 motion frames plus four repeated frames. A video model can change the movement. Inspect its result before adding extra motion in workflow 01.",
       "",

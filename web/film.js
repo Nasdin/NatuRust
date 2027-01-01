@@ -1,6 +1,6 @@
 import { asset } from "./assets.js";
 import { attachCalibration } from "./calibrate.js";
-import { clips, selectClip } from "./shots.js";
+import { clips, filmOptions, filmUrl } from "./shots.js";
 // A reusable Rust instance tracks and renders one film. Its only writable
 // shared region is the RGBA upload buffer. Reacquire views after memory grows.
 import { conditions, volumes } from "./engine.js";
@@ -9,8 +9,9 @@ const $ = (id) => document.getElementById(id);
 const format = (x) => x.toFixed(2);
 
 export class FilmEngine {
-  constructor(lab, width, height, { u, v, span, fps }) {
+  constructor(lab, width, height, { u, v, span, fps, satin = false }) {
     this.api = lab.fork().wasm;
+    this.satin = satin;
     this.fps = fps;
     this.width = width;
     this.height = height;
@@ -53,10 +54,13 @@ export class FilmEngine {
   draw(ctx, index, mode) {
     if (mode === "source") return;
     this.upload(ctx);
-    if (!this.api.film_render(index, mode === "mesh"))
-      throw new Error("Frame outside the motion track.");
-    const data = new Uint8ClampedArray(this.api.memory.buffer, this.output, this.size);
-    ctx.putImageData(new ImageData(data, this.width, this.height), 0, 0);
+    const draw = (overlay, left) => {
+      if (!this.api.film_render(index, overlay)) throw new Error("Frame outside the motion track.");
+      const data = new Uint8ClampedArray(this.api.memory.buffer, this.output, this.size);
+      ctx.putImageData(new ImageData(data, this.width, this.height), left, 0);
+    };
+    draw(mode === "mesh" || mode === "split" ? (this.satin ? 2 : 1) : 0, 0);
+    if (mode === "split") draw(0, this.width);
   }
   tip(index, side) {
     return Math.hypot(...[0, 1, 2].map((i) => 1000 * this.api.film_tip(index, side, i)));
@@ -98,11 +102,12 @@ async function exportMovie(engine, blob, mode, signal, progress) {
   const { Output, BufferTarget, Mp4OutputFormat, CanvasSource, canEncodeVideo } =
     await import("mediabunny");
   const { width, height, fps, count } = engine;
-  const bitrate = 4_000_000;
-  if (!(await canEncodeVideo("avc", { width, height, bitrate })))
+  const outputWidth = mode === "split" ? width * 2 : width;
+  const bitrate = mode === "split" ? 6_000_000 : 4_000_000;
+  if (!(await canEncodeVideo("avc", { width: outputWidth, height, bitrate })))
     throw new Error("H.264 encoding unavailable. Use a recent Chrome, Edge or Safari.");
   const canvas = document.createElement("canvas");
-  canvas.width = width;
+  canvas.width = outputWidth;
   canvas.height = height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   const out = new Output({
@@ -179,8 +184,11 @@ export function attachFilm(lab, settings, changeSettings) {
   });
   const prefersStill = matchMedia("(prefers-reduced-motion: reduce)");
   const selector = $("sampleShot");
-  let selected = selectClip(location.search);
+  const initial = filmOptions(location.search);
+  let selected = initial.shot,
+    requestedShot;
   const drive = $("filmDrive");
+  drive.value = initial.motion;
   for (const [key, clip] of Object.entries(clips)) selector.add(new Option(clip.label, key));
   const imported = new Option("My clip", "local");
   imported.hidden = imported.disabled = true;
@@ -188,7 +196,7 @@ export function attachFilm(lab, settings, changeSettings) {
   selector.value = selected;
   selector.onchange = () => load(null, selector.value);
   let shown = false,
-    mode = "sim",
+    mode = initial.mode,
     callback,
     engine,
     sourceBlob,
@@ -200,6 +208,10 @@ export function attachFilm(lab, settings, changeSettings) {
   const controls = Array.from(document.querySelectorAll("#film button, #film input, #film select"));
 
   function sync() {
+    if (shown && engine) {
+      const url = filmUrl(location.href, localUrl ? null : selected, +drive.value, mode);
+      if (url !== location.href) history.replaceState(history.state, "", url);
+    }
     $("driveHint").textContent =
       drive.value === "-1"
         ? "Follow the filmed shoulders or try a Motion Lab preset."
@@ -219,12 +231,19 @@ export function attachFilm(lab, settings, changeSettings) {
     document
       .querySelectorAll("[data-film-mode]")
       .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.filmMode === mode)));
+    if (engine) {
+      const width = engine.width * (mode === "split" ? 2 : 1);
+      if (canvas.width !== width) canvas.width = width;
+    }
+    $("gridNote").hidden = !engine?.satin || !["mesh", "split"].includes(mode);
     $("exportFilm").textContent =
       mode === "source"
         ? "Download original"
-        : mode === "mesh"
-          ? "Export MP4 with mesh"
-          : "Export simulated MP4";
+        : mode === "split"
+          ? "Export comparison MP4"
+          : mode === "mesh"
+            ? "Export MP4 with mesh"
+            : "Export simulated MP4";
     $("filmOrigin").textContent = localUrl
       ? "Local clip · on device"
       : selected === "bounce"
@@ -239,7 +258,7 @@ export function attachFilm(lab, settings, changeSettings) {
     const i = Math.min(engine.count - 1, Math.max(0, Math.floor(t * engine.fps + 1e-4)));
     if (!force && last === i) return;
     last = i;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(video, 0, 0, engine.width, engine.height);
     engine.draw(ctx, i, mode);
     scrub.value = i;
     scrub.style.setProperty("--progress", (100 * i) / (engine.count - 1) + "%");
@@ -484,10 +503,17 @@ export function attachFilm(lab, settings, changeSettings) {
       }
     });
   return {
+    usePreset(shot) {
+      drive.value = settings.motion;
+      if (mode === "source") mode = "sim";
+      requestedShot = Object.hasOwn(clips, shot) ? shot : undefined;
+    },
     show() {
       shown = true;
+      const shot = requestedShot;
+      requestedShot = undefined;
       sync();
-      if (!engine) load(null);
+      if (!engine || (shot && (localUrl || shot !== selected))) load(null, shot);
       else {
         engine.fit(settings, +drive.value);
         paint(video.currentTime, true);

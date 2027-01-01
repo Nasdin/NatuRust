@@ -11,7 +11,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; base-uri 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://api.minimax.io; media-src 'self' blob: https:; object-src 'none'; form-action 'none'; worker-src 'self' blob:"
+      content="default-src 'self'; base-uri 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: https://api.minimax.io; media-src 'self' blob: https:; object-src 'none'; form-action 'none'; worker-src 'self' blob:"
     />
     <title>NatuRust · Motion Lab</title>
     <link rel="icon" href="./icon.svg" />
@@ -75,6 +75,9 @@
         <ellipse cx="5" cy="18" rx="3" ry="2.4" />
         <ellipse cx="17" cy="16" rx="3" ry="2.4" />
       </symbol>
+      <symbol id="i-wipe" viewBox="0 0 24 24">
+        <path d="M3 19h18M4 15l4-6h12l-4 6zm1-9h8m-3-3 3 3-3 3" />
+      </symbol>
       <symbol id="i-rest" viewBox="0 0 24 24"><path d="M2 12h20" /></symbol>
       <symbol id="i-lean" viewBox="0 0 24 24">
         <circle cx="18" cy="6" r="2.3" />
@@ -83,6 +86,15 @@
       <symbol id="i-turn" viewBox="0 0 24 24">
         <circle cx="12" cy="5" r="2.4" />
         <path d="M7 16v-3q0-3 5-3t5 3v3m3-2q6 5-8 6-14-1-8-6m1 2-2-2 3-2" />
+      </symbol>
+      <symbol id="i-jump" viewBox="0 0 24 24"><path d="M3 21h18M12 17V3m-6 6 6-6 6 6" /></symbol>
+      <symbol id="i-push" viewBox="0 0 24 24">
+        <circle cx="19" cy="7" r="2.4" />
+        <path d="m2 17 13-7 1 7M2 20h20" />
+      </symbol>
+      <symbol id="i-walk" viewBox="0 0 24 24">
+        <circle cx="14" cy="4" r="2" />
+        <path d="m5 12 2-3 5-2-2 7-4 7m4-7 5 2 2 5m-5-14 4 5 4 1" />
       </symbol>
     </svg>
     <header>
@@ -122,7 +134,7 @@
           <div class="stage" id="stage">
             <canvas
               id="scene"
-              aria-label="Three-dimensional adult training mannequin"
+              aria-label="Interactive adult model. Use arrows to orbit, J to shake and K to squeeze."
               tabindex="0"
             ></canvas>
             <canvas id="overlay" aria-hidden="true"></canvas>
@@ -131,25 +143,37 @@
                 <i id="light"></i><span id="liveText">Loading</span><span id="frames"></span>
               </div>
               <div class="view-buttons" role="group" aria-label="Surface view" id="viewMode">
-                <button data-mode="solid">Solid</button
-                ><button data-mode="mesh" aria-pressed="true">Mesh</button
+                <button data-mode="solid">Solid</button><button data-mode="mesh">Mesh</button
+                ><button aria-pressed="true" data-mode="split">Split</button
                 ><button data-mode="points">Points</button>
               </div>
             </div>
+            <span id="recordTimer" role="status" hidden></span>
             <div id="loader" class="loading">
               <img src="./icon.svg" width="48" height="48" alt="" />Loading the motion model…
             </div>
             <div class="scene-bottom">
-              <div class="orbit">
-                <svg><use href="#i-orbit" /></svg>Drag to orbit
+              <div class="view-buttons" role="group" aria-label="Drag tool">
+                <button data-tool="touch">Touch</button><button data-tool="move">Move</button
+                ><button data-tool="orbit">Orbit</button>
               </div>
               <div class="camera">
+                <select id="frame" aria-label="Camera framing">
+                  <option value="beauty">Close-up</option>
+                  <option value="portrait">Portrait</option>
+                  <option value="table">Table view</option>
+                  <option value="close">Torso</option>
+                  <option value="full">Full body</option>
+                </select>
+                <button class="icon" aria-label="Zoom out" id="zoomOut">−</button>
+                <button class="icon" aria-label="Zoom in" id="zoomIn">+</button>
                 <button class="icon" id="fit" title="Reset camera" aria-label="Reset camera">
                   <svg><use href="#i-zoom" /></svg>
                 </button>
               </div>
             </div>
           </div>
+          <div id="figureError" class="alert" role="alert" hidden></div>
           <div class="transport">
             <button id="play" class="circle" title="Play or pause (Space)" aria-label="Pause">
               <svg><use href="#i-pause" /></svg>
@@ -162,14 +186,23 @@
               <button data-speed=".25">0.25×</button><button data-speed=".5">0.5×</button
               ><button data-speed="1" aria-pressed="true">1×</button>
             </div>
+            <button class="impulse" id="shake" title="Shake the model (J)">Shake</button>
+            <button class="impulse" id="squeeze" title="Compress both sides and release (K)">
+              Squeeze
+            </button>
             <button class="text-btn" id="csv" title="Download both sides for the last 3 seconds">
               <svg><use href="#i-download" /></svg>CSV
             </button>
           </div>
         </section>
-        <section class="chart" aria-label="Displacement plot">
+        <section class="chart" aria-label="Live measurements">
           <div class="chart-head">
-            <h2>Displacement</h2>
+            <select aria-label="Plot" id="graph">
+              <option value="gap">Neckline gap</option>
+              <option value="motion">Displacement</option></select
+            ><span id="gapHelp" title="Median separation along local Z at 15 centre and 60 side samples"
+              >75 samples</span
+            >
             <select aria-label="Tracked point" id="point"></select>
             <select aria-label="Displacement axis" id="axis">
               <option value="1">Vertical</option>
@@ -177,8 +210,8 @@
               <option value="2">Forward</option>
             </select>
             <div class="legend">
-              <span class="left">Left <b id="readL">0.0</b></span>
-              <span class="right">Right <b id="readR">0.0</b></span>
+              <span class="left"><span id="legendL">Left</span> <b id="readL">0.0</b></span>
+              <span class="right"><span id="legendR">Right</span> <b id="readR">0.0</b></span>
               <span>mm</span>
             </div>
           </div>
@@ -199,29 +232,155 @@
             <svg><use href="#i-reset" /></svg>Reset
           </button>
         </div>
-        <fieldset>
-          <legend>Motion</legend>
-          <div id="motions" class="choices motion-choices">
-            <button data-motion="0" aria-pressed="true">
-              <svg><use href="#i-run" /></svg>Run
-            </button>
-            <button data-motion="1">
-              <svg><use href="#i-bounce" /></svg>Bounce
-            </button>
-            <button data-motion="2">
-              <svg><use href="#i-dance" /></svg>Dance
-            </button>
-            <button data-motion="4">
-              <svg><use href="#i-lean" /></svg>Lean
-            </button>
-            <button data-motion="5">
-              <svg><use href="#i-turn" /></svg>Turn
-            </button>
-            <button data-motion="3">
+
+        <div id="labTabs" class="choices" role="group" aria-label="Control section">
+          <button data-tab="motion" aria-controls="motionPanel">Motion</button
+          ><button data-tab="fit" aria-controls="fitPanel">Fit</button
+          ><button data-tab="pose" aria-controls="posePanel">Pose</button
+          ><button data-tab="touch" aria-controls="touchPanel">Touch</button>
+        </div>
+        <div class="control-panel" id="motionPanel">
+          <div id="motions" class="choices motion-choices" role="group" aria-label="Motion">
+            <button data-motion="6">
+              <svg><use href="#i-wipe" /></svg>Wipe</button
+            ><button data-motion="4">
+              <svg><use href="#i-lean" /></svg>Lean</button
+            ><button data-motion="5">
+              <svg><use href="#i-turn" /></svg>Turn</button
+            ><button data-motion="2">
+              <svg><use href="#i-dance" /></svg>Dance</button
+            ><button data-motion="1">
+              <svg><use href="#i-bounce" /></svg>Bounce</button
+            ><button data-motion="0">
+              <svg><use href="#i-run" /></svg>Run</button
+            ><button data-motion="7">
+              <svg><use href="#i-walk" /></svg>Walk</button
+            ><button data-motion="8">
+              <svg><use href="#i-jump" /></svg>Jump</button
+            ><button data-motion="9">
+              <svg><use href="#i-push" /></svg>Push-up</button
+            ><button data-motion="3">
               <svg><use href="#i-rest" /></svg>Rest
             </button>
           </div>
-        </fieldset>
+          <label class="toggle"
+            >Animate whole body<input type="checkbox" id="follow" /><span></span
+          ></label>
+        </div>
+        <div class="control-panel" id="fitPanel" hidden>
+          <div class="range-group">
+            <label for="softness">Softness <output id="softnessOut" for="softness"></output></label
+            ><input id="softness" type="range" min="1" max="2" step="0.01" />
+          </div>
+          <div class="range-group">
+            <label for="damping">Damping <output id="dampingOut" for="damping"></output></label
+            ><input id="damping" type="range" min="0.25" max="1" step="0.01" />
+          </div>
+          <div class="range-group">
+            <label for="slack">Neckline drape <output id="slackOut" for="slack"></output></label
+            ><input id="slack" type="range" min="0" max="1" step="0.01" />
+          </div>
+          <div class="toggle-row">
+            <label class="toggle">Points<input type="checkbox" id="markers" /><span></span></label
+            ><label class="toggle">Trails<input type="checkbox" id="trails" /><span></span></label>
+          </div>
+        </div>
+        <div class="control-panel" id="posePanel" hidden>
+          <div class="choices poses" role="group" aria-label="Set pose">
+            <button data-pose="0">Stand</button><button data-pose="1">Bend</button
+            ><button data-pose="2">Side</button><button data-pose="3">Face up</button
+            ><button data-pose="4">Face down</button><button data-pose="5">Zero G</button>
+          </div>
+          <div class="range-group">
+            <label for="lean">Bend <output id="leanOut" for="lean"></output></label
+            ><input id="lean" type="range" min="-90" max="90" step="1" />
+          </div>
+          <div class="range-group">
+            <label for="turn">Turn <output id="turnOut" for="turn"></output></label
+            ><input id="turn" type="range" min="-180" max="180" step="1" />
+          </div>
+          <div class="range-group">
+            <label for="tilt">Side tilt <output id="tiltOut" for="tilt"></output></label
+            ><input id="tilt" type="range" min="-90" max="90" step="1" />
+          </div>
+          <div class="range-group">
+            <label for="arms">Arm spread <output id="armsOut" for="arms"></output></label
+            ><input id="arms" type="range" min="6" max="145" step="1" />
+          </div>
+        </div>
+        <div class="control-panel" id="touchPanel" hidden>
+          <p>
+            Press and drag either side, or use two fingers to squeeze. Drag the pad to shake the model.
+          </p>
+          <button id="shakePad" aria-label="Shake pad"><span></span></button>
+          <div class="range-group">
+            <label for="pressure">Press depth <output id="pressureOut" for="pressure"></output></label
+            ><input id="pressure" type="range" min="0" max="42" step="1" />
+          </div>
+          <div class="range-group">
+            <label for="sensitivity"
+              >Pad sensitivity <output id="sensitivityOut" for="sensitivity"></output></label
+            ><input id="sensitivity" type="range" min="0.25" max="2" step="0.05" />
+          </div>
+        </div>
+        <div class="rule"></div>
+        <div class="range-group">
+          <label for="volume"
+            >Breast size · per side <output id="volumeOut" for="volume">400 mL</output></label
+          >
+          <input id="volume" type="range" min="0" max="8" step="1" value="3" />
+          <div class="ends"><span>100 mL</span><span>984.55 mL</span></div>
+        </div>
+
+        <div class="look-line">
+          <label for="outfit"
+            >Outfit<select id="outfit">
+              <option value="dress">Satin dress</option>
+              <option value="sports">Sports bra</option>
+              <option value="top">Fitted top</option>
+              <option value="tape">Tape</option>
+              <option value="form">Mannequin</option>
+            </select></label
+          >
+          <div class="swatches" aria-label="Fabric colour" role="group">
+            <button
+              class="swatch"
+              style="--dye: #95afcd"
+              data-fabric="#95afcd"
+              aria-label="Ice blue"
+              title="Ice blue"
+            ></button
+            ><button
+              class="swatch"
+              style="--dye: #287d82"
+              data-fabric="#287d82"
+              aria-label="Lagoon"
+              title="Lagoon"
+            ></button
+            ><button
+              class="swatch"
+              style="--dye: #962348"
+              data-fabric="#962348"
+              aria-label="Ruby"
+              title="Ruby"
+            ></button
+            ><button
+              class="swatch"
+              style="--dye: #2a3145"
+              data-fabric="#2a3145"
+              aria-label="Midnight"
+              title="Midnight"
+            ></button
+            ><button
+              class="swatch"
+              style="--dye: #d7c9ae"
+              data-fabric="#d7c9ae"
+              aria-label="Champagne"
+              title="Champagne"
+            ></button>
+          </div>
+        </div>
+        <p id="formInfo" hidden>Matte study form. Tape adds no support.</p>
         <fieldset>
           <legend>Support</legend>
           <div id="conditions" class="choices">
@@ -231,32 +390,27 @@
             ><button data-condition="bikini">Bikini</button>
           </div>
         </fieldset>
-        <div class="range-group">
-          <label for="volume">Volume per side <output id="volumeOut" for="volume">400 mL</output></label>
-          <input id="volume" type="range" min="0" max="8" step="1" value="3" />
-          <div class="ends"><span>100 mL</span><span>984.55 mL</span></div>
+
+        <details class="lighting">
+          <summary>Studio lighting</summary>
+          <div class="range-group">
+            <label for="lightDirection"
+              >Direction <output id="lightDirectionOut" for="lightDirection"></output></label
+            ><input id="lightDirection" type="range" min="-180" max="180" step="1" />
+          </div>
+          <div class="range-group">
+            <label for="elevation">Elevation <output id="elevationOut" for="elevation"></output></label
+            ><input id="elevation" type="range" min="-30" max="90" step="1" />
+          </div>
+        </details>
+        <div class="send-actions">
+          <button class="primary" id="captureTake">
+            <svg><use href="#i-record" /></svg><span>Record 5 s for MiniMax</span>
+          </button>
+          <a id="tryLabMotion" class="secondary" href="#film"
+            >Try on a video<svg><use href="#i-right" /></svg
+          ></a>
         </div>
-        <div class="rule"></div>
-        <div class="range-group">
-          <label for="softness">Softness <output id="softnessOut" for="softness">1.00</output></label>
-          <input id="softness" type="range" min="1" max="2" step="0.01" value="1" />
-          <div class="ends"><span>Standard</span><span>Softer</span></div>
-        </div>
-        <div class="range-group">
-          <label for="damping">Damping <output id="dampingOut" for="damping">1.00</output></label>
-          <input id="damping" type="range" min="0.25" max="1" step="0.01" value="1" />
-          <div class="ends"><span>Longer decay</span><span>Standard</span></div>
-        </div>
-        <div class="rule"></div>
-        <label class="toggle"
-          >Tracking points<input type="checkbox" id="markers" checked /><span></span
-        ></label>
-        <label class="toggle"
-          >Motion trails<input type="checkbox" id="trails" checked /><span></span
-        ></label>
-        <a class="primary go-studio" href="#film"
-          ><svg><use href="#i-record" /></svg>Try on a video<svg><use href="#i-right" /></svg
-        ></a>
       </aside>
     </main>
     <main id="film" hidden>
@@ -276,7 +430,8 @@
             <div class="view-buttons" role="group" aria-label="Film comparison">
               <button data-film-mode="source">Original</button>
               <button data-film-mode="sim" aria-pressed="true">Simulated</button>
-              <button data-film-mode="mesh">Tracking mesh</button>
+              <button data-film-mode="mesh">Tracking mesh</button
+              ><button data-film-mode="split">Split</button>
             </div>
           </div>
           <div class="movie">
@@ -327,10 +482,17 @@
               <option value="2">Dance</option>
               <option value="4">Lean</option>
               <option value="5">Turn</option>
+              <option value="6">Wipe</option>
+              <option value="7">Walk</option>
+              <option value="8">Jump</option>
+              <option value="9">Push-up</option>
               <option value="3">Rest</option>
             </select>
           </label>
           <p id="driveHint">Follow the filmed shoulders or try a Motion Lab preset.</p>
+          <p id="gridNote" hidden>
+            The blue grid follows the visible satin. The two views use the same simulated motion.
+          </p>
           <fieldset>
             <legend>Support</legend>
             <div class="choices">
@@ -374,7 +536,7 @@
           <div id="filmError" role="alert" hidden></div>
           <div class="local-actions">
             <button id="loadSample" class="text-btn" hidden>Reload example</button>
-            <a class="text-btn" id="savedFilm" href="./aria-motion.mp4" download
+            <a class="text-btn" id="savedFilm" href="./table-motion.mp4" download
               ><span id="savedLabel">Get example MP4</span> <svg><use href="#i-download" /></svg
             ></a>
             <a
@@ -471,16 +633,16 @@
           <div id="previewStage">
             <img
               id="portrait"
-              alt="Aria, a fictional adult woman wearing a pale blue satin dress at a reception"
+              alt="Close-up of Lin, a fictional adult in a silver-blue satin dress"
               loading="lazy"
-              src="./aria.png"
+              src="./silk.png"
             />
             <video id="filmPlayer" playsinline loop controls muted hidden></video>
             <div id="guideHolder" hidden></div>
           </div>
           <div class="film-foot">
             <span id="filmLabel">AI-generated adult character</span
-            ><a class="text-btn" id="downloadMedia" href="./aria.png" download="aria.png"
+            ><a class="text-btn" id="downloadMedia" href="./silk.png" download="silk.png"
               ><svg><use href="#i-download" /></svg>Download</a
             >
           </div>
@@ -489,14 +651,15 @@
           <section>
             <h2><span>01</span>Character</h2>
             <div class="portraits" role="group" aria-label="Choose a character pose">
-              <button data-look="aria" aria-pressed="true">
-                <img src="./aria.png" loading="lazy" alt="" />Dinner
+              <button data-look="silk" aria-pressed="true">
+                <img src="./silk.png" loading="lazy" alt="" />Close-up
               </button>
-              <button data-look="ruby">
-                <img src="./ruby.png" loading="lazy" alt="" />Forward lean
+              <button data-look="table">
+                <img src="./table.png" loading="lazy" alt="" />Table wipe
               </button>
+              <button data-look="ruby"><img src="./ruby.png" loading="lazy" alt="" />Lean in</button>
               <button data-look="terrace">
-                <img src="./terrace.png" loading="lazy" alt="" />Terrace turn
+                <img src="./terrace.png" loading="lazy" alt="" />Terrace
               </button>
             </div>
             <details id="portraitOptions">
@@ -507,9 +670,9 @@
               </p>
               <label for="appearance">Setting and styling</label>
               <textarea id="appearance" rows="3" maxlength="600">
-Dark hair in a low bun, white drop earrings and a pale ice-blue satin dress with a high round neckline. A softly lit evening reception.</textarea>
+A 35-year-old East Asian woman with a neat bun and pearl earrings wearing an opaque silver-blue satin dress with a low draped neckline. She leans forward, looking down. A close shot from slightly above in a softly lit blue studio.</textarea>
               <button id="makeImage" class="secondary">Generate portrait · Paid</button>
-              <button id="original" class="text-btn" hidden>Restore Aria</button>
+              <button id="original" class="text-btn" hidden>Restore Lin</button>
             </details>
           </section>
           <section>
@@ -521,10 +684,18 @@ Dark hair in a low bun, white drop earrings and a pale ice-blue satin dress with
                 <option value="2">Dance</option>
                 <option value="4">Lean</option>
                 <option value="5">Turn</option>
+                <option value="6">Wipe</option>
+                <option value="7">Walk</option>
+                <option value="8">Jump</option>
+                <option value="9">Push-up</option>
                 <option value="3">Rest</option>
               </select></label
             >
             <p id="preset"></p>
+            <div id="takeNotice" hidden>
+              Using your five-second recording.
+              <button class="text-btn" id="discardTake">Use a preset instead</button>
+            </div>
             <button id="makeGuide" class="secondary">
               <svg><use href="#i-record" /></svg>Render 5 s guide locally
             </button>
@@ -540,8 +711,8 @@ Dark hair in a low bun, white drop earrings and a pale ice-blue satin dress with
             </div>
             <div id="comfyPanel">
               <p>
-                Take this portrait and motion to your GPU. The kit includes local MiniMax H3 and
-                LTX-Video workflows, a sample clip and the Rust node.
+                Use workflow 03 to animate this portrait with your guide in MiniMax H3. The kit also
+                includes LTX-Video, sample clips and the Rust node.
               </p>
               <button id="buildKit" class="primary">
                 <svg><use href="#i-download" /></svg>Build kit with this pose
@@ -558,8 +729,8 @@ Dark hair in a low bun, white drop earrings and a pale ice-blue satin dress with
               <a class="text-btn" href="./naturust-comfyui.zip" download
                 >Download starter kit <svg><use href="#i-download" /></svg
               ></a>
-              <a href="#film" class="text-btn"
-                >Try Live Film in your browser <svg><use href="#i-right" /></svg
+              <a href="#film" id="tryStudioMotion" class="text-btn"
+                >Try this motion on a sample <svg><use href="#i-right" /></svg
               ></a>
             </div>
             <div id="cloudPanel" hidden>
@@ -569,7 +740,7 @@ Dark hair in a low bun, white drop earrings and a pale ice-blue satin dress with
               </p>
               <label for="direction">Scene direction</label>
               <textarea id="direction" rows="2" maxlength="800">
-Locked camera, natural overhead lighting, a gentle smile and a small turn of the head. Keep the outfit and face consistent.</textarea>
+She looks down and wipes a table just outside the frame. Her shoulders lean forward and sweep to the side. She looks up and smiles gently. Locked close-up from slightly above.</textarea>
               <label for="key"
                 >MiniMax API key
                 <a
@@ -615,6 +786,19 @@ Locked camera, natural overhead lighting, a gentle smile and a small turn of the
                 /><button id="resumeTask" class="secondary">Check result</button>
               </details>
             </div>
+            <p class="micro">
+              Use original, clothed adult characters and label AI outputs. Review
+              <a
+                href="https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE"
+                target="_blank"
+                rel="noreferrer"
+                >H3 terms and regional limits ↗</a
+              >
+              before generating or sharing.
+              <a href="https://github.com/Nasdin/NatuRust/issues" target="_blank" rel="noreferrer"
+                >Report a problem ↗</a
+              >
+            </p>
           </section>
           <div id="status" role="status" hidden></div>
           <button id="stop" class="text-btn" hidden>Stop waiting</button>
@@ -633,19 +817,25 @@ Locked camera, natural overhead lighting, a gentle smile and a small turn of the
       </button>
       <h2>How to use NatuRust</h2>
       <p>
-        Explore a model of breast surface motion on a clothed adult training mannequin. Rust computes 19
-        displacements per side in your browser. The displayed shirt blends those points into a continuous
-        surface.
+        Rust calculates breast motion at 19 points per side in your browser. The avatar and its clothing
+        share these points.
       </p>
       <h3>Explore the simulation</h3>
       <p>
-        Drag the model or use the arrow keys to rotate. Scroll or press + and − to zoom. Press Space to
-        pause. Select a marker or choose a label above the plot to track another point. N3 is the tip.
+        In Touch, press and drag either side. Hold both with two fingers to squeeze. Drag the body to
+        shake it or drag the background to orbit. Pinch or scroll to zoom. Use Shift-drag to pan. With
+        the canvas focused, use the arrow keys, + and −, J for shake, K for squeeze and Space to pause.
       </p>
       <p>
-        Try Run followed by Rest. Lower damping to see a longer decay. Support changes the fitted
-        coefficients. The display garment stays the same. CSV saves up to three seconds of the current
-        history in millimetres.
+        Select Wipe and choose Table view to see both hands. Split shows the same motion on the garment
+        mesh and the dressed figure. The neckline plot reports the median simulated gap at 15 centre and
+        60 side samples. Switch the plot to Displacement to follow a point. N3 is the tip. CSV saves up
+        to three seconds of history.
+      </p>
+      <p>
+        Outfit sets an initial support level. Change Support separately to compare the fits. Exercise
+        motions switch the dress to sportswear for free leg movement. Tape and Mannequin use a smooth
+        study form.
       </p>
       <h3>Make a video</h3>
       <p>
@@ -654,9 +844,10 @@ Locked camera, natural overhead lighting, a gentle smile and a small turn of the
         and export a silent MP4.
       </p>
       <p>
-        Video Studio renders the chosen lab motion on a 3D reference rig. Build a kit for your own
-        ComfyUI installation, or send the portrait and guide to MiniMax Cloud with your own key. AI video
-        models can reinterpret the motion.
+        Record five seconds in Motion Lab to capture your gestures and framing. Video Studio renders a
+        clean, dressed reference without overlays. Build a kit for your own ComfyUI installation, or send
+        the portrait and guide to MiniMax Cloud with your own key. AI video models can reinterpret the
+        motion.
       </p>
       <h3>Limits</h3>
       <p>

@@ -1,0 +1,204 @@
+import { Vector3 } from "three";
+
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+// Capture each hand independently. A second finger can hold the other side.
+// Two fingers away from a contact point act as a camera gesture.
+export function attachHands(view) {
+  const el = view.canvas;
+  const api = view.engine.wasm;
+  const touches = new Map();
+  view.touches = touches;
+  let pair;
+  const local = (x, y) =>
+    new Vector3(x / view.scale, -y / view.scale, 0).applyQuaternion(view.orientation.clone().invert());
+  const hitAt = (x, y) => {
+    const radius = clamp(60 * view.scale, 25, 100);
+    let best,
+      score = Infinity;
+    for (const marker of view.hits) {
+      const dist = Math.hypot(x - marker.x, y - marker.y);
+      // Prefer the nearer side where surfaces overlap in an oblique view.
+      const rank = dist - marker.z * view.scale * 0.08;
+      if (dist < radius && rank < score) {
+        best = { ...marker, dist };
+        score = rank;
+      }
+    }
+    return best;
+  };
+
+  function press(hand, e) {
+    const d = local(hand.x - hand.x0, hand.y - hand.y0);
+    const p = e.pointerType === "pen" ? clamp(e.pressure * 1.7, 0.2, 1.4) : 1;
+    api.grip(hand.side, hand.point, d.x, d.y, d.z - p * view.settings.pressure);
+  }
+  function lift(hand) {
+    if (hand.kind === "contact") api.release_control(hand.side);
+    if (hand.kind === "move") api.release_control(2);
+  }
+  function release(id) {
+    const hand = touches.get(id);
+    if (!hand) return;
+    lift(hand);
+    touches.delete(id);
+    if (pair) {
+      pair = null;
+      for (const contact of touches.values()) {
+        contact.kind = "orbit";
+        contact.x0 = contact.x;
+        contact.y0 = contact.y;
+        contact.yaw = view.yaw;
+        contact.pitch = view.pitch;
+      }
+    }
+    if (el.hasPointerCapture(id)) el.releasePointerCapture(id);
+    if (!touches.size) delete el.dataset.holding;
+  }
+  view.cancelHands = () => {
+    for (const id of [...touches.keys()]) release(id);
+  };
+  function cameraGesture() {
+    const [a, b] = [...touches.values()];
+    return { d: Math.max(8, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  }
+  el.addEventListener("pointerdown", (e) => {
+    if (!view.settings || !view.scale || touches.size >= 2 || ![0, 1, 2].includes(e.button)) return;
+    const rect = el.getBoundingClientRect();
+    const x = e.clientX - rect.left,
+      y = e.clientY - rect.top;
+    const hit = hitAt(x, y);
+    const tool = view.settings.tool;
+    let kind = e.shiftKey || e.button === 2 ? "pan" : e.altKey || e.button === 1 ? "orbit" : tool;
+    if (kind === "touch") kind = hit ? "contact" : view.overBody(x, y) ? "move" : "orbit";
+    const hand = {
+      kind,
+      side: hit?.side,
+      point: hit?.i,
+      x,
+      y,
+      x0: x,
+      y0: y,
+      yaw: view.yaw,
+      pitch: view.pitch,
+      panX: view.panX,
+      panY: view.panY,
+      translation: view.translation.clone(),
+    };
+    el.setPointerCapture(e.pointerId);
+    touches.set(e.pointerId, hand);
+    el.dataset.holding = kind;
+    if (touches.size === 2) {
+      const [a, b] = [...touches.values()];
+      if (a.kind !== "contact" || b.kind !== "contact" || a.side === b.side) {
+        for (const h of [a, b]) {
+          lift(h);
+          h.kind = "zoom";
+        }
+        pair = { ...cameraGesture(), zoom: view.zoom, panX: view.panX, panY: view.panY };
+        return;
+      }
+    }
+    if (kind === "contact") {
+      if (hit.dist < 16 && (view.settings.markers || view.settings.mode === "points"))
+        view.onPoint(hit.i);
+      press(hand, e);
+    }
+    if (kind === "move") api.move_body(...hand.translation.toArray());
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!view.settings || !view.scale) return;
+    const rect = el.getBoundingClientRect();
+    const x = e.clientX - rect.left,
+      y = e.clientY - rect.top;
+    const hand = touches.get(e.pointerId);
+    if (!hand) {
+      const canPress = view.settings.tool === "touch" && hitAt(x, y);
+      el.style.cursor = canPress ? "pointer" : view.settings.tool === "move" ? "move" : "grab";
+      return;
+    }
+    hand.x = x;
+    hand.y = y;
+    const dx = x - hand.x0,
+      dy = y - hand.y0;
+    if (pair) {
+      const c = cameraGesture();
+      view.zoom = (pair.zoom * c.d) / pair.d;
+      view.panX = pair.panX + c.x - pair.x;
+      view.panY = pair.panY + c.y - pair.y;
+    } else if (hand.kind === "contact") press(hand, e);
+    else if (hand.kind === "move") {
+      const offset = local(dx, dy).add(hand.translation);
+      api.move_body(...offset.toArray());
+    } else if (hand.kind === "pan") {
+      view.panX = hand.panX + dx;
+      view.panY = hand.panY + dy;
+    } else {
+      view.yaw = hand.yaw + dx * 0.009;
+      view.pitch = hand.pitch + dy * 0.006;
+    }
+  });
+  for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
+    el.addEventListener(name, (e) => release(e.pointerId));
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
+  window.addEventListener("blur", view.cancelHands);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) view.cancelHands();
+  });
+  el.addEventListener(
+    "wheel",
+    (e) => {
+      if (e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      view.zoom *= Math.exp(-e.deltaY * 0.001);
+    },
+    { passive: false },
+  );
+  el.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") view.yaw -= 0.1;
+    else if (e.key === "ArrowRight") view.yaw += 0.1;
+    else if (e.key === "ArrowUp") view.pitch -= 0.1;
+    else if (e.key === "ArrowDown") view.pitch += 0.1;
+    else if (e.key === "+" || e.key === "=") view.zoom *= 1.1;
+    else if (e.key === "-") view.zoom /= 1.1;
+    else if (["Home", "r", "R"].includes(e.key)) view.home();
+    else if (["j", "J"].includes(e.key)) api.impulse(0);
+    else if (["k", "K"].includes(e.key)) api.impulse(1);
+    else return;
+    e.preventDefault();
+  });
+}
+
+export function attachPad(api, pad, settings) {
+  let active;
+  function update(e) {
+    const rect = pad.getBoundingClientRect();
+    const x = clamp((e.clientX - rect.left) / rect.width - 0.5, -0.5, 0.5);
+    const y = clamp((e.clientY - rect.top) / rect.height - 0.5, -0.5, 0.5);
+    pad.style.setProperty("--px", 50 + 100 * x + "%");
+    pad.style.setProperty("--py", 50 + 100 * y + "%");
+    api.move_body(x * 144 * settings.sensitivity, -y * 144 * settings.sensitivity, 0);
+  }
+  pad.onpointerdown = (e) => {
+    if (e.button !== 0 || active != null) return;
+    active = e.pointerId;
+    pad.setPointerCapture(active);
+    update(e);
+  };
+  pad.onpointermove = (e) => {
+    if (active === e.pointerId) update(e);
+  };
+  function release() {
+    if (active == null) return;
+    active = null;
+    api.release_control(2);
+    pad.style.removeProperty("--px");
+    pad.style.removeProperty("--py");
+  }
+  pad.onlostpointercapture = pad.onpointerup = pad.onpointercancel = release;
+  window.addEventListener("blur", release);
+  pad.onclick = (e) => {
+    if (e.detail === 0) api.impulse(0);
+  };
+  return release;
+}
