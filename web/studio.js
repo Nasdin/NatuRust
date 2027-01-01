@@ -3,7 +3,7 @@ import { generatePortrait, submitVideo, videoRequest, getVideo } from "./minimax
 const $ = id=>document.getElementById(id);
 const motions=["Run","Bounce","Dance","Rest","Lean","Turn"];
 const defaultPortrait="./aria.png";
-const sample="./aria-motion.mp4";
+const sample="./bounce-mesh.mp4";
 
 function asData(blob) {
   return new Promise((resolve,reject)=>{
@@ -70,7 +70,7 @@ export function attachStudio(lab,changeMotion) {
     $("filmLabel").textContent={
       portrait:"AI-generated adult character",
       guide:guideUrl?"Rust motion guide · 5 s · 30 fps":"Your 3D guide · Ready to render",
-      sample:"Aria at dinner · AI + Rust garment",
+      sample:"Bounce · Rust garment tracking",
       output:"AI-generated · MiniMax H3",
     }[mode];
   }

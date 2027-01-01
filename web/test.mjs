@@ -200,3 +200,40 @@ test("browser film filter runs the native mesh, holds rest and preserves the bac
   api.film_clear();
   assert.equal(api.film_pixels(0),0);
 });
+
+test("every static preview and download resolves in the built site", async () => {
+  const root = new URL("../dist/",import.meta.url);
+  const refs = new Set();
+  for (const entry of ["index.html","app.js","style.css"]) {
+    const content = await readFile(new URL(entry,root),"utf8");
+    for (const [,path] of content.matchAll(/["'(]\.\/([\w.-]+\.(?:png|svg|wasm|woff2|mp4|zip|csv|css|js))["')]/g)) refs.add(path);
+  }
+  for (const path of ["naturust-comfyui.zip","naturust.wasm","bounce.mp4","bounce-mesh.mp4","aria.png"]) assert.ok(refs.has(path),path);
+  for (const path of refs) assert.ok((await readFile(new URL(path,root))).length>0,path);
+});
+
+test("the offline ComfyUI kit contains the exact tested module and every workflow input", async () => {
+  const { unzipSync }=await import("fflate");
+  const zip=unzipSync(await readFile(new URL("../dist/naturust-comfyui.zip",import.meta.url)));
+  assert.ok(bytes.equals(zip["custom_nodes/naturust/naturust.wasm"]));
+  const paths=Object.keys(zip);
+  assert.ok(!paths.some(p=>p.includes("..")||p.endsWith(".safetensors")||p.startsWith("/")));
+  for(const path of paths.filter(p=>p.startsWith("workflows/api/"))) {
+    const read=p=>JSON.parse(new TextDecoder().decode(zip[p]));
+    const api=read(path), ui=read(path.replace("/api/","/"));
+    assert.equal(ui.nodes.length,Object.keys(api).length);
+    for(const {id,type} of ui.nodes) {
+      const item=api[id];
+      assert.equal(item.class_type,type);
+      if (type==="LoadVideo" || type==="LoadImage") {
+        const media=item.inputs.file??item.inputs.image;
+        assert.ok(zip["input/"+media],media);
+      }
+    }
+    for(const [link,source,slot,target,port] of ui.links) {
+      const input=ui.nodes.find(n=>n.id===target).inputs[port];
+      assert.equal(input.link,link);
+      assert.deepEqual(api[target].inputs[input.name],[String(source),slot]);
+    }
+  }
+});
