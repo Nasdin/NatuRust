@@ -1,7 +1,7 @@
 //! The browser supplies one RGBA frame at a time through a fixed-size upload
 //! buffer. No network requests, codecs or image models are part of this ABI.
 use naturust::{CONDITIONS, Config};
-use naturust_film::{Camera, Film, Pose, Tracker};
+use naturust_film::{Camera, Film, MotionSource, Pose, Tracker};
 use std::{cell::RefCell, ptr};
 
 struct Studio {
@@ -109,6 +109,47 @@ pub extern "C" fn film_fit(
     softness: f64,
     damping: f64,
 ) -> bool {
+    fit(
+        fps,
+        volume,
+        condition,
+        softness,
+        damping,
+        MotionSource::Tracked,
+    )
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn film_fit_motion(
+    fps: f64,
+    volume: f64,
+    condition: usize,
+    softness: f64,
+    damping: f64,
+    motion: usize,
+    speed: f64,
+) -> bool {
+    super::CLIPS.with(|clips| {
+        let Some(clip) = clips.get(motion) else {
+            return false;
+        };
+        let source = MotionSource::Loop {
+            samples: &clip.samples,
+            dt: clip.dt,
+            speed,
+        };
+        fit(fps, volume, condition, softness, damping, source)
+    })
+}
+
+fn fit(
+    fps: f64,
+    volume: f64,
+    condition: usize,
+    softness: f64,
+    damping: f64,
+    source: MotionSource<'_>,
+) -> bool {
     STUDIO.with_borrow_mut(|s| {
         let Some(s) = s else {
             return false;
@@ -121,7 +162,8 @@ pub extern "C" fn film_fit(
             damping,
             ..Config::adult()
         };
-        let Ok(film) = Film::new(s.camera, &s.track, fps, volume, label, config) else {
+        let Ok(film) = Film::with_source(s.camera, &s.track, fps, volume, label, config, source)
+        else {
             return false;
         };
         s.film = Some(film);

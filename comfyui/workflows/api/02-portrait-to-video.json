@@ -199,6 +199,7 @@
       "center_y": 0.595,
       "view_width_mm": 590,
       "show_mesh": false,
+      "motion": "tracked",
       "images": [
         "12",
         0

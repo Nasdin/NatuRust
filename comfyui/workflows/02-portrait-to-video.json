@@ -84,7 +84,14 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "CheckpointLoaderSimple"
+        "Node name for S&R": "CheckpointLoaderSimple",
+        "models": [
+          {
+            "name": "ltxv-2b-0.9.8-distilled.safetensors",
+            "directory": "checkpoints",
+            "url": "https://huggingface.co/Lightricks/LTX-Video/resolve/main/ltxv-2b-0.9.8-distilled.safetensors"
+          }
+        ]
       },
       "widgets_values": [
         "ltxv-2b-0.9.8-distilled.safetensors"
@@ -117,7 +124,14 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "CLIPLoader"
+        "Node name for S&R": "CLIPLoader",
+        "models": [
+          {
+            "name": "t5xxl_fp16.safetensors",
+            "directory": "text_encoders",
+            "url": "https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp16.safetensors"
+          }
+        ]
       },
       "widgets_values": [
         "t5xxl_fp16.safetensors",
@@ -614,7 +628,8 @@
         0.525,
         0.595,
         590,
-        false
+        false,
+        "tracked"
       ],
       "color": "#493227",
       "bgcolor": "#34241e"

@@ -27,3 +27,17 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Rust model and fixtures
+
+The original model, data, motion examples, validation tables and point map are adapted from [NatuPy 0.1.0](https://github.com/mino-minomushi/NatuPy/tree/1a670c3200bfa291daf37f8d082a164c81fd90ea), copyright 2026 るー (@ru__ru__ru__ru), under the [MIT license](LICENSE). NatuRust is an independent port.
+
+## Browser distribution
+
+The site serves its own copy of [Three.js](https://github.com/mrdoob/three.js) and [fflate](https://github.com/101arrowz/fflate) under MIT, plus Manrope and IBM Plex Mono from [Fontsource](https://fontsource.org/) under the SIL Open Font License. [Mediabunny 1.66.8](https://www.npmjs.com/package/mediabunny/v/1.66.8) is bundled from the unmodified [MPL 2.0 source package](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz). Exact versions and integrity values are in the web package lockfile. The [complete web dependency license texts](https://nasdin.github.io/NatuRust/WEB-LICENSES.txt) accompany the site.
+
+## AI-generated media
+
+The portraits are original, AI-generated depictions of a fictional 35-year-old character made with OpenAI ImageGen. The public dinner clip uses Lightricks [LTX-Video](https://huggingface.co/Lightricks/LTX-Video) under the [LTXV Open Weights License 0.X](https://huggingface.co/Lightricks/LTX-Video/blob/main/LTX-Video-Open-Weights-License-0.X.txt). Motion guides and mesh overlays are rendered by NatuRust.
+
+ComfyUI, MiniMax H3, MiniMax H3 Image, LTX-Video, text encoders and model adapters are separate downloads. Their terms apply independently. The site and kit do not distribute model weights or MiniMax H3 outputs. See the [workflow notes](https://github.com/Nasdin/NatuRust/blob/main/comfyui/README.md).

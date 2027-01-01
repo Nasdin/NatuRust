@@ -33,6 +33,7 @@ def _module():
 
 VOLUMES = ["100", "200", "300", "400", "534.21", "635.07", "743.54", "859.93", "984.55"]
 SUPPORT = ["none", "bra", "sports", "bikini"]
+MOTIONS = ["run", "bounce", "dance", "rest", "lean", "turn"]
 
 
 class NatuRustFilm:
@@ -60,11 +61,14 @@ class NatuRustFilm:
                 "center_y": ("FLOAT", {"default": 0.595, "min": 0., "max": 1., "step": 0.005}),
                 "view_width_mm": ("FLOAT", {"default": 590., "min": 300., "max": 5000., "step": 5.}),
                 "show_mesh": ("BOOLEAN", {"default": False}),
-            }
+            },
+            "optional": {
+                "motion": (["tracked", *MOTIONS], {"default": "tracked"}),
+            },
         }
 
     def apply(self, images, fps, adult_avatar, volume_ml, support, softness, damping,
-              center_x, center_y, view_width_mm, show_mesh):
+              center_x, center_y, view_width_mm, show_mesh, motion="tracked"):
         from comfy.model_management import throw_exception_if_processing_interrupted
         from comfy.utils import ProgressBar
 
@@ -100,7 +104,11 @@ class NatuRustFilm:
                 progress.update(1)
 
             args = fps, float(volume_ml), SUPPORT.index(support), softness, damping
-            if not api["film_fit"](store, *args):
+            if motion == "tracked":
+                fitted = api["film_fit"](store, *args)
+            else:
+                fitted = api["film_fit_motion"](store, *args, MOTIONS.index(motion), 1.)
+            if not fitted:
                 raise ValueError("Invalid frame rate, motion track or model settings.")
             result = torch.empty(images.shape, dtype=torch.float32, device="cpu")
             rows = ["t,L_N3_x_mm,L_N3_y_mm,L_N3_z_mm,R_N3_x_mm,R_N3_y_mm,R_N3_z_mm"]

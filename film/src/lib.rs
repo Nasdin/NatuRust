@@ -8,7 +8,7 @@ mod mesh;
 mod track;
 
 use mesh::Garment;
-use naturust::{Config, Frame, Side, SwayModel, drive_from_poses};
+use naturust::{Config, Drive, Frame, Side, SwayModel, drive_from_poses};
 use std::fmt;
 pub use track::Tracker;
 
@@ -73,6 +73,7 @@ impl Camera {
 pub enum Error {
     Camera,
     Track,
+    Signal,
     Frame,
     Model(naturust::Error),
 }
@@ -90,6 +91,7 @@ impl fmt::Display for Error {
             Self::Track => {
                 f.write_str("expected at least three valid poses at 5 to 240 frames per second")
             }
+            Self::Signal => f.write_str("expected a non-empty loop sampled at 5 to 1000 Hz and playback speed from 0.25 to 1"),
             Self::Frame => f.write_str("invalid RGBA buffer length or frame index"),
             Self::Model(e) => e.fmt(f),
         }
@@ -139,6 +141,95 @@ fn smooth(track: &[Pose], fps: f64) -> Vec<Pose> {
         .collect()
 }
 
+/// The garment always follows the filmed pose. Its secondary motion can
+/// follow the same track or preview a separate periodic animation signal.
+#[derive(Clone, Copy)]
+pub enum MotionSource<'a> {
+    /// Infer in-plane motion from the smoothed shot.
+    Tracked,
+    /// Replay one period of (thorax drive, arm swing) samples at the
+    /// original solver interval. Speed scales playback, not the forces.
+    Loop {
+        samples: &'a [(Drive, f64)],
+        dt: f64,
+        speed: f64,
+    },
+}
+
+fn tracked_motion(
+    camera: Camera,
+    poses: &[Pose],
+    fps: f64,
+    models: &mut [SwayModel; 2],
+) -> Result<Vec<[Frame; 2]>, Error> {
+    let span = camera.span_mm / 1000.;
+    // The source has no measured optical-axis travel, yaw, pitch or arm
+    // signal. Leave those inputs zero. Scale affects only projection.
+    let positions = poses
+        .iter()
+        .map(|p| {
+            [
+                (p.u - poses[0].u) * span,
+                (poses[0].v - p.v) * span * camera.height as f64 / camera.width as f64,
+                0.,
+            ]
+        })
+        .collect::<Vec<_>>();
+    let rotations = poses
+        .iter()
+        .map(|p| {
+            let (s, c) = p.roll.sin_cos();
+            [[c, -s, 0.], [s, c, 0.], [0., 0., 1.]]
+        })
+        .collect::<Vec<_>>();
+    let drives = drive_from_poses(&positions, &rotations, fps, false)?;
+    let mut moved = Vec::with_capacity(poses.len());
+    for drive in drives {
+        moved.push([
+            models[0].step(1. / fps, drive, 0.)?,
+            models[1].step(1. / fps, drive, 0.)?,
+        ]);
+    }
+    Ok(moved)
+}
+
+fn sampled_motion(
+    count: usize,
+    fps: f64,
+    models: &mut [SwayModel; 2],
+    samples: &[(Drive, f64)],
+    dt: f64,
+    speed: f64,
+) -> Result<Vec<[Frame; 2]>, Error> {
+    if samples.is_empty() || !(0.001..=0.2).contains(&dt) || !(0.25..=1.).contains(&speed) {
+        return Err(Error::Signal);
+    }
+    let mut step = |&(drive, arm): &(Drive, f64)| -> Result<_, Error> {
+        Ok([
+            models[0].step(dt, drive, arm)?,
+            models[1].step(dt, drive, arm)?,
+        ])
+    };
+    // Match the 3D guide's pre-roll and sample phase, including slow motion.
+    for _ in 0..3 {
+        for sample in samples {
+            step(sample)?;
+        }
+    }
+    let mut moved = Vec::with_capacity(count);
+    let mut next = 0;
+    let mut frame = [Frame::default(); 2];
+    for i in 0..count {
+        let target = (i as f64 / fps * speed / dt).floor() as usize;
+        while next <= target {
+            frame = step(&samples[next % samples.len()])?;
+            next += 1;
+        }
+        moved.push(frame);
+    }
+    Ok(moved)
+}
+
 /// Independent, seekable film. Replaying a frame does not advance any state.
 pub struct Film {
     pub camera: Camera,
@@ -155,6 +246,28 @@ impl Film {
         volume: f64,
         condition: &str,
         config: Config,
+    ) -> Result<Self, Error> {
+        Self::with_source(
+            camera,
+            track,
+            fps,
+            volume,
+            condition,
+            config,
+            MotionSource::Tracked,
+        )
+    }
+
+    /// Prepare all frames. The source drives both sides of the simulation,
+    /// while the smoothed track places the garment in the shot.
+    pub fn with_source(
+        camera: Camera,
+        track: &[Pose],
+        fps: f64,
+        volume: f64,
+        condition: &str,
+        config: Config,
+        source: MotionSource<'_>,
     ) -> Result<Self, Error> {
         camera.byte_len()?;
         if track.len() < 3 || !(5.0..=240.0).contains(&fps) || !track.iter().all(|p| p.is_valid()) {
@@ -180,34 +293,12 @@ impl Film {
         ];
         let garment = Garment::new([models[0].rest(), models[1].rest()]);
         let poses = smooth(track, fps);
-        let span = camera.span_mm / 1000.;
-        // The source has no measured optical-axis travel, yaw, pitch or arm
-        // signal. Leave those inputs zero. Scale affects only projection.
-        let positions = poses
-            .iter()
-            .map(|p| {
-                [
-                    (p.u - poses[0].u) * span,
-                    (poses[0].v - p.v) * span * camera.height as f64 / camera.width as f64,
-                    0.,
-                ]
-            })
-            .collect::<Vec<_>>();
-        let rotations = poses
-            .iter()
-            .map(|p| {
-                let (s, c) = p.roll.sin_cos();
-                [[c, -s, 0.], [s, c, 0.], [0., 0., 1.]]
-            })
-            .collect::<Vec<_>>();
-        let drives = drive_from_poses(&positions, &rotations, fps, false)?;
-        let mut moved = Vec::with_capacity(track.len());
-        for drive in drives {
-            moved.push([
-                models[0].step(1. / fps, drive, 0.)?,
-                models[1].step(1. / fps, drive, 0.)?,
-            ]);
-        }
+        let moved = match source {
+            MotionSource::Tracked => tracked_motion(camera, &poses, fps, &mut models)?,
+            MotionSource::Loop { samples, dt, speed } => {
+                sampled_motion(track.len(), fps, &mut models, samples, dt, speed)?
+            }
+        };
         Ok(Self {
             camera,
             poses,

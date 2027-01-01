@@ -1,8 +1,26 @@
+import { asset } from "./assets.js";
 // No solver logic lives in JS. The host schedules input samples and reads
 // the two arrays of 19 local displacement vectors from WebAssembly memory.
 export const points = [
-  "T1", "T2", "U1", "U2", "U3", "U4", "U5", "M1", "M2", "M3", "M4", "M5",
-  "N1", "N2", "N3", "N4", "N5", "B2", "B3",
+  "T1",
+  "T2",
+  "U1",
+  "U2",
+  "U3",
+  "U4",
+  "U5",
+  "M1",
+  "M2",
+  "M3",
+  "M4",
+  "M5",
+  "N1",
+  "N2",
+  "N3",
+  "N4",
+  "N5",
+  "B2",
+  "B3",
 ];
 export const volumes = [100, 200, 300, 400, 534.21, 635.07, 743.54, 859.93, 984.55];
 export const conditions = ["none", "bra", "sports", "bikini"];
@@ -51,9 +69,11 @@ export class Engine {
 }
 
 export async function loadEngine(url) {
-  const response = await fetch(url);
+  const response = await fetch(asset(url));
   if (!response.ok) throw new Error("WebAssembly download failed (" + response.status + ")");
-  const streaming = WebAssembly.instantiateStreaming && response.headers.get("Content-Type")?.startsWith("application/wasm");
+  const streaming =
+    WebAssembly.instantiateStreaming &&
+    response.headers.get("Content-Type")?.startsWith("application/wasm");
   const { instance, module } = streaming
     ? await WebAssembly.instantiateStreaming(response)
     : await WebAssembly.instantiate(await response.arrayBuffer());

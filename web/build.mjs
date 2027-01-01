@@ -1,13 +1,18 @@
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { copyFile, mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { clips } from "./shots.js";
 import { zipSync } from "fflate";
 import { build } from "esbuild";
 
 process.chdir(fileURLToPath(new URL(".", import.meta.url)));
-const cargo = (...args) => execFileSync("cargo", args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
-const { target_directory } = JSON.parse(cargo("metadata", "--format-version=1", "--no-deps", "--locked"));
+const cargo = (...args) =>
+  execFileSync("cargo", args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+const { target_directory } = JSON.parse(
+  cargo("metadata", "--format-version=1", "--no-deps", "--locked"),
+);
 cargo("build", "--locked", "--release", "-p", "naturust-web", "--target", "wasm32-unknown-unknown");
 const out = resolve("../dist");
 await mkdir(out, { recursive: true });
@@ -17,47 +22,93 @@ for (const file of await readdir(out)) {
 }
 const wasm = join(target_directory, "wasm32-unknown-unknown/release/naturust_web.wasm");
 const files = new Map([
-  [wasm, "naturust.wasm"], ["index.html", "index.html"], ["../assets/icon.svg", "icon.svg"],
-  ["media/bounce.mp4", "bounce.mp4"], ["media/bounce-mesh.mp4", "bounce-mesh.mp4"],
-  ["media/bounce.csv", "bounce.csv"], ["media/aria.png", "aria.png"], ["../LICENSE", "LICENSE.txt"],
-  ["media/ruby.png", "ruby.png"], ["media/terrace.png", "terrace.png"],
+  [wasm, "naturust.wasm"],
+  ["index.html", "index.html"],
+  ["../assets/icon.svg", "icon.svg"],
+  ["media/aria.png", "aria.png"],
+  ["../LICENSE", "LICENSE.txt"],
+  ["media/ruby.png", "ruby.png"],
+  ["media/terrace.png", "terrace.png"],
   ["../THIRD_PARTY_NOTICES.md", "NOTICE.txt"],
-  ["node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2","manrope.woff2"],
-  ["node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2","plex-mono.woff2"],
+  ["node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2", "manrope.woff2"],
+  [
+    "node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2",
+    "plex-mono.woff2",
+  ],
 ]);
-for (const [src,dest] of files) await copyFile(src,join(out,dest));
-let licenses = "";
-for (const pkg of ["fflate","three","mediabunny","@fontsource-variable/manrope","@fontsource/ibm-plex-mono"]) {
-  licenses += pkg + "\n" + (await readFile("node_modules/" + pkg + "/LICENSE","utf8")) + "\n";
+for (const { src, track, result } of Object.values(clips)) {
+  for (const path of [src, track, result]) files.set("media/" + path.slice(2), path.slice(2));
 }
-await writeFile(join(out,"WEB-LICENSES.txt"),licenses);
-await build({
-  entryPoints: ["app.js", "style.css"], outdir: out, minify: true, bundle: true,
-  format: "esm", splitting: true, target: "es2022", logLevel: "info",
-  external: ["./manrope.woff2","./plex-mono.woff2"], legalComments:"inline",
+for (const [src, dest] of files) await copyFile(src, join(out, dest));
+let licenses = "";
+for (const pkg of [
+  "fflate",
+  "three",
+  "mediabunny",
+  "@fontsource-variable/manrope",
+  "@fontsource/ibm-plex-mono",
+]) {
+  licenses += pkg + "\n" + (await readFile("node_modules/" + pkg + "/LICENSE", "utf8")) + "\n";
+}
+await writeFile(join(out, "WEB-LICENSES.txt"), licenses);
+const result = await build({
+  metafile: true,
+  entryPoints: ["app.js", "style.css"],
+  outdir: out,
+  minify: true,
+  bundle: true,
+  format: "esm",
+  splitting: true,
+  target: "es2022",
+  logLevel: "info",
+  external: ["./manrope.woff2", "./plex-mono.woff2"],
+  legalComments: "inline",
 });
 
 // An allowlist keeps local models, user media and credentials out of the download.
 const kit = {};
 async function include(path, source) {
   const data = await readFile(source);
-  kit[path] = [data, {mtime: new Date(2000,0,1),level:/\.(png|mp4)$/.test(path)?0:6}];
+  kit[path] = [data, { mtime: new Date(2000, 0, 1), level: /\.(png|mp4)$/.test(path) ? 0 : 6 }];
 }
 await include("README.md", "../comfyui/README.md");
 await include("LICENSE", "../LICENSE");
 await include("THIRD_PARTY_NOTICES.md", "../THIRD_PARTY_NOTICES.md");
-await include("custom_nodes/naturust/naturust.wasm",wasm);
-for (const name of ["__init__.py","requirements.txt"]) {
-  await include("custom_nodes/naturust/"+name,"../comfyui/naturust/"+name);
+await include("custom_nodes/naturust/naturust.wasm", wasm);
+for (const name of ["__init__.py", "requirements.txt"]) {
+  await include("custom_nodes/naturust/" + name, "../comfyui/naturust/" + name);
 }
-for(const name of ["01-apply-to-video","02-portrait-to-video"]){
-  for(const subdir of ["","api/"]){
-    const path="workflows/"+subdir+name+".json";
-    await include(path,"../comfyui/"+path);
+for (const name of [
+  "01-apply-to-video",
+  "02-portrait-to-video",
+  "03-minimax-h3-reference",
+  "04-minimax-h3-portrait",
+]) {
+  for (const subdir of ["", "api/"]) {
+    const path = "workflows/" + subdir + name + ".json";
+    await include(path, "../comfyui/" + path);
   }
 }
-for(const name of ["aria.png","ruby.png","terrace.png","bounce.mp4"]){
-  await include("input/"+name,"media/"+name);
+for (const name of ["aria.png", "ruby.png", "terrace.png", "bounce.mp4", "aria-base.mp4"]) {
+  await include("input/" + name, "media/" + name);
 }
-await include("input/lean-guide-24.mp4","../assets/lean-guide-24.mp4");
-await writeFile(join(out,"naturust-comfyui.zip"),zipSync(kit));
+await include("input/lean-guide-24.mp4", "../assets/lean-guide-24.mp4");
+await writeFile(join(out, "naturust-comfyui.zip"), zipSync(kit));
+
+// Content-derived versioning also works from a source archive without Git.
+const hash = createHash("sha256");
+const published = [
+  ...files.values(),
+  "naturust-comfyui.zip",
+  ...Object.keys(result.metafile.outputs).map((p) => p.split(/[\\/]/).pop()),
+];
+for (const name of published.sort()) {
+  hash.update(name);
+  hash.update(await readFile(join(out, name)));
+}
+const tag = hash.digest("hex").slice(0, 16);
+const page = await readFile("index.html", "utf8");
+await writeFile(
+  join(out, "index.html"),
+  page.replace(/(href|src)="(\.\/[\w.-]+)"/g, '$1="$2?v=' + tag + '"'),
+);

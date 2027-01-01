@@ -36,6 +36,7 @@
       "center_y": 0.58,
       "view_width_mm": 565,
       "show_mesh": true,
+      "motion": "tracked",
       "images": [
         "2",
         0
