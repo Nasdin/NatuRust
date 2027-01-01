@@ -243,7 +243,7 @@ test("every static preview and download resolves in the built site", async () =>
   for (const entry of (await readdir(root)).filter((name) => /\.(?:html|js|css)$/.test(name))) {
     const content = await readFile(new URL(entry, root), "utf8");
     for (const [, path] of content.matchAll(
-      /["'(]\.\/([\w.-]+\.(?:png|svg|wasm|woff2|mp4|zip|csv|css|js))(?:\?v=[a-f0-9]+)?["')]/g,
+      /["'(]\.\/([\w.-]+\.(?:png|jpg|svg|wasm|woff2|mp4|vtt|zip|csv|css|js))(?:\?v=[a-f0-9]+)?["')]/g,
     ))
       refs.add(path);
   }
@@ -252,10 +252,44 @@ test("every static preview and download resolves in the built site", async () =>
     "naturust.wasm",
     "bounce.mp4",
     "bounce-mesh.mp4",
+    "walkthrough.mp4",
+    "walkthrough.vtt",
+    "walkthrough.jpg",
     "silk.png",
   ])
     assert.ok(refs.has(path), path);
   for (const path of refs) assert.ok((await readFile(new URL(path, root))).length > 0, path);
+});
+
+test("the silent walkthrough has a complete video track and matching English captions", async () => {
+  const { Input, BufferSource, MP4 } = await import("mediabunny");
+  const file = (ext) => new URL("../dist/walkthrough." + ext, import.meta.url);
+  const input = new Input({ source: new BufferSource(await readFile(file("mp4"))), formats: [MP4] });
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    assert.equal(await track.getCodec(), "avc");
+    const { packetCount, averagePacketRate } = await track.computePacketStats();
+    const duration = await track.computeDuration();
+    assert.equal(averagePacketRate, 24);
+    assert.equal(packetCount, Math.round(24 * duration));
+    const vtt = await readFile(file("vtt"), "utf8");
+    const [signature, ...cues] = vtt.trim().split(/\r?\n\r?\n/);
+    assert.equal(signature, "WEBVTT");
+    assert.ok(cues.length > 0);
+    const seconds = (stamp) => stamp.split(":").reduce((t, n) => 60 * t + Number(n), 0);
+    let last = 0;
+    for (const cue of cues) {
+      const [stamp, ...lines] = cue.split(/\r?\n/);
+      const [start, end] = stamp.split(" --> ").map(seconds);
+      assert.ok(lines.join("").trim());
+      assert.equal(start, last);
+      assert.ok(end > start);
+      last = end;
+    }
+    assert.ok(Math.abs(duration - last) < 0.001);
+  } finally {
+    input.dispose();
+  }
 });
 
 test("retired film links fall back to the close-up and no retired assets are shipped", async () => {

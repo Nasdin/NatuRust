@@ -1045,18 +1045,39 @@ dialog a {
 }
 dialog {
   color: var(--text);
-  padding: 28px;
-  max-width: min(510px, 92vw);
+  padding: clamp(16px, 4vw, 28px);
+  width: min(740px, 94vw);
+  max-width: none;
   max-height: 88svh;
+  overscroll-behavior: contain;
+}
+#walkthrough {
+  display: block;
+  background: var(--inset);
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 53svh;
+  border-radius: 10px;
+}
+.walkthrough-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  justify-content: space-between;
+  padding: 9px 0 14px;
+  border-bottom: 1px solid var(--line);
 }
 dialog::backdrop {
   background: #05080bcb;
   backdrop-filter: blur(5px);
 }
 dialog .close {
-  position: absolute;
-  top: 19px;
-  right: 18px;
+  position: sticky;
+  z-index: 1;
+  float: right;
+  margin: -5px -6px 0 8px;
+  top: 0;
+  background: var(--surface);
 }
 dialog h2 {
   margin-bottom: 15px;

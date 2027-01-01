@@ -1,0 +1,61 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.208
+The dotted mesh and dressed avatar share one pose.
+
+00:00:04.208 --> 00:00:08.417
+Watch the orange middle section of the trim as she leans.
+
+00:00:08.417 --> 00:00:12.583
+Open Fit and turn on Motion map. Red starts at 32 mm.
+
+00:00:12.583 --> 00:00:16.708
+Pause, then toggle NeDO to compare the same frame.
+
+00:00:16.708 --> 00:00:21.083
+Change the fitted size. Shake both sides and let them settle.
+
+00:00:21.083 --> 00:00:25.458
+Press and drag one side, then try Squeeze.
+
+00:00:25.458 --> 00:00:30.333
+The same character runs, jumps and does a push-up.
+
+00:00:30.333 --> 00:00:35.167
+Watch the hips and legs on the left as she lands.
+
+00:00:35.167 --> 00:00:38.292
+Set the camera. Select Record 5 s for MiniMax.
+
+00:00:38.292 --> 00:00:41.417
+The recording keeps the gestures and omits the controls.
+
+00:00:41.417 --> 00:00:46.083
+Check the clean guide and choose a portrait.
+
+00:00:46.083 --> 00:00:50.750
+Build the ComfyUI project with the recorded motion.
+
+00:00:50.750 --> 00:00:53.708
+Workflow 03d shows two inputs.
+
+00:00:53.708 --> 00:00:56.625
+The portrait guides appearance and the clip guides motion.
+
+00:00:56.625 --> 00:01:01.167
+The LTX-Video example follows a tracked garment.
+
+00:01:01.167 --> 00:01:05.708
+Switch between the mesh and simulation, then export both.
+
+00:01:05.708 --> 00:01:09.417
+Compare the orange Rust trace with the blue reference.
+
+00:01:09.417 --> 00:01:13.083
+Select a point and export its coordinates to CSV.
+
+00:01:13.083 --> 00:01:15.583
+Three more LTX-Video shots use the Rust simulation.
+
+00:01:15.583 --> 00:01:18.083
+Try the table wipe, forward lean and terrace turn.

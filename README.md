@@ -4,17 +4,23 @@
 
 **One character, from the skeleton to the folds of a satin dress.** Move the model, change the fit and watch the soft tissue and fabric respond at different speeds. Record five seconds of motion for a video model. The simulation runs in your browser.
 
-[**Open Motion Lab**](https://nasdin.github.io/NatuRust/) · [Satin in close-up](https://nasdin.github.io/NatuRust/?motion=satin&volume=750&view=solid#lab) · [Full-body motion map](https://nasdin.github.io/NatuRust/?motion=run&view=split&map=1#lab) · [Validation replay](https://nasdin.github.io/NatuRust/#validation) · [**Try the AI close-up**](https://nasdin.github.io/NatuRust/?shot=silk&view=split#film) · [Video Studio](https://nasdin.github.io/NatuRust/#studio) · [ComfyUI kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip)
+[**Open Motion Lab**](https://nasdin.github.io/NatuRust/) · [**Watch the 78-second walkthrough**](https://nasdin.github.io/NatuRust/walkthrough.mp4) · [AI close-up](https://nasdin.github.io/NatuRust/?shot=silk&view=split#film) · [Video Studio](https://nasdin.github.io/NatuRust/#studio) · [ComfyUI kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip)
+
+[![Screen recording of the same satin reach in the garment mesh and solid 3D views](assets/interactive.gif)](https://nasdin.github.io/NatuRust/?view=split&motion=satin&volume=750#lab)
 
 NatuRust combines an independent Rust port of [NatuPy](https://github.com/mino-minomushi/NatuPy) with a browser implementation of [NeDO](https://github.com/zhojyu/nedo). NatuPy predicts breast motion from the movement of the chest. NeDO helps refine the soft tissue and cloth on a shared 3D rig. The native library, command line, WebAssembly demo and ComfyUI node use the same fitted solver. [How the layers work](docs/deformation.md)
 
-## Try it in 30 seconds
+The recording is also in **Guide** inside the app. Jump to [the motion map](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=8.417), [recording a take](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=35.167), [MiniMax inputs](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=50.75) or [validation](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=65.708). [Download the MP4](assets/walkthrough.mp4) · [English captions](assets/walkthrough.vtt)
 
-[![The 3D bounce guide beside its moving garment mesh](assets/bounce.gif)](https://nasdin.github.io/NatuRust/?shot=bounce&view=mesh#film)
+## Try it in 30 seconds
 
 1. Open [Satin in split view](https://nasdin.github.io/NatuRust/?view=split&motion=satin&volume=750#lab). Scrub the 14-second reach, then drag the background to see the folds from another angle. Choose **Table** for the wrists and cloth. The amber section marks the middle 15 samples of a 75-point trim. **Trim gap** plots the simulated edge offsets before the display mesh resolves contact.
 2. Switch to **Torso**. Drag either side, hold both sides with two fingers, or press **Squeeze**. Try **Shake**, then **Rest**. Change the size per side and switch **Support** to compare the response.
 3. Try [Run](https://nasdin.github.io/NatuRust/?motion=run#lab), [Jump](https://nasdin.github.io/NatuRust/?motion=jump#lab) or [Push-up](https://nasdin.github.io/NatuRust/?motion=pushup#lab). **Pose** adjusts the torso. **Fit** controls softness, damping and drape. **CSV** downloads up to three seconds of point and gap history.
+
+| [Change size, drag and release](https://nasdin.github.io/NatuRust/?motion=rest&outfit=bra&frame=close&view=solid#lab) | [Watch the same body run, jump and do a push-up](https://nasdin.github.io/NatuRust/?motion=run&outfit=sports&view=split&map=1#lab) |
+| --- | --- |
+| [![Screen recording of the size control and a point being pressed and released](assets/touch.gif)](https://nasdin.github.io/NatuRust/?motion=rest&outfit=bra&frame=close&view=solid#lab) | [![Displacement map beside the dressed character in three exercises](assets/motion-map.gif)](https://nasdin.github.io/NatuRust/?motion=run&outfit=sports&view=split&map=1#lab) |
 
 | Control | What it does |
 | --- | --- |
@@ -61,6 +67,12 @@ You can run **01** immediately with the included sample and no AI weights. **02*
 [![Table wipe, forward lean and terrace turn, three AI-generated shots with the garment simulation](assets/poses.gif)](https://nasdin.github.io/NatuRust/?shot=table#film)
 
 The public footage is AI-generated with LTX-Video from original portraits of fictional adults. In **Live Film**, choose **Track this film** to estimate the drive from the shoulders. Choose **Bounce** to apply the lab rhythm while the mesh follows the footage. **Rest** isolates the original movement. The close-up’s blue grid follows the visible satin by colour. It illustrates placement and cannot reconstruct hidden geometry.
+
+### MiniMax H3 on your GPU
+
+[![ComfyUI workflow 03d showing the still portrait and the motion guide in the two input nodes](assets/minimax-setup.gif)](comfyui/README.md#fixed-h3-examples)
+
+**The two inputs in ComfyUI.** On the left is the fictional character portrait. On the right is the recorded movement. Open **03d** from the [sample kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip) for this pair or **03** from Video Studio for your own take.
 
 Local MiniMax H3 was tested on an RTX 4070 Ti with 12 GB of VRAM. The close-up used the [five-second wipe guide](assets/silk-guide-24.mp4), 576 × 864 output and four Turbo steps. It took 94.6 seconds on that machine. The [H3 licence](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) restricts where outputs may be displayed, so the generated H3 videos stay local. [Reproduce all three H3 setups](comfyui/README.md#fixed-h3-examples).
 

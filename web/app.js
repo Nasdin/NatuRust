@@ -225,7 +225,7 @@ function togglePlay() {
 }
 
 function draw(time) {
-  if (byId("lab").hidden || document.hidden) {
+  if (byId("lab").hidden || document.hidden || (byId("guide").open && !take)) {
     previousTime = time;
     requestAnimationFrame(draw);
     return;
@@ -506,7 +506,7 @@ function route() {
     if (id === name) byId(name + "Tab").setAttribute("aria-current", "page");
     else byId(name + "Tab").removeAttribute("aria-current");
   }
-  document.title = "NatuRust · " + pages[id];
+  document.title = "NatuRust – NeDO · " + pages[id];
   previousTime = performance.now();
   if (id === "lab" && viewer.renderer && state.mode !== "points") viewer.loadFigure();
   if (id !== "lab") {
@@ -525,8 +525,19 @@ function route() {
 
 async function start() {
   byId("retryReplay").onclick = openValidation;
-  byId("help").onclick = () => byId("guide").showModal();
-  byId("closeGuide").onclick = () => byId("guide").close();
+  const guide = byId("guide");
+  const walkthrough = byId("walkthrough");
+  byId("help").onclick = () => {
+    // Keep the walkthrough out of the initial simulation download.
+    if (!walkthrough.src) {
+      walkthrough.poster = walkthrough.dataset.posterSrc;
+      walkthrough.src = byId("downloadGuide").href;
+    }
+    guide.showModal();
+    guide.scrollTop = 0;
+  };
+  byId("closeGuide").onclick = () => guide.close();
+  guide.onclose = () => walkthrough.pause();
   for (const [index, label] of points.entries()) byId("point").add(new Option(label, index));
   engine = await loadEngine("./naturust.wasm");
   viewer = new Viewer(engine, (index) => {

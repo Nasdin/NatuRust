@@ -1008,14 +1008,29 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
         >Based on NatuPy <svg><use href="#i-external" /></svg
       ></a>
     </footer>
-    <dialog id="guide">
+    <dialog id="guide" aria-labelledby="guideHeading">
       <button class="icon close" aria-label="Close guide" id="closeGuide">
         <svg><use href="#i-close" /></svg>
       </button>
-      <h2>NatuRust – NeDO</h2>
+      <h2 id="guideHeading">NatuRust – NeDO</h2>
       <p>
         One avatar moves through every pose. Rust simulates 19 breast landmarks per side. NeDO helps
         refine the tissue and fabric in your browser.
+      </p>
+      <video
+        id="walkthrough"
+        controls
+        playsinline
+        muted
+        preload="none"
+        data-poster-src="./walkthrough.jpg"
+        aria-label="NatuRust – NeDO walkthrough"
+      >
+        <track kind="captions" src="./walkthrough.vtt" srclang="en" label="English" />
+      </video>
+      <p class="walkthrough-links">
+        <span>Video guide · 1 min 18 s</span>
+        <a id="downloadGuide" download href="./walkthrough.mp4">Download MP4</a>
       </p>
       <h3>Explore the simulation</h3>
       <p>
