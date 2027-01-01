@@ -17,11 +17,11 @@ struct Pair {
 }
 
 impl Pair {
-    fn step(&mut self, dt: f64, mut drive: Drive, arm: f64) -> bool {
+    fn step(&mut self, dt: f64, mut drive: Drive, arm: f64, hold: [f64; 2]) -> bool {
         if !(0.0..=60.0).contains(&dt) || dt == 0. {
             return false;
         }
-        self.interaction.drive(dt, &mut drive);
+        self.interaction.drive(dt, &mut drive, hold);
         for (model, output) in self.models.iter_mut().zip(&mut self.moved) {
             match model.step(dt, drive, arm) {
                 Ok(frame) => *output = frame,
@@ -182,7 +182,23 @@ pub extern "C" fn play(clip: usize, index: usize) -> bool {
             return false;
         };
         let (drive, arm) = c.samples[index % c.samples.len()];
-        PAIR.with_borrow_mut(|pair| pair.as_mut().is_some_and(|p| p.step(c.dt, drive, arm)))
+        PAIR.with_borrow_mut(|pair| {
+            pair.as_mut()
+                .is_some_and(|p| p.step(c.dt, drive, arm, [0.; 2]))
+        })
+    })
+}
+
+/// While a clip is paused, let touch and fabric settle under local gravity
+/// at the frozen pose. No translation or angular acceleration is replayed.
+#[unsafe(no_mangle)]
+pub extern "C" fn hold(dt: f64, pitch: f64, roll: f64, arm: f64) -> bool {
+    if ![pitch, roll, arm].into_iter().all(f64::is_finite) {
+        return false;
+    }
+    PAIR.with_borrow_mut(|pair| {
+        pair.as_mut()
+            .is_some_and(|p| p.step(dt, naturust::AT_REST, arm, [pitch, roll]))
     })
 }
 
@@ -202,7 +218,10 @@ pub extern "C" fn step(
     arm: f64,
 ) -> bool {
     let drive = [fx, fy, fz, wx, wy, wz, ax, ay, az];
-    PAIR.with_borrow_mut(|pair| pair.as_mut().is_some_and(|p| p.step(dt, drive, arm)))
+    PAIR.with_borrow_mut(|pair| {
+        pair.as_mut()
+            .is_some_and(|p| p.step(dt, drive, arm, [0.; 2]))
+    })
 }
 
 /// Sample metadata for reconstructing a looping torso path for the film rig.

@@ -112,13 +112,16 @@ export class Skirt extends Mesh {
       center.set((x0 + x1) / 2, mean / this.support[i].length, (z0 + z1) / 2);
       const width = (x1 - x0) / 2 + 6 + t * 37;
       const depth = (z1 - z0) / 2 + 8 + t * 49;
+      // The two thigh roots form a wider section than the ellipse through
+      // the four extremes. Leave ease in its quadrants as the hips flex.
+      const ease = 0.4 * t + 0.48 * Math.exp(-(((heights[i] - 857) / 84) ** 2));
       for (let j = 0; j < stride; j++) {
         const a = this.angles[j];
         const fold = t * (6 * Math.sin(11 * a + t * 0.7) + 3 * Math.cos(17 * a - 0.05 * swing));
         // Fullness at the side seams grows below the hips.
         const nx = Math.sin(a),
           nz = Math.cos(a);
-        const gain = 1 + t * 0.4 * nx * nx * nz * nz;
+        const gain = 1 + ease * nx * nx * nz * nz;
         p.set(gain * nx * (width + fold) + swing * t, 0, gain * nz * (depth + fold))
           .add(center)
           .applyQuaternion(unrotate);

@@ -103,6 +103,10 @@ export class Engine {
     if (!this.wasm.play(clip, frame)) throw new Error("Could not advance motion");
   }
 
+  hold(dt, { pitch = 0, roll = 0, arm = 0 } = {}) {
+    if (!this.wasm.hold(dt, pitch, roll, arm)) throw new Error("Could not hold the current pose");
+  }
+
   tune({ softness, damping }) {
     if (!this.wasm.tune(softness, damping)) throw new RangeError("Invalid tuning");
   }

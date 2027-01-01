@@ -4,7 +4,7 @@ import { copyFile, mkdir, readdir, readFile, unlink, writeFile } from "node:fs/p
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { clips } from "./shots.js";
-import { zipSync } from "fflate";
+import { zipSync, unzipSync } from "fflate";
 import { build } from "esbuild";
 
 process.chdir(fileURLToPath(new URL(".", import.meta.url)));
@@ -117,11 +117,43 @@ await include("input/silk-guide-24.mp4", "../assets/silk-guide-24.mp4");
 await include("input/lean-guide-24.mp4", "../assets/lean-guide-24.mp4");
 await writeFile(join(out, "naturust-comfyui.zip"), zipSync(kit));
 
+// Lazy validation archive. Ship the drives, the finite element trajectories
+// and their study labels. The website computes every model value and score.
+const ref = (name) => readFile("../validation/" + name);
+const cases = (await ref("results.csv"))
+  .toString()
+  .trim()
+  .split(/\r?\n/)
+  .slice(1)
+  .map((line) => {
+    const [volume, condition, motion, role, , , , quality] = line.split(",");
+    return {
+      volume: Number(volume),
+      condition,
+      key: motion === "run" ? "run_" + role : "dance",
+      role,
+      quality,
+    };
+  });
+const replayFiles = {
+  ...unzipSync(await ref("fem/dance.zip")),
+  "cases.json": new TextEncoder().encode(JSON.stringify(cases)),
+};
+for (const file of ["dance.csv", "run_unseen.csv", "run_fitted.csv"])
+  replayFiles[file] = await ref(file);
+for (const { volume, condition, key } of cases)
+  if (key !== "dance") {
+    const name = volume + "_" + condition + "_" + key + ".csv";
+    replayFiles[name] = await ref("fem/" + name);
+  }
+await writeFile(join(out, "replay.zip"), zipSync(replayFiles, { mtime: new Date(2000, 0, 1) }));
+
 // Content-derived versioning also works from a source archive without Git.
 const hash = createHash("sha256");
 const published = [
   ...files.values(),
   "naturust-comfyui.zip",
+  "replay.zip",
   ...Object.keys(result.metafile.outputs).map((p) => p.split(/[\\/]/).pop()),
 ];
 for (const name of published.sort()) {

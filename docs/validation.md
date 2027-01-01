@@ -2,6 +2,12 @@
 
 NatuRust uses the coefficients and reference data from [NatuPy 0.1.0](https://github.com/mino-minomushi/NatuPy/tree/1a670c3200bfa291daf37f8d082a164c81fd90ea). The source comparison and the physical model answer different questions. A port can agree exactly with Python while retaining the limits of the original fit.
 
+## Interactive replay
+
+[Open the browser comparison](https://nasdin.github.io/NatuRust/#validation). Choose an input, size and support, then select a point on the diagram or use the menu. The orange dots and trace show Rust. The cyan rings and trace show the source simulation. Drag the graph to pause and scrub. The source data download only when this view opens.
+
+The browser runs the WebAssembly solver with unit softness and damping, using [the native example’s protocol](../examples/validate.rs). For a run it ramps from gravity over half a lap and scores lap four. For dance it scores the 330 samples at or after 0.12 s. Travel and zero-lag Pearson correlation follow the selected point and axis. RMSE pools the squared coordinate errors across all 19 left-side points, all three axes and every scored frame before taking the square root. The CSV contains time and 57 paired displacement columns in millimetres. The browser tests recompute all 52 sets of scores against the native table to 0.001 mm.
+
 ## What the tests compare
 
 | Check | Input and scope | Pass condition |

@@ -345,3 +345,20 @@ test("close-up kits preserve the tested first frame, model seed and mask for liv
     assert.equal(inputs("CLIPTextEncode").text, directions.silk.prompt);
   }
 });
+
+test("a paused reach retains gravity in the visible pose during a gesture", () => {
+  const a = lab({ lean: 8, tilt: 2 }),
+    b = lab({ lean: 50, tilt: -4 });
+  const pose = { pitch: (42 * Math.PI) / 180, roll: (-6 * Math.PI) / 180 };
+  for (const e of [a, b]) e.wasm.impulse(0);
+  for (let i = 0; i < 240; i++) {
+    a.hold(1 / 120, pose);
+    b.advance(3, i);
+  }
+  for (const side of [0, 1])
+    for (let i = 0; i < 57; i++) {
+      assert.ok(Math.abs(a.moved[side][i] - b.moved[side][i]) < 1e-10);
+    }
+  assert.ok(Math.abs(a.gaps[37] - b.gaps[37]) < 1e-8);
+  assert.equal(a.wasm.hold(0.01, Infinity, 0, 0), 0);
+});

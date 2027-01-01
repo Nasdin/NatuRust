@@ -37,10 +37,31 @@ const defaults = {
 const state = { ...defaults };
 const history = [];
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-let engine, viewer, studio, film;
+let engine, viewer, studio, film, validation, validationLoad;
+async function openValidation() {
+  if (validation) {
+    validation.show();
+    return;
+  }
+  byId("replayLoad").hidden = false;
+  byId("retryReplay").hidden = true;
+  byId("replayLoad").textContent = "Loading the reference trajectories…";
+  try {
+    validationLoad ??= import("./validation.js").then((mod) => mod.attachValidation(engine));
+    validation = await validationLoad;
+    byId("replayLoad").hidden = true;
+    if (!byId("validation").hidden) validation.show();
+  } catch (err) {
+    validationLoad = null;
+    byId("replayLoad").textContent = "Couldn’t load the replay. Check your connection and retry.";
+    byId("retryReplay").hidden = false;
+    console.error(err);
+  }
+}
 let playing = !reduced.matches;
 let stepIndex = 0,
   elapsed = 0,
+  playbackTime = 0,
   debt = 0,
   previousTime = 0;
 let previousView, releasePad, take;
@@ -215,8 +236,11 @@ function updateButtons() {
 }
 
 function advance(dt, hold = false) {
-  if (hold) engine.advance(3, 0);
-  else engine.advance(state.motion, stepIndex++);
+  if (hold) engine.hold(dt, state.follow ? viewer.paths.at(state.motion, stepIndex).path : undefined);
+  else {
+    engine.advance(state.motion, stepIndex++);
+    playbackTime += dt;
+  }
   elapsed += dt;
   history.push({ t: elapsed, gap: gapStats(engine.gaps), xyz: engine.moved.map((v) => v.slice()) });
   while (history.length && history[0].t < elapsed - 3) history.shift();
@@ -236,8 +260,13 @@ function restart(warmup = false, index = 0) {
   const n = engine.wasm.clip_len(state.motion);
   const pre = warmup ? Math.ceil(3.6 / dt / n) * n + 1 : 1;
   elapsed = -pre * dt;
-  for (let i = 0; i < pre + index; i++) advance(dt);
-  elapsed = index * dt;
+  // Only the last three seconds are plotted. Advance older warmup samples
+  // without copying two displacement buffers per step.
+  const skip = Math.max(0, pre + index - Math.ceil(3 / dt) - 1);
+  for (; stepIndex < skip; stepIndex++) engine.advance(state.motion, stepIndex);
+  elapsed += skip * dt;
+  for (let i = skip; i < pre + index; i++) advance(dt);
+  playbackTime = elapsed = index * dt;
   previousTime = performance.now();
 }
 
@@ -250,10 +279,11 @@ function showTime(frame) {
   byId("satinClock").value = slider.disabled ? "16 s" : stamp + " / 16 s";
 }
 
-function configure() {
+function configure(preserve = false) {
+  const i = preserve ? Math.max(0, stepIndex - 1) % engine.wasm.clip_len(state.motion) : 0;
   engine.configure(state);
   viewer.setModel(state.volume);
-  restart(true);
+  restart(true, i);
 }
 
 function togglePlay() {
@@ -315,7 +345,7 @@ function draw(time) {
       }
     }
     drawPlot(byId("chart"), history, state.point, state.axis, state.graph === "gap");
-    const t = Math.floor(elapsed * 100);
+    const t = Math.floor(playbackTime * 100 + 1e-6);
     const pad = (x) => String(x).padStart(2, "0");
     byId("clock").textContent =
       pad(Math.floor(t / 6000)) + ":" + pad(Math.floor(t / 100) % 60) + "." + pad(t % 100);
@@ -382,7 +412,28 @@ function fitForExercise() {
   return true;
 }
 
+function expandViewer(expand) {
+  const parent = byId("stage").closest(".viewer");
+  parent.classList.toggle("expanded", expand);
+  document.body.classList.toggle("expanded", expand);
+  for (const other of document.querySelectorAll("header,.lab .settings,.lab .chart,footer"))
+    other.inert = expand;
+  const button = byId("expand");
+  button.setAttribute("aria-pressed", String(expand));
+  button.title = expand ? "Restore viewer" : "Expand viewer";
+  button.setAttribute("aria-label", button.title);
+  button.querySelector("use").setAttribute("href", expand ? "#i-collapse" : "#i-expand");
+  const scrub = byId("satinTime").parentElement;
+  if (expand && state.motion === 10) parent.querySelector(".transport").before(scrub);
+  else byId("motionPanel").prepend(scrub);
+  previousView = null;
+  viewer.cancelHands();
+  if (expand) byId("scene").focus({ preventScroll: true });
+  else button.focus({ preventScroll: true });
+}
+
 function bindLab() {
+  byId("expand").onclick = () => expandViewer(!document.body.classList.contains("expanded"));
   const scrub = byId("satinTime");
   let seek;
   scrub.oninput = () => {
@@ -422,7 +473,7 @@ function bindLab() {
         if (take && e.target.value === "form") stopTake();
         if (study(e.target.value) && ["points", "mesh"].includes(state.mode)) state.mode = "solid";
         setOutfit(e.target.value);
-        configure();
+        configure(true);
       } else {
         state[key] = e.target.value;
         if (key === "frame") viewer.home();
@@ -451,7 +502,7 @@ function bindLab() {
         if (take && state.mode === "points") stopTake();
         if (name === "condition") {
           if (next !== "none" && !study(state.outfit)) setOutfit(next);
-          configure();
+          configure(true);
         }
         if (name === "motion") {
           setMotion(next);
@@ -465,7 +516,7 @@ function bindLab() {
     byId(name).oninput = (e) => {
       const v = Number(e.target.value);
       state[name] = name === "volume" ? volumes[v] : v;
-      if (name === "volume") configure();
+      if (name === "volume") configure(true);
       else if (name === "slack") engine.setDrape(v);
       else if (name === "damping" || name === "softness") engine.tune(state);
       else if (["lean", "tilt"].includes(name)) engine.pose(state);
@@ -495,6 +546,7 @@ function bindLab() {
   byId("fit").onclick = () => viewer.home();
   byId("csv").onclick = exportCsv;
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && document.body.classList.contains("expanded")) expandViewer(false);
     if (
       e.code === "Space" &&
       !e.repeat &&
@@ -516,8 +568,14 @@ function bindLab() {
 }
 
 function route() {
+  if (document.body.classList.contains("expanded")) expandViewer(false);
   previousView = null;
-  const pages = { lab: "Motion Lab", film: "Live Film", studio: "Video Studio" };
+  const pages = {
+    lab: "Motion Lab",
+    film: "Live Film",
+    studio: "Video Studio",
+    validation: "Validation",
+  };
   const id = Object.hasOwn(pages, location.hash.slice(1)) ? location.hash.slice(1) : "lab";
   for (const name of Object.keys(pages)) {
     byId(name).hidden = id !== name;
@@ -534,12 +592,15 @@ function route() {
   }
   if (id === "studio") studio.show(state);
   else studio.hide();
+  if (id === "validation") openValidation();
+  else validation?.hide();
   if (id === "film") film.show();
   else film.hide();
   window.scrollTo(0, 0);
 }
 
 async function start() {
+  byId("retryReplay").onclick = openValidation;
   byId("help").onclick = () => byId("guide").showModal();
   byId("closeGuide").onclick = () => byId("guide").close();
   for (const [index, label] of points.entries()) byId("point").add(new Option(label, index));
@@ -571,6 +632,7 @@ async function start() {
     viewer.mode === "points" ||
     state.mode === "points" ||
     location.hash === "#film" ||
+    location.hash === "#validation" ||
     location.hash === "#studio"
   )
     byId("loader").hidden = true;

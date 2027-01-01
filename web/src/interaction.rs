@@ -72,15 +72,17 @@ impl Interaction {
         };
     }
 
-    pub(super) fn drive(&mut self, dt: f64, drive: &mut Drive) {
+    pub(super) fn drive(&mut self, dt: f64, drive: &mut Drive, hold: [f64; 2]) {
+        let pitch = self.pitch + hold[0];
+        let roll = self.roll + hold[1];
         if self.weightless {
             drive[1] += GRAVITY;
-        } else if self.pitch != 0. || self.roll != 0. {
+        } else if pitch != 0. || roll != 0. {
             // Pose rotation YXZ. Rotate the gravity contribution into the
             // torso frame without rotating a clip's local accelerations.
-            drive[0] -= GRAVITY * self.pitch.cos() * self.roll.sin();
-            drive[1] += GRAVITY * (1. - self.pitch.cos() * self.roll.cos());
-            drive[2] += GRAVITY * self.pitch.sin();
+            drive[0] -= GRAVITY * pitch.cos() * roll.sin();
+            drive[1] += GRAVITY * (1. - pitch.cos() * roll.cos());
+            drive[2] += GRAVITY * pitch.sin();
         }
         if self.awake <= 0. {
             return;

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { Triangle, Vector3 } from "three";
+import { Ray, Triangle, Vector3 } from "three";
 import { Athlete } from "../athlete.js";
 import { Engine, conditions, volumes, points } from "../engine.js";
 import { Paths } from "../stage.js";
@@ -154,6 +154,50 @@ test("raising both arms keeps all five garment meshes attached to the torso", as
   avatar.dispose();
 });
 
+// In the hip band, an outward ray from each shorts vertex must meet the
+// skirt. Group-local X rays are independent of the orbit camera. Bin the
+// triangles in Y and Z to avoid a full surface search per vertex.
+function checkSkirt(avatar) {
+  const { position } = avatar.skirt.geometry.attributes;
+  const { index } = avatar.skirt.geometry;
+  const grid = new Map();
+  const bin = (v) => Math.floor(v / 17),
+    key = (y, z) => y * 1024 + z;
+  for (let i = 0; i < index.count; i += 3) {
+    const triangle = new Triangle().setFromAttributeAndIndices(
+      position,
+      index.getX(i),
+      index.getX(i + 1),
+      index.getX(i + 2),
+    );
+    const { a, b, c } = triangle;
+    for (let y = bin(Math.min(a.y, b.y, c.y)); y <= bin(Math.max(a.y, b.y, c.y)); y++) {
+      for (let z = bin(Math.min(a.z, b.z, c.z)); z <= bin(Math.max(a.z, b.z, c.z)); z++) {
+        const cell = key(y, z);
+        if (!grid.has(cell)) grid.set(cell, []);
+        grid.get(cell).push(triangle);
+      }
+    }
+  }
+  const inverse = avatar.group.matrixWorld.clone().invert();
+  const bind = avatar.mesh.geometry.attributes.nrBind;
+  const ray = new Ray(),
+    hit = new Vector3();
+  let count = 0;
+  for (let i = 0; i < bind.count; i++) {
+    if (bind.getY(i) < 622 || bind.getY(i) > 965 || avatar.trunk[i] < 0.95) continue;
+    const p = skinned(avatar.mesh, i, ray.origin).applyMatrix4(inverse);
+    ray.direction.set(p.x < 0 ? -1 : 1, 0, 0);
+    const triangles = grid.get(key(bin(p.y), bin(p.z)));
+    assert.ok(
+      triangles?.some(({ a, b, c }) => ray.intersectTriangle(a, b, c, false, hit)),
+      "Skirt breach at vertex " + i,
+    );
+    count++;
+  }
+  assert.ok(count > 5000);
+}
+
 test("Satin has a continuous waist and anchored straps throughout the reach", async () => {
   const a = await actor();
   const fit = {
@@ -186,6 +230,7 @@ test("Satin has a continuous waist and anchored straps throughout the reach", as
     const garment = a.garment.mesh;
     const skirt = a.skirt.geometry.attributes.position;
     assert.ok(skirt.array.every(Number.isFinite));
+    if (n % 120 === 0) checkSkirt(a);
     for (let i = 0; i < 149; i++) {
       skinned(garment, 33 * i + 32, p);
       q.fromBufferAttribute(skirt, i).applyMatrix4(a.skirt.matrixWorld);

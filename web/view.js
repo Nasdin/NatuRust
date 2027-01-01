@@ -7,7 +7,7 @@ import { platform } from "./exercise.js";
 import { attachHands } from "./hands.js";
 
 const colors = ["#ff8a55", "#67def8"];
-const edges = [
+export const edges = [
   [0, 1],
   [0, 2],
   [1, 3],
@@ -205,17 +205,13 @@ export class Viewer {
       ctx.textAlign = "center";
       ctx.font = "500 10px Plex, monospace";
       for (const [i, label] of [study(outfit) ? "BODY GRID" : "GARMENT MESH", "SOLID"].entries()) {
-        const x =
-          panel * (i + 0.5) +
-          (panel > 325 && (["table", "full"].includes(settings.frame) || camera.isPerspectiveCamera)
-            ? (i ? 1 : -1) * (panel / 2 - 70)
-            : 0);
+        const x = i ? w - Math.min(panel / 2, 68) : Math.min(panel / 2, 68);
         ctx.fillStyle = "#0b141ddd";
         ctx.beginPath();
-        ctx.roundRect(x - 50, h - 78, 100, 22, 6);
+        ctx.roundRect(x - 50, h - 34, 100, 22, 6);
         ctx.fill();
         ctx.fillStyle = i ? "#e1e9ee" : "#70e9df";
-        ctx.fillText(label, x, h - 63);
+        ctx.fillText(label, x, h - 19);
       }
     }
     for (const hand of this.touches.values()) {

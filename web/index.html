@@ -44,6 +44,12 @@
       <symbol id="i-play" viewBox="0 0 24 24">
         <path fill="currentColor" d="M6.5 4 20 12 6.5 20z" />
       </symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24">
+        <path d="M9 4H4v5m11-5h5v5m0 6v5h-5m-6 0H4v-5" />
+      </symbol>
+      <symbol id="i-collapse" viewBox="0 0 24 24">
+        <path d="M4 9h5V4m11 5h-5V4m0 16v-5h5M9 20v-5H4" />
+      </symbol>
       <symbol id="i-zoom" viewBox="0 0 24 24">
         <path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" />
         <circle cx="12" cy="12" r="3" />
@@ -113,6 +119,10 @@
           <a href="#studio" id="studioTab"
             ><svg><use href="#i-film" /></svg>Video Studio</a
           >
+          <a href="#validation" id="validationTab"
+            ><svg viewBox="0 0 24 24"><path d="M3 20h18M4 14l5-7 5 6 6-9M4 17l5-6 5 5 6-6" /></svg
+            >Validation</a
+          >
         </nav>
         <div class="utilities">
           <button id="help" aria-label="Guide">
@@ -134,13 +144,7 @@
     <main id="lab" class="lab">
       <div class="workarea">
         <section class="viewer" aria-label="Live adult avatar">
-          <div class="stage" id="stage">
-            <canvas
-              id="scene"
-              aria-label="Interactive adult model. Use arrows to orbit, J to shake and K to squeeze."
-              tabindex="0"
-            ></canvas>
-            <canvas id="overlay" aria-hidden="true"></canvas>
+          <div class="viewport-tools">
             <div class="scene-top">
               <div class="live">
                 <i id="light"></i><span id="liveText">Loading</span><span id="frames"></span>
@@ -150,10 +154,6 @@
                 ><button aria-pressed="true" data-mode="split">Split</button
                 ><button data-mode="points">Points</button>
               </div>
-            </div>
-            <span id="recordTimer" role="status" hidden></span>
-            <div id="loader" class="loading">
-              <img src="./icon.svg" width="48" height="48" alt="" />Loading the motion model…
             </div>
             <div class="scene-bottom">
               <div class="view-buttons" role="group" aria-label="Drag tool">
@@ -174,6 +174,29 @@
                   <svg><use href="#i-zoom" /></svg>
                 </button>
               </div>
+            </div>
+
+            <button
+              class="icon"
+              type="button"
+              id="expand"
+              title="Expand viewer"
+              aria-label="Expand viewer"
+              aria-pressed="false"
+            >
+              <svg><use href="#i-expand" /></svg>
+            </button>
+          </div>
+          <div class="stage" id="stage">
+            <canvas
+              id="scene"
+              aria-label="Interactive adult model. Use arrows to orbit, J to shake and K to squeeze."
+              tabindex="0"
+            ></canvas>
+            <canvas id="overlay" aria-hidden="true"></canvas>
+            <span id="recordTimer" role="status" hidden></span>
+            <div id="loader" class="loading">
+              <img src="./icon.svg" width="48" height="48" alt="" />Loading the motion model…
             </div>
           </div>
           <div id="figureError" class="alert" role="alert" hidden></div>
@@ -431,6 +454,141 @@
           ></a>
         </div>
       </aside>
+    </main>
+    <main id="validation" hidden>
+      <div class="replay-heading">
+        <div>
+          <h1>Validation replay</h1>
+          <p>
+            Compare Rust with NatuPy’s finite-element simulation (FEM) at 19 points on the left side.
+          </p>
+        </div>
+        <button type="button" class="replay-action" id="exportReplay" disabled>
+          <svg><use href="#i-download" /></svg>Export CSV
+        </button>
+      </div>
+      <p id="replayLoad" role="status">Loading the reference trajectories…</p>
+      <button type="button" class="replay-action" id="retryReplay" hidden>Retry</button>
+      <section id="evidence" hidden aria-label="Replay comparisons">
+        <div class="case-bar">
+          <label
+            >Input<select id="refMotion">
+              <option value="run_unseen">Unseen run</option>
+              <option value="run_fitted">Fitted run</option>
+              <option value="dance">Dance</option>
+            </select></label
+          >
+          <label>Per side<select id="refVolume"></select></label>
+          <label
+            >Support<select id="refSupport">
+              <option value="none">None</option>
+              <option value="bra">Bra</option>
+              <option value="sports">Sports</option>
+              <option value="bikini">Bikini</option>
+            </select></label
+          >
+          <div class="ref-status">
+            <span id="refRole"></span><span>Softness 1.00</span><span>Damping 1.00</span>
+          </div>
+        </div>
+        <p id="refWarning" role="status" hidden>
+          Flagged FEM reference. The source reports element inversion or cloth intersection for this
+          case. Interpret the comparison with caution.
+        </p>
+        <div class="comparison">
+          <div class="landmarks">
+            <div class="plot-bar">
+              <h2>Left surface</h2>
+              <select id="projection" aria-label="Projection">
+                <option value="slant">Oblique</option>
+                <option value="front">Front</option>
+                <option value="side">Side</option>
+              </select>
+            </div>
+            <canvas
+              id="refPoints"
+              role="img"
+              aria-label="Projected pairs of reference and Rust surface points. Select a point on the graph or use the point menu."
+            ></canvas>
+          </div>
+          <div class="traces">
+            <div class="plot-bar">
+              <h2>Displacement</h2>
+              <select id="refPoint" aria-label="Replay point"></select>
+              <select id="refAxis" aria-label="Replay axis">
+                <option value="0">X · Lateral</option>
+                <option value="1" selected>Y · Vertical</option>
+                <option value="2">Z · Forward</option>
+              </select>
+            </div>
+            <div class="trace-key">
+              <span>Rust <output id="rustNow"></output></span
+              ><span>FEM <output id="femNow"></output></span>
+            </div>
+            <canvas
+              id="refPlot"
+              role="img"
+              aria-label="Paired displacement curves in millimetres over time"
+            ></canvas>
+          </div>
+          <div class="replay-transport">
+            <button id="refPlay" aria-label="Pause replay">
+              <svg><use href="#i-pause" /></svg>
+            </button>
+            <output id="refTime" for="refCursor"></output>
+            <input type="range" id="refCursor" aria-label="Replay sample" min="0" step="1" value="0" />
+            <select id="refRate" aria-label="Playback speed">
+              <option value="0.125">⅛×</option>
+              <option value="0.25" selected>¼×</option>
+              <option value="0.5">½×</option>
+              <option value="1">1×</option>
+            </select>
+          </div>
+        </div>
+        <div class="ref-scores" aria-live="polite">
+          <div>
+            <span>Rust travel</span><strong id="refRust"></strong
+            ><small>Selected point, peak to peak</small>
+          </div>
+          <div>
+            <span>FEM travel</span><strong id="refFEM"></strong
+            ><small>Selected point, peak to peak</small>
+          </div>
+          <div>
+            <span>Correlation</span><strong id="refCorrelation"></strong
+            ><small>Pearson r, zero time shift</small>
+          </div>
+          <div>
+            <span>19-point RMSE</span><strong id="refRMSE"></strong
+            ><small>All 57 coordinates over time</small>
+          </div>
+        </div>
+        <div class="ref-note">
+          <p id="refMethod"></p>
+          <p>
+            The 52 comparisons measure agreement with a simulation. They do not establish accuracy on
+            people. The avatar, touch and fabric are excluded.
+          </p>
+          <div>
+            <a
+              href="https://github.com/mino-minomushi/NatuPy/blob/1a670c3200bfa291daf37f8d082a164c81fd90ea/paper/NatuPy_paper_en.pdf"
+              target="_blank"
+              rel="noreferrer"
+              >Read the paper ↗</a
+            ><a
+              href="https://github.com/Nasdin/NatuRust/blob/main/docs/validation.md"
+              target="_blank"
+              rel="noreferrer"
+              >Method and limitations ↗</a
+            ><a
+              href="https://github.com/Nasdin/NatuRust/blob/main/validation/results.csv"
+              target="_blank"
+              rel="noreferrer"
+              >All 52 cases ↗</a
+            >
+          </div>
+        </div>
+      </section>
     </main>
     <main id="film" hidden>
       <div class="studio-heading">
@@ -844,8 +1002,9 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
       <h3>Explore the simulation</h3>
       <p>
         In Touch, press and drag either side. Hold both with two fingers to squeeze. Drag the body to
-        shake it or drag the background to orbit. Pinch or scroll to zoom. Use Shift-drag to pan. With
-        the canvas focused, use the arrow keys, + and −, J for shake, K for squeeze and Space to pause.
+        shake it or drag the background to orbit. Pinch or scroll to zoom. Use Shift-drag to pan. Expand
+        the viewer for more room and press Escape to return. With the canvas focused, use the arrow keys,
+        + and −, J for shake, K for squeeze and Space to pause.
       </p>
       <p>
         Use the Satin timeline to pause at any of 384 frames. Choose Table view to see both hands. Split
