@@ -4,6 +4,7 @@
 //! A monocular image cannot recover true depth, scale or tissue properties.
 #![forbid(unsafe_code)]
 
+mod avatar;
 mod clips;
 mod exercise;
 mod mesh;
@@ -12,10 +13,11 @@ mod sweep;
 mod track;
 mod wipe;
 
+pub use avatar::{AvatarModel, DEFAULT_VOLUME_ML};
 pub use clips::{Clip, Preset, gesture_pose};
 pub use exercise::{RigFrame, rig_frame};
 use mesh::Garment;
-use naturust::{Config, Drive, Frame, Side, SwayModel, drive_from_poses};
+use naturust::{Config, Drive, Frame, Side, drive_from_poses};
 use std::fmt;
 pub use sweep::{SWEEP_FRAMES, sweep, sweep_head};
 pub use track::Tracker;
@@ -169,7 +171,7 @@ fn tracked_motion(
     camera: Camera,
     poses: &[Pose],
     fps: f64,
-    models: &mut [SwayModel; 2],
+    models: &mut [AvatarModel; 2],
 ) -> Result<Vec<[Frame; 2]>, Error> {
     let span = camera.span_mm / 1000.;
     // The source has no measured optical-axis travel, yaw, pitch or arm
@@ -205,7 +207,7 @@ fn tracked_motion(
 fn sampled_motion(
     count: usize,
     fps: f64,
-    models: &mut [SwayModel; 2],
+    models: &mut [AvatarModel; 2],
     samples: &[(Drive, f64)],
     dt: f64,
     speed: f64,
@@ -283,7 +285,7 @@ impl Film {
             return Err(Error::Track);
         }
         let mut models = [
-            SwayModel::new(
+            AvatarModel::new(
                 volume,
                 condition,
                 Config {
@@ -291,7 +293,7 @@ impl Film {
                     ..config
                 },
             )?,
-            SwayModel::new(
+            AvatarModel::new(
                 volume,
                 condition,
                 Config {

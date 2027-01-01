@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { Ray, Triangle, Vector3 } from "three";
 import { Athlete } from "../athlete.js";
-import { Engine, conditions, volumes, points } from "../engine.js";
+import { Engine, conditions, animationVolumes, points } from "../engine.js";
 import { Paths } from "../stage.js";
 import { loadFigure } from "./figure.mjs";
 
@@ -72,7 +72,7 @@ function skinned(mesh, j, out) {
   return out.applyMatrix4(mesh.matrixWorld);
 }
 
-test("all 36 fits register to the actual surface and follow the thorax after skinning", async () => {
+test("the 36 fits and four 750 mL blends stay registered to the moving surface", async () => {
   const avatar = await actor();
   avatar.group.rotation.set(0.24, -0.43, 0.16);
   avatar.group.position.set(14, -17, 11);
@@ -85,7 +85,7 @@ test("all 36 fits register to the actual surface and follow the thorax after ski
     squared = 0,
     n = 0,
     movedCount = 0;
-  for (const volume of volumes)
+  for (const volume of animationVolumes)
     for (const condition of conditions) {
       engine.configure({ volume, condition, ...unit });
       avatar.fit(engine.rest, volume);
@@ -122,8 +122,8 @@ test("all 36 fits register to the actual surface and follow the thorax after ski
       }
     }
   avatar.dispose();
-  assert.equal(n, 1368);
-  assert.equal(movedCount, 4104);
+  assert.equal(n, 40 * 38);
+  assert.equal(movedCount, 3 * n);
   console.log(
     "Rest mean/max and posed RMS/max in mm",
     [restSum / n, restMax, Math.sqrt(squared / movedCount), poseMax].map((x) => x.toFixed(4)),

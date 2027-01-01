@@ -23,11 +23,13 @@ export const points = [
   "B3",
 ];
 export const volumes = [100, 200, 300, 400, 534.21, 635.07, 743.54, 859.93, 984.55];
+// The solver tables stay discrete. The avatar adds one interpolated preset.
+export const animationVolumes = [...volumes, 750].sort((a, b) => a - b);
 export const conditions = ["none", "bra", "sports", "bikini"];
 // Reset, deep links and generated ComfyUI workflows start with the same fit.
 // Keep native calibration and parity tests at their original unit gains.
 export const defaultFit = Object.freeze({
-  volume: 400,
+  volume: 750,
   condition: "none",
   softness: 1.5,
   damping: 1,

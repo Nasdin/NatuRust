@@ -46,6 +46,7 @@ test("Satin and its dress are selected on arrival and reset, with deep links kep
   for (const compact of [true, false]) {
     const initial = labSettings({}, compact);
     assert.equal(initial.motion, 10);
+    assert.equal(initial.volume, 750);
     assert.equal(initial.outfit, "dress");
     assert.equal(initial.condition, "none");
     assert.equal(initial.softness, 1.5);
@@ -75,8 +76,14 @@ test("point and drape views follow WASM memory growth without moving the rig", (
 });
 
 test("the initial fit matches in both viewers, recordings and all starter nodes", async () => {
-  assert.deepEqual(defaultFit, { volume: 400, condition: "none", softness: 1.5, damping: 1 });
+  assert.deepEqual(defaultFit, { volume: 750, condition: "none", softness: 1.5, damping: 1 });
   const html = (await read("index.html")).toString();
+  for (const id of ["volume", "filmVolume"]) {
+    assert.match(html, new RegExp(`id="${id}"[^>]*max="9"[^>]*value="7"`));
+    assert.ok(html.includes(`id="${id}Out" for="${id}">750 mL`));
+  }
+  assert.match(html, /id="studioMotion">[^]*?<option value="10" selected>Satin<\/option>/);
+  assert.doesNotMatch(html.match(/id="filmDrive">[^]*?<\/select>/)[0], /value="10" selected/);
   for (const id of ["softness", "filmSoftness"]) {
     assert.match(html, new RegExp(`id="${id}"[^>]*value="1\\.5"`));
   }
@@ -101,7 +108,7 @@ test("the initial fit matches in both viewers, recordings and all starter nodes"
     const { volume_ml, support, softness, damping } = parse(
       path.replace("workflows/", "workflows/api/"),
     )[node.id].inputs;
-    assert.deepEqual([volume_ml, support, softness, damping], ["400", "none", 1.5, 1]);
+    assert.deepEqual([volume_ml, support, softness, damping], ["750", "none", 1.5, 1]);
     assert.deepEqual(node.widgets_values.slice(2, 6), [volume_ml, support, softness, damping]);
     count++;
   }
@@ -217,7 +224,7 @@ test("recorded takes snapshot the live WASM arrays, camera and wrists, even acro
   assert.equal(take.capture(5150, settings, viewer), 0);
   assert.equal(take.at(2).settings.motion, 6);
   assert.equal(take.at(6).settings.motion, 8);
-  assert.equal(take.initial.volume, 400);
+  assert.equal(take.initial.volume, 750);
 });
 
 test("the packaged avatar and fitted cloth move together without changing the input geometry", async () => {
@@ -226,7 +233,7 @@ test("the packaged avatar and fitted cloth move together without changing the in
     e = lab(),
     paths = new Paths(e.wasm);
   const { path, phase } = paths.at(6, 101);
-  a.fit(e.rest, 400);
+  a.fit(e.rest, defaults.volume);
   a.update(e.moved, defaults, path, phase, e.gaps);
   const geometry = a.garment.mesh.geometry;
   assert.equal(geometry.attributes.position.count, 149 * 33);

@@ -5,12 +5,12 @@ mod film;
 mod interaction;
 mod neckline;
 mod panel;
-use naturust::{CONDITIONS, Config, Drive, Frame, Side, SwayModel};
-use naturust_film::{Clip, Preset, WipeFrame, rig_frame};
+use naturust::{CONDITIONS, Config, Drive, Frame, Side};
+use naturust_film::{AvatarModel, Clip, Preset, WipeFrame, rig_frame};
 use std::{cell::RefCell, ptr};
 
 struct Pair {
-    models: [SwayModel; 2],
+    models: [AvatarModel; 2],
     moved: [Frame; 2],
     interaction: interaction::Interaction,
     neckline: Option<Box<neckline::Neckline>>,
@@ -111,7 +111,7 @@ pub extern "C" fn configure(
         return false;
     };
     let make = |side| {
-        SwayModel::new(
+        AvatarModel::new(
             volume,
             label,
             Config {

@@ -3,7 +3,7 @@ import { attachCalibration } from "./calibrate.js";
 import { clips, filmOptions, filmUrl } from "./shots.js";
 // A reusable Rust instance tracks and renders one film. Its only writable
 // shared region is the RGBA upload buffer. Reacquire views after memory grows.
-import { conditions, defaultFit, volumes } from "./engine.js";
+import { conditions, defaultFit, animationVolumes } from "./engine.js";
 
 const $ = (id) => document.getElementById(id);
 const format = (x) => x.toFixed(2);
@@ -219,7 +219,7 @@ export function attachFilm(lab, settings, changeSettings) {
     for (const name of fieldNames) {
       const v = settings[name.toLowerCase()];
       const el = $("film" + name);
-      el.value = name === "Volume" ? volumes.indexOf(v) : v;
+      el.value = name === "Volume" ? animationVolumes.indexOf(v) : v;
       const caption = name === "Volume" ? v + " mL" : format(v);
       el.style.setProperty("--progress", (100 * (+el.value - +el.min)) / (+el.max - +el.min) + "%");
       el.setAttribute("aria-valuetext", caption);
@@ -324,7 +324,9 @@ export function attachFilm(lab, settings, changeSettings) {
   }
   for (const name of fieldNames)
     $("film" + name).oninput = (e) =>
-      update({ [name.toLowerCase()]: name === "Volume" ? volumes[+e.target.value] : +e.target.value });
+      update({
+        [name.toLowerCase()]: name === "Volume" ? animationVolumes[+e.target.value] : +e.target.value,
+      });
   for (const b of document.querySelectorAll("[data-support]"))
     b.onclick = () => update({ condition: b.dataset.support });
   drive.onchange = () => {

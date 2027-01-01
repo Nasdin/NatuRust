@@ -2,7 +2,8 @@
 //! Local contact is a separate, bounded animation layer on the 38 readouts.
 //! It never changes the fitted parameters or the core, film or guide APIs.
 use super::{PAIR, Pair};
-use naturust::{Drive, Frame, GRAVITY, SwayModel, Vec3};
+use naturust::{Drive, Frame, GRAVITY, Vec3};
+use naturust_film::AvatarModel;
 use std::f64::consts::PI;
 
 const IDLE_AFTER: f64 = 2.5;
@@ -114,7 +115,7 @@ impl Interaction {
         self.squeeze = (self.squeeze - dt).max(0.);
     }
 
-    pub(super) fn displace(&mut self, dt: f64, models: &[SwayModel; 2], moved: &mut [Frame; 2]) {
+    pub(super) fn displace(&mut self, dt: f64, models: &[AvatarModel; 2], moved: &mut [Frame; 2]) {
         if self.awake <= 0. {
             return;
         }

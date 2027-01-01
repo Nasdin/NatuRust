@@ -1,4 +1,4 @@
-import { conditions, defaultFit, volumes } from "./engine.js";
+import { conditions, defaultFit, animationVolumes } from "./engine.js";
 import { study, styles } from "./pattern.js";
 import { motionNames } from "./shots.js";
 
@@ -46,7 +46,7 @@ export function labSettings({ search = "", hash = "" } = {}, compact = false) {
     const motion = motionNames.indexOf(query.get("motion"));
     if (motion >= 0) state.motion = motion;
     const volume = Number(query.get("volume"));
-    if (volumes.includes(volume)) state.volume = volume;
+    if (animationVolumes.includes(volume)) state.volume = volume;
     if (exercise(motion)) {
       state.frame = "full";
       dress(state, "sports");

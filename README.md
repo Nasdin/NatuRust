@@ -24,11 +24,11 @@ NatuRust is an independent Rust port of [NatuPy](https://github.com/mino-minomus
 | [Tape](https://nasdin.github.io/NatuRust/?outfit=tape&view=split&frame=close&motion=lean#lab) · [Mannequin](https://nasdin.github.io/NatuRust/?outfit=form&view=solid&frame=close&motion=rest#lab) | Inspect the fitted surface as a bare clay study. Tape places two small, coloured crosses at the N3 landmarks. It adds no lift or restraint. |
 | Keyboard | Focus the view. Use the arrow keys to orbit, + and − to zoom, J to shake, K to squeeze and Space to pause. |
 
-Motion Lab, Live Film and the ComfyUI node start at **400 mL per side**, **Support → None**, **Softness 1.50** and **Damping 1.00**. Changing outfits or exercises preserves your support and softness. Reset restores these values.
+Motion Lab opens on **Satin** with the satin dress. Motion Lab, Live Film and the ComfyUI node start at **750 mL per side**, **Support → None**, **Softness 1.50** and **Damping 1.00**. Changing outfits or exercises preserves your support and softness. Reset restores these values.
 
 The default **Satin** loop uses an original rig and a hand-keyed 16-second motion inspired by [this clip](https://x.com/YishenBuilds/status/2138623095468589199). Rust evaluates the reach at 120 Hz and moves an elastic front panel. The browser drapes it over the moving surface and joins the skirt at the waist. Orbit, pause, shake or change the fit while it plays. The clip supplies a visual reference for timing and framing. No video frames or face textures from the clip are loaded.
 
-The solver has nine fitted sizes from 100 to 984.55 mL per side and four support conditions. The original fit is based on finite element simulations of one body. NatuRust builds its own surface through the 19 published landmarks and their mirror points. [See how we test the fit](docs/validation.md#what-is-on-the-screen). The shape between those points, the skeleton, touch and the garment are animation extensions.
+The solver has nine fitted sizes from 100 to 984.55 mL per side and four support conditions. The additional 750 mL animation setting interpolates the positions from the 743.54 and 859.93 mL fits. The original fit is based on finite element simulations of one body. NatuRust builds its own surface through the 19 published landmarks and their mirror points. [See how we test the fit](docs/validation.md#what-is-on-the-screen). The shape between those points, the skeleton, touch and the garment are animation extensions.
 
 ## Check the motion against the source
 

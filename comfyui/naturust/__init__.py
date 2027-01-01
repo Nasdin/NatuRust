@@ -31,7 +31,7 @@ def _module():
     return engine, module
 
 
-VOLUMES = ["100", "200", "300", "400", "534.21", "635.07", "743.54", "859.93", "984.55"]
+VOLUMES = ["100", "200", "300", "400", "534.21", "635.07", "743.54", "750", "859.93", "984.55"]
 SUPPORT = ["none", "bra", "sports", "bikini"]
 MOTIONS = ["run", "bounce", "dance", "rest", "lean", "turn", "wipe", "walk", "jump", "pushup", "satin"]
 
@@ -53,7 +53,7 @@ class NatuRustFilm:
                 "images": ("IMAGE",),
                 "fps": ("FLOAT", {"default": 24.0, "min": 5.0, "max": 240.0, "step": 0.01}),
                 "adult_avatar": ("BOOLEAN", {"default": False}),
-                "volume_ml": (VOLUMES, {"default": "400"}),
+                "volume_ml": (VOLUMES, {"default": "750"}),
                 "support": (SUPPORT, {"default": "none"}),
                 "softness": ("FLOAT", {"default": 1.5, "min": 1.0, "max": 2.0, "step": 0.01}),
                 "damping": ("FLOAT", {"default": 1.0, "min": 0.25, "max": 1.0, "step": 0.01}),

@@ -1,4 +1,4 @@
-import { loadEngine, points, volumes } from "./engine.js";
+import { loadEngine, points, animationVolumes } from "./engine.js";
 import { attachPad } from "./hands.js";
 import { study } from "./pattern.js";
 import { dress, exercise, labSettings } from "./lab-settings.js";
@@ -99,7 +99,7 @@ function updateButtons() {
   }
   for (const name of sliders) {
     const input = byId(name);
-    input.value = name === "volume" ? volumes.indexOf(state[name]) : state[name];
+    input.value = name === "volume" ? animationVolumes.indexOf(state[name]) : state[name];
     const value = state[name];
     const text =
       name === "volume"
@@ -448,7 +448,7 @@ function bindLab() {
   for (const name of sliders) {
     byId(name).oninput = (e) => {
       const v = Number(e.target.value);
-      state[name] = name === "volume" ? volumes[v] : v;
+      state[name] = name === "volume" ? animationVolumes[v] : v;
       if (name === "volume") configure(true);
       else if (name === "slack") engine.setDrape(v);
       else if (name === "damping" || name === "softness") engine.tune(state);
