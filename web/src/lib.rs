@@ -2,10 +2,9 @@
 //! The motion lab supplies a synthetic adult mannequin. The host reads
 //! motion arrays and writes only to the dedicated film upload buffer.
 mod film;
-use naturust::{
-    AT_REST, CONDITIONS, Config, Drive, Frame, Side, SwayModel, arm_swing, drive_from_poses,
-};
-use std::{cell::RefCell, f64::consts::TAU, ptr};
+use naturust::{CONDITIONS, Config, Drive, Frame, Side, SwayModel};
+use naturust_film::{Clip, Preset, gesture_pose};
+use std::{cell::RefCell, ptr};
 
 struct Pair {
     models: [SwayModel; 2],
@@ -35,119 +34,9 @@ impl Pair {
     }
 }
 
-struct Clip {
-    samples: Vec<(Drive, f64)>,
-    dt: f64,
-}
-
-// Synthetic gestures for a five-second fashion shot. Pivot around the hips,
-// 38 cm below the thorax. Positive pitch brings the shoulders forward.
-fn gesture_pose(turn: bool, frame: usize) -> [f64; 6] {
-    let t = frame as f64 / 120.0;
-    let ease = |start: f64, end: f64| {
-        let x = ((t - start) / (end - start)).clamp(0., 1.);
-        x * x * x * (10. + x * (6. * x - 15.))
-    };
-    let weight = ease(0.25, 1.8) - ease(3.2, 4.95);
-    let bend = ease(0.6, 1.65) - ease(2.65, 3.9);
-    let pitch = if turn { 0.07 * bend } else { 0.37 * bend };
-    let yaw = if turn { 0.61 * weight } else { -0.10 * weight };
-    let roll = if turn { -0.08 * bend } else { 0.05 * weight };
-    let reach = 0.38 * pitch.sin();
-    let x = reach * yaw.sin() + if turn { 0.037 } else { 0.013 } * weight;
-    let y = 0.38 * (pitch.cos() - 1.0) - 0.011 * weight + 0.003 * (TAU * t * 0.4).sin();
-    [x, y, reach * yaw.cos(), pitch, yaw, roll]
-}
-
-impl Clip {
-    fn from_csv(text: &str, dt: f64) -> Self {
-        // These two fixed numeric files are checked by the validation examples.
-        let samples = text
-            .lines()
-            .skip(1)
-            .map(|row| {
-                let mut fields = row.split(',').skip(1).map(|s| s.parse::<f64>().unwrap());
-                let drive = std::array::from_fn(|_| fields.next().unwrap());
-                (drive, fields.next().unwrap())
-            })
-            .collect();
-        Self { samples, dt }
-    }
-
-    fn bounce() -> Self {
-        // The native bounce example, sampled at 120 Hz.
-        let phase = |i: usize| TAU * i as f64 / 48.0;
-        let positions: Vec<_> = (0..48)
-            .map(|i| [0., 1.19 + 0.04 * phase(i).cos(), 0.])
-            .collect();
-        let rotations: Vec<_> = (0..48)
-            .map(|i| {
-                let (s, c) = (0.10 * phase(i).sin()).sin_cos();
-                [[c, 0., s], [0., 1., 0.], [-s, 0., c]]
-            })
-            .collect();
-        let drives = drive_from_poses(&positions, &rotations, 120.0, true).unwrap();
-        let samples = drives
-            .into_iter()
-            .enumerate()
-            .map(|(i, d)| {
-                let angle = 20.0 * phase(i).sin();
-                (d, arm_swing(angle, -angle))
-            })
-            .collect();
-        Self {
-            samples,
-            dt: 1.0 / 120.0,
-        }
-    }
-
-    fn dance() -> Self {
-        let mut clip = Self::from_csv(include_str!("../../validation/dance.csv"), 0.74 / 123.0);
-        // The source ends mid-motion. Ease back to rest before replaying it.
-        let &(d, arm) = clip.samples.last().unwrap();
-        for i in 1..=40 {
-            let t = i as f64 / 40.0;
-            let q = t * t * (3.0 - 2.0 * t);
-            let drive = std::array::from_fn(|j| d[j] + q * (AT_REST[j] - d[j]));
-            clip.samples.push((drive, arm * (1.0 - q)));
-        }
-        clip
-    }
-
-    fn gesture(turn: bool) -> Self {
-        let mut positions = Vec::with_capacity(600);
-        let mut rotations = Vec::with_capacity(600);
-        for frame in 0..600 {
-            let [x, y, z, pitch, yaw, roll] = gesture_pose(turn, frame);
-            positions.push([x, y, z]);
-            let (a, b) = pitch.sin_cos();
-            let (c, d) = yaw.sin_cos();
-            let (e, f) = roll.sin_cos();
-            // In the same YXZ order as the rendered reference rig.
-            rotations.push([
-                [d * f + c * a * e, c * a * f - d * e, c * b],
-                [b * e, b * f, -a],
-                [d * a * e - c * f, d * a * f + c * e, d * b],
-            ]);
-        }
-        let drives = drive_from_poses(&positions, &rotations, 120., true).unwrap();
-        Self {
-            samples: drives.into_iter().map(|d| (d, 0.)).collect(),
-            dt: 1. / 120.,
-        }
-    }
-}
-
 thread_local! {
     static PAIR: RefCell<Option<Pair>> = const { RefCell::new(None) };
-    static CLIPS: [Clip;6] = [
-        Clip::from_csv(include_str!("../../validation/run_unseen.csv"),(2.0/3.0)/111.0),
-        Clip::bounce(),
-        Clip::dance(),
-        Clip { samples: vec![(AT_REST,0.0)], dt:1.0/120.0 },
-        Clip::gesture(false),
-        Clip::gesture(true),
-    ];
+    static CLIPS: [Clip; 6] = Preset::ALL.map(Clip::new);
 }
 
 /// Exact source pose of a synthetic gesture, in metres and radians.

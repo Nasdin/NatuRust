@@ -24,7 +24,17 @@ jobs:
           rustup show active-toolchain
           rustc --version
           rustup toolchain install 1.88.0 --profile minimal
+      - name: Check video tools
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version
+          ffprobe -version
       - name: Check code and examples
+        env:
+          NATURUST_REQUIRE_FFMPEG: "1"
         run: |
           cargo +1.88.0 check --locked --lib --no-default-features
           cargo +1.88.0 check --locked --bin naturust

@@ -19,4 +19,19 @@ Rust tracks image features on the upper torso, estimates translation, image scal
 
 The fitted model produces 19 displacement vectors per side. The renderer binds a curved garment grid to those points, projects it through a perspective camera and textures it from the current frame. Changes in surface normals adjust the shading. The edges fade into the input and a projection guard limits foldovers. If the source already has secondary motion, the new motion adds to it. This is an animation effect.
 
-The browser uses WebAssembly and Canvas for simulation. Local file import and export need WebCodecs and a compatible decoder or encoder. The [native CLI](../film/src/main.rs) accepts raw RGBA frames and works without a browser.
+The browser uses WebAssembly and Canvas for simulation. Local file import and export need WebCodecs and a compatible decoder or encoder.
+
+## Render an MP4 from the command line
+
+Install [FFmpeg](https://ffmpeg.org/download.html) with `ffprobe` and the `libx264` encoder on your PATH. From the repository root, run either command.
+
+```sh
+cargo run --locked --release -p naturust-film -- apply web/media/aria-base.mp4 dinner.mp4 --adult
+cargo run --locked --release -p naturust-film -- apply web/media/aria-base.mp4 mesh.mp4 --adult --motion bounce --mesh
+```
+
+The first command tracks the shot and renders the simulated garment. The second keeps the same placement and drives the mesh with Bounce. The program reads the source twice, writes a silent H.264 MP4 and refuses to replace existing files. For best results use one continuous, constant-frame-rate shot. Variable frame rates are converted to the detected average.
+
+For other clips, use `--u` and `--v` for the first-frame centre and `--span-mm` for the view width. Use `--motion run|bounce|dance|lean|turn|rest` to select a loop and `--speed 0.5` for half speed. Omit both options to follow the shot. Try `--condition sports` or `--volume 400` to change the fit. See `apply --help` for every option.
+
+For custom pipelines, the [native CLI](../film/src/main.rs) also accepts tightly packed, top-down RGBA8 on stdin. `track` writes a pose CSV with the columns `u,v,scale,roll`. `render --track poses.csv --fps 24` uses one row per frame and writes RGBA8 to stdout. Both require `--adult --width W --height H` and accept `--span-mm`.

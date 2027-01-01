@@ -4,9 +4,11 @@
 //! A monocular image cannot recover true depth, scale or tissue properties.
 #![forbid(unsafe_code)]
 
+mod clips;
 mod mesh;
 mod track;
 
+pub use clips::{Clip, Preset, gesture_pose};
 use mesh::Garment;
 use naturust::{Config, Drive, Frame, Side, SwayModel, drive_from_poses};
 use std::fmt;

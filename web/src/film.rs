@@ -133,11 +133,7 @@ pub extern "C" fn film_fit_motion(
         let Some(clip) = clips.get(motion) else {
             return false;
         };
-        let source = MotionSource::Loop {
-            samples: &clip.samples,
-            dt: clip.dt,
-            speed,
-        };
+        let source = clip.source(speed);
         fit(fps, volume, condition, softness, damping, source)
     })
 }

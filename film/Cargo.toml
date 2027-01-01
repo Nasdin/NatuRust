@@ -9,7 +9,7 @@ description = "Track a synthetic adult character and apply NatuRust motion to a 
 
 [features]
 default = ["cli"]
-cli = ["dep:clap", "dep:csv"]
+cli = ["dep:clap", "dep:csv", "dep:tempfile"]
 
 [[bin]]
 name = "naturust-film"
@@ -19,3 +19,4 @@ required-features = ["cli"]
 naturust = { path = "..", default-features = false }
 clap = { version = "4.6", features = ["derive"], optional = true }
 csv = { version = "1.4", optional = true }
+tempfile = { version = "3", optional = true }
