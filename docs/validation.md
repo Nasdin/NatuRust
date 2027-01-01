@@ -14,7 +14,18 @@ NatuRust uses the coefficients and reference data from [NatuPy 0.1.0](https://gi
 | Browser | Compiled WebAssembly, bundled clips, provider contracts, UI and API graphs | Read assets on a clean build, test exports and verify ZIP contents and wiring |
 | Interaction | Independent hand constraints, a tap shorter than one display frame, gravity and drape | Keep contacts local, bound compression, preserve a released point’s return to rest and rotate gravity with the pose |
 | Avatar | Skin weights, palm and foot vertices, wrist targets and repeated timestamps | Keep palms and toes on their surfaces, clear the floor on jump and return to the same animation sample |
+| Surface registration | 36 fits × 38 anchors, followed through the skeleton | Distance below 0.30 mm at rest and 1.50 mm for the sampled standing, running and wiping poses |
 | Recording | Stored poses, grips, fit changes, camera positions and the animation cycle boundary | Preserve samples independently of mutable WebAssembly memory and export the selected H3 anchor and LTX mask |
+
+## What is on the screen
+
+The [source report](https://github.com/mino-minomushi/NatuPy/blob/1a670c3200bfa291daf37f8d082a164c81fd90ea/paper/NatuPy_paper_en.pdf) identifies 19 points on one side. The release supplies standing coordinates and trajectories. It does not include the original volumetric body mesh. NatuRust mirrors the standing points to fit the other side.
+
+The [mesh builder](../tools/build_avatar.py) removes the old top and the underlying torso region from the CC0 rig. It joins the remaining upper body and waist with 65 rings. The [browser fitter](../web/surface.js) interpolates radius by angle and height through the landmarks. The sternum, lower folds, back and transition to the shoulders are modelling choices. The mesh between landmarks has no independent ground truth. The volume selector chooses a source fit. It does not measure the volume enclosed by this display surface.
+
+The [registration test](../web/test/registration.test.mjs) finds the closest point on a triangle at rest, saves its barycentric coordinates and follows that same material point through deformation and bone transforms. This catches slipping that a repeated nearest-point search could hide. Across 1,368 attachments, the mean rest error was 0.046 mm and the maximum was 0.247 mm. Across 4,104 sampled poses and attachments, RMS was 0.132 mm and the maximum was 1.454 mm. Those distances measure how faithfully the renderer places the supplied points. They cannot establish anatomical accuracy.
+
+For independent validation against people, collect consented 3D motion and surface measurements with calibrated distances, synchronized chest and arm inputs, and documented support conditions. Reserve whole participants and motions for testing. Compare the raw point trajectories in a common thorax frame before judging a render or a generated film.
 
 ## Run the checks
 

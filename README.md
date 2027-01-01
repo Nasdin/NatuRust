@@ -21,12 +21,12 @@ NatuRust is an independent Rust port of [NatuPy](https://github.com/mino-minomus
 | Touch | Press and drag a surface point. Release to let it rebound. Drag the torso to move the whole body. |
 | Move · Orbit | Choose the drag action. Shift-drag to pan. Scroll or pinch to zoom. Reset the camera with Home. |
 | Outfit | Dress, fitted top and sports bra include a moving fabric layer. Exercise presets switch the dress to sportswear. |
-| [Tape](https://nasdin.github.io/NatuRust/?outfit=tape&view=split&frame=close&motion=lean#lab) · Mannequin | A smooth study form. Choose a swatch to colour the tape in both views. The tape adds no lift or restraint. |
+| [Tape](https://nasdin.github.io/NatuRust/?outfit=tape&view=split&frame=close&motion=lean#lab) · Mannequin | Inspect the fitted torso without a garment mesh. Tape places two small, coloured crosses at the N3 landmarks. It adds no lift or restraint. |
 | Keyboard | Focus the view. Use the arrow keys to orbit, + and − to zoom, J to shake, K to squeeze and Space to pause. |
 
 Motion Lab, Live Film and the ComfyUI node start at **400 mL per side**, **Support → None**, **Softness 1.50** and **Damping 1.00**. Changing outfits or exercises preserves your support and softness. Reset restores these values.
 
-The solver has nine fitted sizes from 100 to 984.55 mL per side and four support conditions. The original fit is based on finite element simulations of one body. Touch, the skeleton and the simulated neckline are animation extensions. They cannot measure a person or evaluate a garment.
+The solver has nine fitted sizes from 100 to 984.55 mL per side and four support conditions. The original fit is based on finite element simulations of one body. NatuRust builds its own surface through the 19 published landmarks and their mirror points. [See how we test the fit](docs/validation.md#what-is-on-the-screen). The shape between those points, the skeleton, touch and the garment are animation extensions.
 
 ## Record a movement and animate a portrait
 

@@ -1,0 +1,155 @@
+// Test actual indexed triangles and the imported skeleton. Agreement with
+// the input anchors is a rendering check, not a human validation score.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { Triangle, Vector3 } from "three";
+import { Athlete } from "../athlete.js";
+import { Engine, conditions, volumes, points } from "../engine.js";
+import { Paths } from "../stage.js";
+import { loadFigure } from "./figure.mjs";
+
+const bytes = await readFile(new URL("../../dist/naturust.wasm", import.meta.url));
+const module = await WebAssembly.compile(bytes);
+const engine = new Engine(new WebAssembly.Instance(module), module);
+const paths = new Paths(engine.wasm);
+const origin = new Vector3(0, 1193, 35);
+const settings = { motion: 3, arms: 27, follow: true, outfit: "tape", fabric: "#95afcd" };
+const unit = { softness: 1, damping: 1 };
+const actor = async () => {
+  const { scene, animations } = await loadFigure();
+  return new Athlete(scene, animations);
+};
+
+function anchors(avatar, pointsAtRest, side) {
+  const { attributes, index } = avatar.mesh.geometry;
+  const xyz = attributes.position;
+  const triangle = new Triangle(),
+    nearest = new Vector3();
+  const anchors = points.map((name, j) => ({
+    side,
+    name,
+    j,
+    d: Infinity,
+    target: new Vector3()
+      .fromArray(pointsAtRest, j * 3)
+      .multiplyScalar(1000)
+      .add(origin),
+  }));
+  for (let k = 0; k < index.count; k += 3) {
+    const i = index.array[k];
+    if (
+      avatar.trunk[i] < 0.36 ||
+      xyz.getY(i) < 1.115 ||
+      xyz.getY(i) > 1.32 ||
+      xyz.getZ(i) < 0.006 ||
+      (side ? -1 : 1) * xyz.getX(i) < -0.015
+    )
+      continue;
+    triangle.setFromAttributeAndIndices(xyz, i, index.array[k + 1], index.array[k + 2]);
+    triangle.a.multiplyScalar(1000);
+    triangle.b.multiplyScalar(1000);
+    triangle.c.multiplyScalar(1000);
+    for (const anchor of anchors) {
+      // A local search suffices to bound the distance from above.
+      if (anchor.target.distanceToSquared(triangle.a) > 100) continue;
+      triangle.closestPointToPoint(anchor.target, nearest);
+      const d = nearest.distanceTo(anchor.target);
+      if (d >= anchor.d) continue;
+      const bc = triangle.getBarycoord(nearest, new Vector3());
+      if (!bc) continue;
+      anchor.d = d;
+      anchor.face = index.array.slice(k, k + 3);
+      anchor.weights = bc.toArray();
+    }
+  }
+  return anchors;
+}
+
+function skinned(mesh, j, out) {
+  out.fromBufferAttribute(mesh.geometry.attributes.position, j);
+  mesh.applyBoneTransform(j, out);
+  return out.applyMatrix4(mesh.matrixWorld);
+}
+
+test("all 36 fits register to the actual surface and follow the thorax after skinning", async () => {
+  const avatar = await actor();
+  avatar.group.rotation.set(0.24, -0.43, 0.16);
+  avatar.group.position.set(14, -17, 11);
+  const p = new Vector3(),
+    marker = new Vector3(),
+    actual = new Vector3();
+  let restMax = 0,
+    restSum = 0,
+    poseMax = 0,
+    squared = 0,
+    n = 0,
+    movedCount = 0;
+  for (const volume of volumes)
+    for (const condition of conditions) {
+      engine.configure({ volume, condition, ...unit });
+      avatar.fit(engine.rest, volume);
+      const attached = engine.rest.flatMap((side, i) => anchors(avatar, side, i));
+      for (const a of attached) {
+        assert.ok(a.d < 0.3, `${volume} ${condition} ${a.name} ${a.d} mm at rest`);
+        restMax = Math.max(restMax, a.d);
+        restSum += a.d;
+        n++;
+      }
+      // Keep the same triangles and barycentric coordinates throughout.
+      // Searching for a new nearest surface at every frame would hide sliding.
+      for (const motion of [3, 0, 6]) {
+        engine.wasm.reset();
+        const count = motion === 3 ? 1 : Math.floor(0.64 * engine.wasm.clip_len(motion)) + 1;
+        for (let i = 0; i < count; i++) engine.advance(motion, i);
+        const { path, phase } = paths.at(motion, count);
+        avatar.update(engine.moved, { ...settings, motion }, path, phase, engine.gaps);
+        avatar.group.updateMatrixWorld(true);
+        for (const { j, name, side, face, weights } of attached) {
+          marker
+            .fromArray(engine.rest[side], 3 * j)
+            .add(p.fromArray(engine.moved[side], 3 * j))
+            .multiplyScalar(1000)
+            .applyMatrix4(avatar.chest);
+          actual.set(0, 0, 0);
+          face.forEach((v, k) => actual.addScaledVector(skinned(avatar.mesh, v, p), weights[k]));
+          const error = marker.distanceTo(actual);
+          assert.ok(error < 1.5, `${volume} ${condition} ${name} clip ${motion}: ${error} mm`);
+          poseMax = Math.max(poseMax, error);
+          squared += error * error;
+          movedCount++;
+        }
+      }
+    }
+  avatar.dispose();
+  assert.equal(n, 1368);
+  assert.equal(movedCount, 4104);
+  console.log(
+    "Rest mean/max and posed RMS/max in mm",
+    [restSum / n, restMax, Math.sqrt(squared / movedCount), poseMax].map((x) => x.toFixed(4)),
+  );
+});
+
+test("raising both arms keeps the three garment meshes attached to the torso", async () => {
+  const avatar = await actor();
+  const { path, phase } = paths.at(3, 0);
+  const p = new Vector3(),
+    expected = new Vector3();
+  let worst = 0;
+  for (const volume of [400, 984.55]) {
+    engine.configure({ volume, condition: "none", ...unit, slack: 1 });
+    avatar.fit(engine.rest, volume);
+    for (const outfit of ["dress", "sports", "top"]) {
+      avatar.update(engine.moved, { ...settings, outfit, arms: 135 }, path, phase, engine.gaps);
+      avatar.group.updateMatrixWorld(true);
+      const cloth = avatar.garment.mesh;
+      const xyz = cloth.geometry.attributes.position;
+      for (let i = 0; i < xyz.count; i++) {
+        expected.fromBufferAttribute(xyz, i).multiplyScalar(1000).sub(origin).applyMatrix4(avatar.chest);
+        worst = Math.max(worst, skinned(cloth, i, p).distanceTo(expected));
+      }
+    }
+  }
+  assert.ok(worst < 2, `Arm drag ${worst} mm`);
+  avatar.dispose();
+});

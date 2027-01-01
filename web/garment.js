@@ -40,7 +40,7 @@ function sections(mesh, trunk, rest) {
       yc = xyz[3 * c + 1];
     const lo = Math.min(ya, yb, yc),
       hi = Math.max(ya, yb, yc);
-    if (hi < 975 || lo > 1360 || trunk[a] + trunk[b] + trunk[c] < 1.45) continue;
+    if (hi < 975 || lo > 1360 || Math.min(trunk[a], trunk[b], trunk[c]) < 0.975) continue;
     for (let j = bin(lo); j <= bin(hi); ++j) bins[j].push(i);
   }
   return function intersect(s, c, y, x = 0) {
@@ -66,7 +66,7 @@ function sections(mesh, trunk, rest) {
       const r =
         s * (l * xyz[a] + m * xyz[b] + n * xyz[d]) +
         c * (l * xyz[a + 2] + m * xyz[b + 2] + n * xyz[d + 2]);
-      if (r > far && r < 208) {
+      if (r > far && r < 270) {
         far = r;
         best = [a, b, d, l, m, n];
       }
@@ -182,10 +182,13 @@ export class Garment {
       const edge = Math.abs(a);
       const shoulder = style === "dress" ? 59 : style === "sports" ? 32 : 22;
       const rise = front ? (edge / 0.93) ** 2.25 : 1 - smooth((Math.acos(Math.cos(a)) - 0.93) / 0.53);
-      const top =
+      const high =
         (style === "top" ? 1295 : 1249) +
         rise * shoulder -
         (front ? 0 : (1 - rise) * (style === "top" ? 47 : 33));
+      const polar = Math.acos(Math.cos(a));
+      const underarm = smooth((polar - 0.97) / 0.4) * (1 - smooth((polar - 1.84) / 0.5));
+      const top = high + (1198 - high) * underarm;
       const bottom = style === "sports" ? 1138 : 995;
       let previous;
       for (let row = 0; row <= rows; row++) {

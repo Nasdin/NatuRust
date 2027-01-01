@@ -128,7 +128,6 @@ export class Viewer {
     this.panY = Math.max(-h * 0.48, Math.min(h * 0.48, this.panY));
     const api = this.engine.wasm;
     const { path, phase } = this.paths.at(settings.motion, step);
-    this.engine.refresh();
     const body = readBody(api);
     this.translation.fromArray(body);
     const view = cameraState(this);
@@ -203,7 +202,7 @@ export class Viewer {
       ctx.textAlign = "center";
       ctx.font = "500 10px Plex, monospace";
       for (const [i, label] of [
-        ["tape", "form"].includes(outfit) ? "BODY MESH" : "GARMENT MESH",
+        ["tape", "form"].includes(outfit) ? "BODY GRID" : "GARMENT MESH",
         "SOLID",
       ].entries()) {
         const x =

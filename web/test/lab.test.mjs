@@ -38,6 +38,20 @@ function run(engine, n, motion = 3) {
 }
 const tip = (side) => side[14 * 3 + 2] * 1000;
 
+test("point and drape views follow WASM memory growth without moving the rig", () => {
+  const engine = lab();
+  run(engine, 35, 0);
+  const frame = engine.moved.map((v) => v.slice());
+  const gaps = engine.gaps.slice();
+  const rest = engine.rest.map((v) => v.slice());
+  engine.wasm.memory.grow(1);
+  assert.deepEqual(engine.moved, frame);
+  assert.deepEqual(engine.gaps, gaps);
+  assert.deepEqual(engine.rest, rest);
+  run(engine, 70, 0);
+  assert.notDeepEqual(engine.moved, frame);
+});
+
 test("the initial fit matches in both viewers, recordings and all starter nodes", async () => {
   assert.deepEqual(defaultFit, { volume: 400, condition: "none", softness: 1.5, damping: 1 });
   const html = (await read("index.html")).toString();
@@ -159,7 +173,6 @@ test("recorded takes snapshot the live WASM arrays, camera and wrists, even acro
   const take = new Take(100, settings);
   assert.throws(() => take.at(0), /no frames/);
   viewer.pose = paths.at(6, e.wasm.clip_len(6));
-  e.refresh();
   e.advance(6, 599);
   const before = e.moved[0].slice();
   assert.equal(take.capture(100, settings, viewer), 5);
@@ -179,7 +192,6 @@ test("recorded takes snapshot the live WASM arrays, camera and wrists, even acro
   settings.motion = 8;
   settings.volume = 100;
   viewer.pose = paths.at(8, 1);
-  e.refresh();
   assert.equal(take.capture(5150, settings, viewer), 0);
   assert.equal(take.at(2).settings.motion, 6);
   assert.equal(take.at(6).settings.motion, 8);
@@ -192,7 +204,6 @@ test("the packaged avatar and fitted cloth move together without changing the in
     e = lab(),
     paths = new Paths(e.wasm);
   const { path, phase } = paths.at(6, 101);
-  e.refresh();
   a.fit(e.rest, 400);
   a.update(e.moved, defaults, path, phase, e.gaps);
   const geometry = a.garment.mesh.geometry;

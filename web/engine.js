@@ -49,11 +49,10 @@ export class Engine {
     if (!this.wasm.configure(volume, index, softness, damping, 1)) {
       throw new RangeError("Unsupported model or tuning");
     }
-    this.gaps = this.moved = undefined;
+    this.gapView = this.frameViews = undefined;
     if (slack != null) this.setDrape(slack);
     if (lean || tilt || weightless) this.pose({ lean, tilt, weightless });
     this.rest = [this.read(0, true).slice(), this.read(1, true).slice()];
-    this.refresh();
   }
 
   pose({ lean, tilt, weightless }) {
@@ -66,7 +65,6 @@ export class Engine {
 
   setDrape(slack) {
     if (!this.wasm.drape(slack)) throw new RangeError("Choose a fabric drape between 0 and 1.");
-    this.refresh();
   }
 
   read(side, rest) {
@@ -75,20 +73,24 @@ export class Engine {
     return new Float64Array(this.wasm.memory.buffer, address, 57);
   }
 
-  refresh() {
-    // Allocation of clip data can grow linear memory on the first call.
-    if (this.gaps?.buffer !== this.wasm.memory.buffer) {
+  // Lazy initialisation of a motion or a new fit can grow WASM memory.
+  // Reacquire views at the point of use, even outside the animation loop.
+  get moved() {
+    if (this.frameViews?.[0].buffer !== this.wasm.memory.buffer)
+      this.frameViews = [this.read(0, false), this.read(1, false)];
+    return this.frameViews;
+  }
+
+  get gaps() {
+    if (this.gapView?.buffer !== this.wasm.memory.buffer) {
       const address = this.wasm.neckline();
-      this.gaps = address ? new Float64Array(this.wasm.memory.buffer, address, 75) : undefined;
+      this.gapView = address ? new Float64Array(this.wasm.memory.buffer, address, 75) : undefined;
     }
-    if (this.moved?.[0].buffer !== this.wasm.memory.buffer) {
-      this.moved = [this.read(0, false), this.read(1, false)];
-    }
+    return this.gapView;
   }
 
   advance(clip, frame) {
     if (!this.wasm.play(clip, frame)) throw new Error("Could not advance motion");
-    this.refresh();
   }
 
   tune({ softness, damping }) {
