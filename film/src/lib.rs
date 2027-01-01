@@ -8,8 +8,10 @@ mod avatar;
 mod clips;
 mod exercise;
 mod mesh;
+mod reach;
 mod satin;
 mod sweep;
+mod tissue;
 mod track;
 mod wipe;
 
@@ -18,8 +20,10 @@ pub use clips::{Clip, Preset, gesture_pose};
 pub use exercise::{RigFrame, rig_frame};
 use mesh::Garment;
 use naturust::{Config, Drive, Frame, Side, drive_from_poses};
+pub use reach::Reach;
 use std::fmt;
-pub use sweep::{SWEEP_FRAMES, sweep, sweep_head};
+pub use sweep::{SWEEP_FRAMES, sweep, sweep_expression, sweep_head};
+pub use tissue::Tissue;
 pub use track::Tracker;
 pub use wipe::{TABLE_HEIGHT, WipeFrame};
 
@@ -158,6 +162,8 @@ fn smooth(track: &[Pose], fps: f64) -> Vec<Pose> {
 pub enum MotionSource<'a> {
     /// Infer in-plane motion from the smoothed shot.
     Tracked,
+    /// A rigged preset with two independently moving contact surfaces.
+    Performance { clip: &'a Clip, speed: f64 },
     /// Replay one period of (thorax drive, arm swing) samples at the
     /// original solver interval. Speed scales playback, not the forces.
     Loop {
@@ -209,22 +215,32 @@ fn sampled_motion(
     fps: f64,
     models: &mut [AvatarModel; 2],
     samples: &[(Drive, f64)],
+    reaches: &[[Reach; 2]],
     dt: f64,
     speed: f64,
 ) -> Result<Vec<[Frame; 2]>, Error> {
     if samples.is_empty() || !(0.001..=0.2).contains(&dt) || !(0.25..=1.).contains(&speed) {
         return Err(Error::Signal);
     }
-    let mut step = |&(drive, arm): &(Drive, f64)| -> Result<_, Error> {
-        Ok([
+    if !reaches.is_empty() && reaches.len() != samples.len() {
+        return Err(Error::Signal);
+    }
+    let mut tissue = Tissue::default();
+    let mut step = |i: usize| -> Result<_, Error> {
+        let (drive, arm) = samples[i];
+        let mut body = [
             models[0].step(dt, drive, arm)?,
             models[1].step(dt, drive, arm)?,
-        ])
+        ];
+        if let Some(reach) = reaches.get(i) {
+            tissue.apply(dt, drive, reach, models, &mut body);
+        }
+        Ok(body)
     };
     // Match the 3D guide's pre-roll and sample phase, including slow motion.
     for _ in 0..3 {
-        for sample in samples {
-            step(sample)?;
+        for i in 0..samples.len() {
+            step(i)?;
         }
     }
     let mut moved = Vec::with_capacity(count);
@@ -233,7 +249,7 @@ fn sampled_motion(
     for i in 0..count {
         let target = (i as f64 / fps * speed / dt).floor() as usize;
         while next <= target {
-            frame = step(&samples[next % samples.len()])?;
+            frame = step(next % samples.len())?;
             next += 1;
         }
         moved.push(frame);
@@ -307,8 +323,17 @@ impl Film {
         let moved = match source {
             MotionSource::Tracked => tracked_motion(camera, &poses, fps, &mut models)?,
             MotionSource::Loop { samples, dt, speed } => {
-                sampled_motion(track.len(), fps, &mut models, samples, dt, speed)?
+                sampled_motion(track.len(), fps, &mut models, samples, &[], dt, speed)?
             }
+            MotionSource::Performance { clip, speed } => sampled_motion(
+                track.len(),
+                fps,
+                &mut models,
+                &clip.samples,
+                &clip.reaches,
+                clip.dt,
+                speed,
+            )?,
         };
         Ok(Self {
             camera,

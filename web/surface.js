@@ -189,95 +189,13 @@ export function surfaceFit(rest, grid) {
       if (Math.abs(Math.abs(u) - peak) < 22 && Math.abs(h - y) < 22 && blend === 1) {
         const [v, level] = align(u, h);
         const d = Math.hypot(((Math.abs(v) - peak) * tipRadius) / arcRadius, level - y);
-        const relief = 4.1 * smooth((d - 0.9) / 5.6) * (1 - smooth((d - 7) / 11));
+        const relief = 0.86 * smooth((d - 0.9) / 5.6) * (1 - smooth((d - 7) / 11));
         const radial = radius(v, level) - relief;
         return [radial * Math.sin(v / arcRadius), level, origin + radial * Math.cos(v / arcRadius)];
       }
       const scale = 1 + blend * (radius(u, h) / r - 1);
       return [x * scale, h, origin + (z - origin) * scale];
     },
-  };
-}
-
-// Calculate the normals of the deforming area only. Vertices duplicated
-// at a texture seam share a normal. The face, fingers and other static
-// regions retain the normals baked into the GLB.
-export function torsoNormals(geometry) {
-  const { position, normal } = geometry.attributes;
-  const p = position.array;
-  const index = geometry.index.array;
-  const weld = new Map(),
-    map = new Uint32Array(position.count);
-  const slots = [];
-  for (let i = 0; i < position.count; i++) {
-    const k = i * 3;
-    if (p[k + 1] < 0.99 || p[k + 1] > 1.416 || Math.abs(p[k]) > 0.234) continue;
-    const key =
-      Math.round(p[k] * 1e6) + "/" + Math.round(p[k + 1] * 1e6) + "/" + Math.round(p[k + 2] * 1e6);
-    if (!weld.has(key)) weld.set(key, 3 * (weld.size + 1));
-    map[i] = weld.get(key);
-    slots.push(k, map[i]);
-  }
-  const faces = [];
-  for (let i = 0; i < index.length; i += 3) {
-    const a = index[i],
-      b = index[i + 1],
-      c = index[i + 2];
-    if (map[a] || map[b] || map[c]) faces.push(3 * a, 3 * b, 3 * c, map[a], map[b], map[c]);
-  }
-  const v = Uint32Array.from(slots),
-    f = Uint32Array.from(faces);
-  // Slot zero absorbs the unused corners on the outside of the patch.
-  const n = new Float32Array(3 * (weld.size + 1)),
-    averaged = new Float32Array(n.length);
-  return () => {
-    n.fill(0);
-    for (let i = 0; i < f.length; i += 6) {
-      const a = f[i],
-        b = f[i + 1],
-        c = f[i + 2];
-      const ux = p[b] - p[a],
-        uy = p[b + 1] - p[a + 1],
-        uz = p[b + 2] - p[a + 2];
-      const vx = p[c] - p[a],
-        vy = p[c + 1] - p[a + 1],
-        vz = p[c + 2] - p[a + 2];
-      const x = uy * vz - uz * vy,
-        y = uz * vx - ux * vz,
-        z = ux * vy - uy * vx;
-      for (let j = i + 3; j < i + 6; j++) {
-        const t = f[j];
-        n[t] += x;
-        n[t + 1] += y;
-        n[t + 2] += z;
-      }
-    }
-    n[0] = n[1] = n[2] = 0;
-    averaged.fill(0);
-    // One shared triangle stencil softens the transition across the joins.
-    for (let i = 3; i < f.length; i += 6) {
-      const a = f[i],
-        b = f[i + 1],
-        c = f[i + 2];
-      for (let j = 0; j < 3; j++) {
-        const sum = n[a + j] + n[b + j] + n[c + j];
-        averaged[a + j] += sum;
-        averaged[b + j] += sum;
-        averaged[c + j] += sum;
-      }
-    }
-    for (let i = 0; i < v.length; i += 2) {
-      const t = v[i + 1],
-        x = averaged[t],
-        y = averaged[t + 1],
-        z = averaged[t + 2];
-      const inv = 1 / Math.max(1e-14, Math.sqrt(x * x + y * y + z * z));
-      const k = v[i];
-      normal.array[k] = x * inv;
-      normal.array[k + 1] = y * inv;
-      normal.array[k + 2] = z * inv;
-    }
-    normal.needsUpdate = true;
   };
 }
 
@@ -291,7 +209,7 @@ export class SkinMotion {
     for (let i = 0; i < bindings.length; i++)
       for (const [j, w] of bindings[i][1]) this.weights[38 * i + j] = w;
   }
-  apply(pos, base, moved) {
+  apply(pos, base, moved, contact = false, plane = 0) {
     const { vertices, weights, delta } = this;
     delta.set(moved[0]);
     delta.set(moved[1], 57);
@@ -306,9 +224,27 @@ export class SkinMotion {
         y += w * delta[3 * j + 1];
         z += w * delta[3 * j + 2];
       }
-      pos.array[k] = base[k] + x;
       pos.array[k + 1] = base[k + 1] + y;
       pos.array[k + 2] = base[k + 2] + z;
+      if (!contact) {
+        pos.array[k] = base[k] + x;
+        continue;
+      }
+      // The radial basis can overshoot between two constrained landmarks.
+      // Move the central seam with the shared contact plane. Preserve a
+      // positive width for the innermost triangles under a two-hand grip.
+      const sign = Math.sign(base[k]);
+      const width = Math.min(0.0016, Math.abs(base[k]) * 0.62);
+      const mid =
+        plane *
+        smooth((base[k + 2] - 0.085) / 0.045) *
+        smooth((1.288 - base[k + 1]) / 0.055) *
+        smooth((base[k + 1] - 1.067) / 0.075);
+      const next = sign * (base[k] + x - mid);
+      if (width && next < width) {
+        const wall = Math.min(width * 0.25, Math.abs(base[k]) * 0.008);
+        pos.array[k] = mid + sign * (wall + (width - wall) * Math.exp((next - width) / (width - wall)));
+      } else pos.array[k] = mid + sign * next;
     }
     pos.needsUpdate = true;
   }

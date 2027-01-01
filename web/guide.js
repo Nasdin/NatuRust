@@ -34,9 +34,9 @@ class FilmRig {
     this.scene.background = new Color(0x243544);
     this.ground = platform();
     this.scene.add(avatar.group, this.ground.group);
-    this.light = lightStage(this.scene);
     this.renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     this.renderer.setSize(size.width, size.height, false);
+    this.light = lightStage(this.scene, this.renderer);
     this.canvas = this.renderer.domElement;
     this.canvas.setAttribute("aria-label", "Clothed motion reference");
     this.lenses = new Lenses();
@@ -61,6 +61,7 @@ class FilmRig {
       moved: this.engine.moved,
       gaps: this.engine.gaps,
       panel: this.engine.panel,
+      contact: this.engine.contact,
       settings,
       body: [0, 0, 0],
     };
@@ -75,6 +76,7 @@ class FilmRig {
       body,
       gaps,
       panel,
+      contact,
     } = this.sample(time);
     const fit = [settings.volume, settings.condition].join("/");
     if (this.fit !== fit) {
@@ -97,10 +99,10 @@ class FilmRig {
     );
     this.avatar.group.position.copy(offset);
     this.avatar.group.quaternion.copy(orientation);
-    this.light(settings.lightDirection, settings.elevation);
-    this.avatar.update(moved, settings, path, phase, gaps, panel);
+    this.light(settings.lightDirection, settings.elevation, offset);
+    this.avatar.update(moved, settings, path, phase, gaps, panel, contact);
     this.avatar.surface(false);
-    this.renderer.render(this.scene, camera);
+    this.avatar.render(this.renderer, this.scene, camera);
   }
 
   dispose() {

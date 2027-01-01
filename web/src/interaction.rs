@@ -115,7 +115,13 @@ impl Interaction {
         self.squeeze = (self.squeeze - dt).max(0.);
     }
 
-    pub(super) fn displace(&mut self, dt: f64, models: &[AvatarModel; 2], moved: &mut [Frame; 2]) {
+    pub(super) fn displace(
+        &mut self,
+        dt: f64,
+        models: &[AvatarModel; 2],
+        moved: &mut [Frame; 2],
+        plane: f64,
+    ) {
         if self.awake <= 0. {
             return;
         }
@@ -147,6 +153,9 @@ impl Interaction {
                 }
             }
             let rest = &models[side].rest().0;
+            // Sample all neighbours before updating any of them. In a lean
+            // the free surface can already be pressed against the sternum.
+            let predicted = moved[side].0;
             for (i, node) in self.offsets[side].iter_mut().enumerate() {
                 let mut goal = [0.; 3];
                 if let Some(Grip {
@@ -155,17 +164,23 @@ impl Interaction {
                     ..
                 }) = grip
                 {
-                    let delta: Vec3 = std::array::from_fn(|k| rest[i][k] - rest[point][k]);
+                    let delta: Vec3 = std::array::from_fn(|k| {
+                        rest[i][k] + predicted[i][k] - (rest[point][k] + predicted[point][k])
+                    });
                     let distance2 = delta.iter().map(|d| d * d).sum::<f64>();
-                    let influence =
-                        (0.28 + 0.72 * (-distance2 / (2. * 0.048f64.powi(2))).exp()) / support;
-                    goal = displacement.map(|x| x * influence);
-                    // Smoothly spread the compressed area sideways. Keep
-                    // each fitted point on its own side of the centre seam.
+                    // The tangential drag carries a broad patch. Normal
+                    // pressure leaves a smaller indentation and a ring of
+                    // displaced tissue that rebounds after release.
+                    let r2 = distance2 / (2. * 0.035f64.powi(2));
+                    let centre = (-r2).exp();
+                    let ring = r2 * centre;
+                    let spread = (-0.52 * r2).exp();
+                    let depth = displacement[2] / support;
                     for k in 0..2 {
-                        goal[k] -= delta[k] * goal[2] * 6.;
+                        goal[k] = displacement[k] * (0.21 + 0.79 * spread) / support
+                            - delta[k] * depth * 10.5 * spread;
                     }
-                    goal[0] = sign * (sign * goal[0]).max(-0.65 * rest[i][0].abs());
+                    goal[2] = depth * (0.09 + 0.91 * centre) - depth.min(0.) * 0.72 * ring;
                 }
                 let (hz, drag) = if grip.is_some() {
                     (49., 0.82)
@@ -173,9 +188,22 @@ impl Interaction {
                     (rate, damping)
                 };
                 node.advance(goal, dt, hz, drag);
-                for k in 0..3 {
-                    moved[side].0[i][k] += node.position[k];
-                }
+                // Resolve against the *current* medial plane, after the
+                // inertial step. Limit inward travel smoothly even during
+                // release overshoot. Redirect the blocked part up and out.
+                let current = sign * (rest[i][0] + predicted[i][0] - plane);
+                let inward = (-sign * node.position[0]).max(0.);
+                let room = (current - 0.0005).max(0.);
+                let travel = if room > 0. {
+                    room * (inward / room).tanh()
+                } else {
+                    0.
+                };
+                let blocked = inward - travel;
+                let p = &mut moved[side].0[i];
+                p[0] += node.position[0] + sign * blocked;
+                p[1] += node.position[1] + 0.14 * blocked;
+                p[2] += node.position[2] + 0.32 * blocked;
             }
         }
     }

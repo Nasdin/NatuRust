@@ -6,17 +6,26 @@ mod interaction;
 mod neckline;
 mod panel;
 use naturust::{CONDITIONS, Config, Drive, Frame, Side};
-use naturust_film::{AvatarModel, Clip, Preset, WipeFrame, rig_frame};
+use naturust_film::{AvatarModel, Clip, Preset, Reach, Tissue, WipeFrame, rig_frame};
 use std::{cell::RefCell, ptr};
 
 struct Pair {
     models: [AvatarModel; 2],
     moved: [Frame; 2],
     interaction: interaction::Interaction,
+    tissue: Tissue,
+    reach: Option<[Reach; 2]>,
     neckline: Option<Box<neckline::Neckline>>,
 }
 
 impl Pair {
+    fn set_reach(&mut self, reach: Option<[Reach; 2]>) {
+        if self.reach.is_some() && reach.is_none() {
+            self.tissue = Tissue::default();
+        }
+        self.reach = reach;
+    }
+
     fn step(&mut self, dt: f64, mut drive: Drive, arm: f64, hold: [f64; 2]) -> bool {
         if !(0.0..=60.0).contains(&dt) || dt == 0. {
             return false;
@@ -32,7 +41,12 @@ impl Pair {
                 }
             }
         }
-        self.interaction.displace(dt, &self.models, &mut self.moved);
+        if let Some(reach) = &self.reach {
+            self.tissue
+                .apply(dt, drive, reach, &self.models, &mut self.moved);
+        }
+        self.interaction
+            .displace(dt, &self.models, &mut self.moved, self.tissue.plane());
         if let Some(rim) = &mut self.neckline {
             rim.advance(dt, drive, &self.moved);
         }
@@ -45,6 +59,8 @@ impl Pair {
         }
         self.moved = [Frame::default(); 2];
         self.interaction.reset();
+        self.tissue = Tissue::default();
+        self.reach = None;
         if let Some(rim) = &mut self.neckline {
             rim.reset();
         }
@@ -79,7 +95,7 @@ pub extern "C" fn wipe_joint(index: usize, arm: usize, joint: usize, axis: usize
     WipeFrame::at(index).arms[arm][joint][axis]
 }
 
-/// Wrist positions and head angles of the sixteen-second satin study.
+/// Wrist positions, head angles and facial controls of the satin study.
 #[unsafe(no_mangle)]
 pub extern "C" fn sweep_pose(index: usize, axis: usize) -> f64 {
     if index >= naturust_film::SWEEP_FRAMES {
@@ -88,6 +104,19 @@ pub extern "C" fn sweep_pose(index: usize, axis: usize) -> f64 {
     match axis {
         0..=5 => naturust_film::sweep(index).arms[axis / 3][2][axis % 3],
         6..=8 => naturust_film::sweep_head(index)[axis - 6],
+        9..=11 => naturust_film::sweep_expression(index)[axis - 9],
+        12..=21 => {
+            let arm = CLIPS.with(|clips| {
+                clips[Preset::Satin as usize]
+                    .reach(index)
+                    .expect("valid satin frame")[(axis - 12) / 5]
+            });
+            match (axis - 12) % 5 {
+                0 => arm.turn,
+                1 => arm.rise,
+                k => arm.elbow[k - 2],
+            }
+        }
         _ => f64::NAN,
     }
 }
@@ -129,6 +158,8 @@ pub extern "C" fn configure(
         models: [left, right],
         moved: [Frame::default(); 2],
         interaction: interaction::Interaction::default(),
+        tissue: Tissue::default(),
+        reach: None,
         neckline: None,
     }));
     true
@@ -183,10 +214,18 @@ pub extern "C" fn play(clip: usize, index: usize) -> bool {
         };
         let (drive, arm) = c.samples[index % c.samples.len()];
         PAIR.with_borrow_mut(|pair| {
-            pair.as_mut()
-                .is_some_and(|p| p.step(c.dt, drive, arm, [0.; 2]))
+            pair.as_mut().is_some_and(|p| {
+                p.set_reach(c.reach(index % c.samples.len()));
+                p.step(c.dt, drive, arm, [0.; 2])
+            })
         })
     })
+}
+
+/// Contact offset in metres, also used when playing back a recorded take.
+#[unsafe(no_mangle)]
+pub extern "C" fn contact_offset() -> f64 {
+    PAIR.with_borrow(|pair| pair.as_ref().map_or(0., |p| p.tissue.plane()))
 }
 
 /// While a clip is paused, let touch and fabric settle under local gravity
@@ -219,8 +258,10 @@ pub extern "C" fn step(
 ) -> bool {
     let drive = [fx, fy, fz, wx, wy, wz, ax, ay, az];
     PAIR.with_borrow_mut(|pair| {
-        pair.as_mut()
-            .is_some_and(|p| p.step(dt, drive, arm, [0.; 2]))
+        pair.as_mut().is_some_and(|p| {
+            p.set_reach(None);
+            p.step(dt, drive, arm, [0.; 2])
+        })
     })
 }
 

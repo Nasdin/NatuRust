@@ -122,6 +122,7 @@ function updateButtons() {
   for (const name of ["point", "axis"]) byId(name).value = state[name];
   const table = [6, 10].includes(state.motion) && state.follow;
   byId("satinTime").disabled = state.motion !== 10;
+  byId("stage").dataset.surface = state.mode;
   byId("stage").classList.toggle(
     "satin-camera",
     state.motion === 10 && state.frame === "beauty" && state.follow && state.mode !== "points",
@@ -208,8 +209,9 @@ function showTime(frame) {
   slider.value = frame;
   const stamp = (frame / 24).toFixed(1);
   slider.setAttribute("aria-valuetext", stamp + " seconds");
-  slider.style.setProperty("--progress", (100 * frame) / 383 + "%");
-  byId("satinClock").value = slider.disabled ? "16 s" : stamp + " / 16 s";
+  slider.style.setProperty("--progress", (100 * frame) / Number(slider.max) + "%");
+  byId("satinClock").value =
+    (slider.disabled ? "" : stamp + " / ") + engine.wasm.clip_len(10) / 120 + " s";
 }
 
 function configure(preserve = false) {
@@ -266,7 +268,7 @@ function draw(time) {
     }
     previousView = signature;
     viewer.draw(state, history, stepIndex);
-    if (state.motion === 10) showTime(Math.floor(((stepIndex - 1) % 1920) / 5));
+    if (state.motion === 10) showTime(Math.floor(((stepIndex - 1) % engine.wasm.clip_len(10)) / 5));
     if (take && viewer.athlete) {
       const remaining = take.capture(time, state, viewer);
       byId("recordTimer").textContent = "● REC  " + remaining.toFixed(1) + " s";
@@ -368,6 +370,7 @@ function expandViewer(expand) {
 function bindLab() {
   byId("expand").onclick = () => expandViewer(!document.body.classList.contains("expanded"));
   const scrub = byId("satinTime");
+  scrub.max = engine.wasm.clip_len(10) / 5 - 1;
   let seek;
   scrub.oninput = () => {
     const frame = Number(scrub.value);

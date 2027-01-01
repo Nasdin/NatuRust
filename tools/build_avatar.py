@@ -14,6 +14,7 @@ import struct
 import sys
 
 import numpy as np
+from scipy.sparse import csr_matrix
 from scipy.spatial import cKDTree
 
 SOURCE = "c523f9638751e12d2ea8be5a3487efab43df5f947b703d8581192c2fe0e532d2"
@@ -289,6 +290,34 @@ def fair_seams(p, w, f, generated):
     w[:, 10] += transfer.sum(axis=1)
 
 
+def blend_joints(p, w, f):
+    # Irregular triangle sizes change the width of a one-ring filter by
+    # an order of magnitude across a shoulder. Average in physical units
+    # on the bind mesh, before any arm is in contact with the torso.
+    x, h, _ = p.T
+    a = np.abs(x)
+    arms = smooth((a - 124) / 62) * smooth((h - 892) / 101)
+    neck = smooth((h - 1238) / 95) * smooth((1444 - h) / 39)
+    blend = np.maximum(arms, neck) * smooth((1460 - h) / 50)
+    selected = np.flatnonzero((h > 844) & (h < 1508) & ((a > 85) | (h > 1186)))
+    u, v, z = p[f].transpose(1, 0, 2)
+    area = np.linalg.norm(np.cross(v - u, z - u), axis=1)
+    ring = sum(np.bincount(k, area, minlength=len(p)) for k in f.T)
+    kernel = cKDTree(p[selected])
+    near = kernel.sparse_distance_matrix(kernel, 48, output_type="coo_matrix")
+    i, j = near.row, near.col
+    width = 15 + 9 * smooth((a[selected] - 130) / 83)
+    weight = np.exp(-((near.data / width[i]) ** 2)) * ring[selected[j]]
+    # Keep the arm and trunk distinct across the gap at the armpit.
+    arm = w[:, [13, 14, 15, 21, 22, 23]].sum(axis=1)[selected]
+    weight *= 1 - smooth((np.abs(arm[i] - arm[j]) - 0.38) / 0.45)
+    weight /= np.maximum(1e-9, np.bincount(i, weight)[i])
+    op = csr_matrix((weight, (i, j)), shape=(len(selected), len(selected)))
+    for _ in range(2):
+        local = w[selected]
+        w[selected] += blend[selected, None] * (op @ local - local)
+
+
 def portrait_normals(p, normal):
     # The scan splits the face, neck and arms into many disjoint UV charts.
     # Average the area normals in a short physical neighbourhood on each
@@ -334,6 +363,7 @@ def rebuild(source, output):
     f = remap.reshape(-1, 3)
     p, w = p[used], w[used]
     fair_seams(p, w, f, used >= len(src))
+    blend_joints(p, w, f)
     v = np.zeros(len(p), dtype=dtype)
     v["position"] = p / 1000
     keep = used < len(src)
@@ -360,9 +390,25 @@ def rebuild(source, output):
     ix["byteLength"] = len(ib)
     vb.update(byteOffset=len(packed), byteLength=len(data))
     packed += data
-    for item in views[:3]:
-        item["byteOffset"] += len(packed) - end
-    packed += blob[end:]
+    # NatuRust computes normals, relief and roughness on the posed surface.
+    # Keep the CC0 colour atlas for the hair and study material. Discard
+    # the unused static normal and metallic maps from this browser asset.
+    colour = views[1]
+    start = colour["byteOffset"]
+    assert start >= end
+    colour["byteOffset"] = len(packed)
+    packed += blob[start : start + colour["byteLength"]]
+    packed += bytes(-len(packed) % 4)
+    doc["bufferViews"] = [colour, *views[3:]]
+    for item in acc:
+        assert item["bufferView"] >= 3
+        item["bufferView"] -= 2
+    doc["images"] = [dict(doc["images"][1], bufferView=0)]
+    doc["textures"] = [dict(doc["textures"][0], source=0)]
+    material = doc["materials"][0]
+    del material["normalTexture"]
+    del material["pbrMetallicRoughness"]["metallicRoughnessTexture"]
+    material["pbrMetallicRoughness"]["metallicFactor"] = 0
     acc[149]["count"] = f.size
     for item in acc[150:155]:
         item["count"] = len(p)

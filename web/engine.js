@@ -83,6 +83,10 @@ export class Engine {
     return this.frameViews;
   }
 
+  get contact() {
+    return { pressing: !!this.wasm.interacting(), plane: this.wasm.contact_offset() };
+  }
+
   get gaps() {
     if (this.gapView?.buffer !== this.wasm.memory.buffer) {
       const address = this.wasm.neckline();

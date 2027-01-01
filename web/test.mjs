@@ -90,7 +90,7 @@ test("the film rig follows the current clip and never changes the lab's state", 
   const before = lab.moved.map((d) => d.slice());
   const rig = lab.fork();
   rig.configure({ ...defaults, volume: 743.54 });
-  for (const [clip, count] of [111, 48, 390, 1, 600, 600, 600, 120, 240, 300, 1920].entries()) {
+  for (const [clip, count] of [111, 48, 390, 1, 600, 600, 600, 120, 240, 300, 14 * 120].entries()) {
     const path = rigPath(rig.wasm, clip);
     assert.equal(path.length, count);
     if (clip === 4) assert.ok(path[220].pitch > 0.35 && path[220].z > 120);

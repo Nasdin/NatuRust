@@ -391,3 +391,65 @@ test("a paused reach retains gravity in the visible pose during a gesture", () =
   assert.ok(Math.abs(a.gaps[37] - b.gaps[37]) < 1e-8);
   assert.equal(a.wasm.hold(0.01, Infinity, 0, 0), 0);
 });
+
+test("the moving contact plane survives a recording, a deep grip and release", async () => {
+  const { scene, animations } = await loadFigure();
+  const actor = new Athlete(scene, animations);
+  for (const volume of [400, 750, 984.55]) {
+    const settings = { ...defaults, volume, motion: 10 };
+    const e = lab(settings),
+      control = lab(settings),
+      w = e.wasm;
+    actor.fit(e.rest, volume);
+    const viewer = { engine: e, scale: 1, panX: 0, panY: 0, yaw: 0, pitch: 0, zoom: 1 };
+    const steps = w.clip_len(10) + 241;
+    const poses = new Paths(w);
+    run(e, steps, 10);
+    run(control, steps, 10);
+    viewer.pose = poses.at(10, steps);
+    const { path, phase } = viewer.pose;
+    const take = new Take(0, settings);
+    take.capture(0, settings, viewer);
+    const plane = e.contact.plane;
+    if (volume === 750) assert.ok(Math.abs(plane) > 0.004);
+    for (let i = 0; i < 480; i++) e.hold(1 / 120, path);
+    const neutral = e.moved.map((side) => side.slice());
+    for (const s of [0, 1]) assert.ok(w.grip(s, 14, s === 0 ? -50 : 50, 0, -42));
+    for (let i = 0; i < 60; i++) e.hold(1 / 120, path);
+    take.capture(500, settings, viewer);
+    assert.ok(Math.abs(take.at(0.25).contact.plane - (plane + e.contact.plane) / 2) < 1e-12);
+    assert.ok(take.at(0.25).contact.pressing);
+    for (let j = 0; j < 19; j++) {
+      const x = (s) => e.rest[s][j * 3] + e.moved[s][j * 3];
+      assert.ok(x(0) > x(1), "Anchor order reversed at " + j);
+    }
+    for (const s of [0, 1]) assert.ok(e.moved[s][44] < neutral[s][44] - 0.022);
+    actor.update(e.moved, settings, path, phase, e.gaps, e.panel, e.contact);
+    const { position, nrBind, nrDiffuse } = actor.mesh.geometry.attributes;
+    assert.ok(nrDiffuse.array.every(Number.isFinite));
+    for (const k of actor.motion.vertices) {
+      const j = k / 3;
+      if (nrBind.getY(j) > 1230 || nrBind.getY(j) < 1146 || nrBind.getZ(j) < 132) continue;
+      const side = Math.sign(actor.base[k]);
+      assert.ok(
+        side * (position.getX(j) - e.contact.plane) > -1e-7,
+        "A triangle crossed the contact plane",
+      );
+    }
+    const held = position.array.slice();
+    w.release_control(0);
+    w.release_control(1);
+    for (let i = 0; i < 540; i++) e.hold(1 / 120, path);
+    assert.equal(w.interacting(), 0);
+    // The unforced pose still settles slowly on the largest fit. Compare
+    // against an independent no-grip simulation at the same instant.
+    for (let i = 0; i < 480 + 60 + 540; i++) control.hold(1 / 120, path);
+    assert.deepEqual(e.moved, control.moved);
+    const t = take.at(0.5);
+    actor.update(t.moved, t.settings, t.step.path, t.step.phase, t.gaps, t.panel, t.contact);
+    assert.deepEqual(position.array, held);
+    e.advance(3, 0);
+    assert.equal(e.contact.plane, 0);
+  }
+  actor.dispose();
+});

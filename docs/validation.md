@@ -20,8 +20,9 @@ The browser runs the WebAssembly solver with unit softness and damping, using [t
 | Browser | Compiled WebAssembly, bundled clips, provider contracts, UI and API graphs | Read assets on a clean build, test exports and verify ZIP contents and wiring |
 | Interaction | Independent hand constraints, a tap shorter than one display frame, gravity and drape | Keep contacts local, bound compression, preserve a released point’s return to rest and rotate gravity with the pose |
 | Avatar | Skin weights, palm and foot vertices, wrist targets and repeated timestamps | Keep palms and toes on their surfaces, clear the floor on jump and return to the same animation sample |
-| Surface registration | 36 fits × 38 anchors, followed through the skeleton | Distance below 0.30 mm at rest and 1.50 mm for the sampled standing, running and wiping poses |
-| Recording | Stored poses, grips, fit changes, camera positions and the animation cycle boundary | Preserve samples independently of mutable WebAssembly memory and export the selected H3 anchor and LTX mask |
+| Surface registration | (36 fits + 4 interpolations) × 38 anchors, followed through the skeleton | Distance below 0.30 mm at rest and 1.50 mm for the sampled standing, running and wiping poses |
+| Satin | Two 120 Hz cycles, wrist and ankle targets, a sliding contact plane and independent ray tests in selected poses | Keep the landmarks in order, the wrist and ankle errors below 0.01 mm, the skirt closed and the garment clear of the arms at the sampled contact points |
+| Recording | Stored poses, grips, contact plane, fit changes, camera positions and the animation cycle boundary | Preserve samples independently of mutable WebAssembly memory and export the selected H3 anchor and LTX mask |
 
 ## What is on the screen
 
@@ -29,9 +30,23 @@ The [source report](https://github.com/mino-minomushi/NatuPy/blob/1a670c3200bfa2
 
 The [mesh builder](../tools/build_avatar.py) removes the old top and the underlying torso region from the CC0 rig. It joins the remaining upper body and waist with 65 rings. The [browser fitter](../web/surface.js) interpolates radius by angle and height through the landmarks. The tip contour is centred on N3. Its profile, the sternum, lower folds, back and transition to the shoulders are modelling choices. The mesh between landmarks has no independent ground truth. The nine source sizes use their fitted models directly. The [750 mL animation preset](../film/src/avatar.rs) steps the 743.54 and 859.93 mL fits independently, then blends both standing positions and displacements by (750 − 743.54) / (859.93 − 743.54). It is excluded from the 52 reference comparisons. The selector controls model input. The enclosed volume of the display mesh is unmeasured.
 
-The [registration test](../web/test/registration.test.mjs) finds the closest point on a triangle at rest, saves its barycentric coordinates and follows that same material point through deformation and bone transforms. This catches slipping that a repeated nearest-point search could hide. Across 1,520 attachments across the 36 fits and four blends, the mean rest error was 0.046 mm and the maximum was 0.289 mm. Across 4,560 sampled poses and attachments, RMS was 0.129 mm and the maximum was 1.455 mm. Those distances measure how faithfully the renderer places the supplied points. They cannot establish anatomical accuracy.
+The [registration test](../web/test/registration.test.mjs) finds the closest point on a triangle at rest, saves its barycentric coordinates and follows that same material point through deformation and bone transforms. This catches slipping that a repeated nearest-point search could hide. For 1,520 attachments on the 36 fits and four blends, the mean rest error was 0.046 mm and the maximum was 0.289 mm. Across 4,560 sampled poses and attachments, RMS was 0.129 mm and the maximum was 1.455 mm. Those distances measure how faithfully the renderer places the supplied points. They cannot establish anatomical accuracy.
+
+## The Satin reach
+
+The [timing reference](https://x.com/YishenBuilds/status/2138623095468589199) contains 384 frames at 24 fps. Its last four seconds play at half speed. We kept the first 288 frames of timing and sampled every other frame of the final 96, giving 336 display intervals over 14 seconds. A periodic spline blends [168 pose controls](../film/src/sweep_keys.rs) at 120 Hz. The controls fit the apparent torso and head motion, eyelid closure and mouth movement. The hands follow authored paths, and the last part blends back to the start. A single camera cannot determine the true depth, body measurements, tissue properties or contact force.
+
+The [arm solver](../film/src/reach.rs) positions each elbow from the measured bone lengths of the included character and the target wrist. In [the secondary motion layer](../film/src/tissue.rs), contact with the upper arm or forearm changes the target for two spring responses on each side. One moves the bulk, the other follows with a delay that varies across the surface. The shared contact boundary can shift laterally. When a take plays back, the mesh receives the recorded displacements and the same boundary. The [browser](../web/contact.js) also samples the bent arm triangles in the moving chest frame to keep cloth and skin clear between anchors. These are reduced animation models. They do not simulate individual anatomical tissue layers.
 
 The **Satin** preset drives an extra 15 × 7 elastic grid in Rust. A 75-column front panel interpolates the grid and uses a radial contact envelope over the torso. The trim graph shows the separate 75-sample edge model before contact projection. The sewn waist, procedural folds and fitted garments are display approximations. Neither cloth strain nor body volume is inferred from the video.
+
+### Skin and lighting
+
+The [surface shader](../web/skin.js) uses one skin material from face to feet. Pores, fine lines, roughness and pigment are defined in the rest coordinates of the 3D mesh. The [normals](../web/normals.js) follow the posed triangles across UV seams. Facial controls change the geometry of the lids, mouth and cheeks. No projected portrait is involved. The original atlas supplies the hair colour and the painted study mode.
+
+The [screen-space diffusion pass](../web/diffusion.js) spreads diffuse illumination at several distances, with a wider profile in red. A depth check limits bleeding between surfaces. It preserves the specular reflection at the native render resolution and skips mesh views, study materials and viewports under 240 physical pixels high. This approximates subsurface scattering using visible surfaces. Light travelling through hidden geometry is outside the model.
+
+## Interpreting the results
 
 For independent validation against people, collect consented 3D motion and surface measurements with calibrated distances, synchronized chest and arm inputs, and documented support conditions. Reserve whole participants and motions for testing. Compare the raw point trajectories in a common thorax frame before judging a render or a generated film.
 

@@ -88,7 +88,7 @@ export class Viewer {
       this.athlete = figure;
       this.ground = platform();
       this.scene.add(figure.group, this.ground.group);
-      this.lightStage = lightStage(this.scene);
+      this.lightStage = lightStage(this.scene, this.renderer);
       this.revision++;
       this.onReady?.();
     } catch (err) {
@@ -164,8 +164,16 @@ export class Viewer {
         actor.group.quaternion.copy(this.orientation);
         actor.group.position.copy(offset);
         if (dressed) {
-          this.lightStage(settings.lightDirection, settings.elevation);
-          dressed.update(this.engine.moved, settings, path, phase, this.engine.gaps, this.engine.panel);
+          this.lightStage(settings.lightDirection, settings.elevation, offset);
+          dressed.update(
+            this.engine.moved,
+            settings,
+            path,
+            phase,
+            this.engine.gaps,
+            this.engine.panel,
+            this.engine.contact,
+          );
         } else {
           this.avatar.wire(mode !== "solid", outfit, settings.fabric);
           this.avatar.update(this.engine.moved);
@@ -176,7 +184,8 @@ export class Viewer {
         if (dressed) dressed.surface(mode === "mesh" || (split && i === 0));
         renderer.setViewport(i * panel, 0, panel, h);
         if (split) renderer.setScissor(i * panel, 0, panel, h);
-        renderer.render(this.scene, camera);
+        if (dressed) dressed.render(renderer, this.scene, camera);
+        else renderer.render(this.scene, camera);
       }
     }
     const project = (v) => {

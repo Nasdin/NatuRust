@@ -4,7 +4,7 @@
 
 **Real-time breast and garment motion for adult 3D characters.** Drag the model, change its pose and watch the fabric settle. Record five seconds of your performance and turn it into a video guide, all in your browser.
 
-[**Open Motion Lab**](https://nasdin.github.io/NatuRust/) · [Satin in close-up](https://nasdin.github.io/NatuRust/?motion=satin&volume=743.54&view=solid#lab) · [Validation replay](https://nasdin.github.io/NatuRust/#validation) · [**Try the AI close-up**](https://nasdin.github.io/NatuRust/?shot=silk&view=split#film) · [Video Studio](https://nasdin.github.io/NatuRust/#studio) · [ComfyUI kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip)
+[**Open Motion Lab**](https://nasdin.github.io/NatuRust/) · [Satin in close-up](https://nasdin.github.io/NatuRust/?motion=satin&volume=750&view=solid#lab) · [Validation replay](https://nasdin.github.io/NatuRust/#validation) · [**Try the AI close-up**](https://nasdin.github.io/NatuRust/?shot=silk&view=split#film) · [Video Studio](https://nasdin.github.io/NatuRust/#studio) · [ComfyUI kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip)
 
 NatuRust is an independent Rust port of [NatuPy](https://github.com/mino-minomushi/NatuPy). Give the solver a chest bone’s movement and it returns 19 three-dimensional displacements on each side. One implementation powers the native library, CLI, WebAssembly demo and ComfyUI node. The browser adds an articulated character, touch controls, garment mesh, motion plots and video export.
 
@@ -12,7 +12,7 @@ NatuRust is an independent Rust port of [NatuPy](https://github.com/mino-minomus
 
 [![The 3D bounce guide beside its moving garment mesh](assets/bounce.gif)](https://nasdin.github.io/NatuRust/?shot=bounce&view=mesh#film)
 
-1. Open [Satin in split view](https://nasdin.github.io/NatuRust/?view=split&motion=satin&volume=743.54#lab). Scrub the 16-second reach, then drag the background to see the folds from another angle. Choose **Table** for the wrists and cloth. The amber section marks the middle 15 samples of a 75-point trim. **Trim gap** plots the simulated edge offsets before the display mesh resolves contact.
+1. Open [Satin in split view](https://nasdin.github.io/NatuRust/?view=split&motion=satin&volume=750#lab). Scrub the 14-second reach, then drag the background to see the folds from another angle. Choose **Table** for the wrists and cloth. The amber section marks the middle 15 samples of a 75-point trim. **Trim gap** plots the simulated edge offsets before the display mesh resolves contact.
 2. Switch to **Torso**. Drag either side, hold both sides with two fingers, or press **Squeeze**. Try **Shake**, then **Rest**. Change the size per side and switch **Support** to compare the response.
 3. Try [Run](https://nasdin.github.io/NatuRust/?motion=run#lab), [Jump](https://nasdin.github.io/NatuRust/?motion=jump#lab) or [Push-up](https://nasdin.github.io/NatuRust/?motion=pushup#lab). **Pose** adjusts the torso. **Fit** controls softness, damping and drape. **CSV** downloads up to three seconds of point and gap history.
 
@@ -26,7 +26,9 @@ NatuRust is an independent Rust port of [NatuPy](https://github.com/mino-minomus
 
 Motion Lab opens on **Satin** with the satin dress. Motion Lab, Live Film and the ComfyUI node start at **750 mL per side**, **Support → None**, **Softness 1.50** and **Damping 1.00**. Changing outfits or exercises preserves your support and softness. Reset restores these values.
 
-The default **Satin** loop uses an original rig and a hand-keyed 16-second motion inspired by [this clip](https://x.com/YishenBuilds/status/2138623095468589199). Rust evaluates the reach at 120 Hz and moves an elastic front panel. The browser drapes it over the moving surface and joins the skirt at the waist. Orbit, pause, shake or change the fit while it plays. The clip supplies a visual reference for timing and framing. No video frames or face textures from the clip are loaded.
+**Satin** is a 14-second table wipe. The [visual reference](https://x.com/YishenBuilds/status/2138623095468589199) plays its last four seconds at half speed. The lab restores that section to real time. Scrub 336 frames at 24 fps while the solver runs at 120 Hz. All movement and shading come from the 3D character, numerical pose controls and live lighting.
+
+Try **Table** to see the working hand and the braced hand. Switch to **Close-up** to see how the motion travels through the upper arms, soft tissue and satin. Open **Studio lighting** and move the light to inspect the same skin material on the face, shoulders and limbs. [How the rig, clothing and skin work](docs/validation.md#the-satin-reach).
 
 The solver has nine fitted sizes from 100 to 984.55 mL per side and four support conditions. The additional 750 mL animation setting interpolates the positions from the 743.54 and 859.93 mL fits. The original fit is based on finite element simulations of one body. NatuRust builds its own surface through the 19 published landmarks and their mirror points. [See how we test the fit](docs/validation.md#what-is-on-the-screen). The shape between those points, the skeleton, touch and the garment are animation extensions.
 

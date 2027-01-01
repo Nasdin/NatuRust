@@ -119,7 +119,7 @@ export class Cowl {
       const index = k * 3;
       const u = Math.abs(angle);
       const oldY = positions[index + 1] * 1000;
-      const y = height + (oldY - height) * (1 - 0.65 * free) + dy * 0.77 * free;
+      const y = height + (oldY - height) * (1 - 0.47 * free) + (9 * (1 - v) + dy * 0.82) * free;
       const theta = angle + (dx * free) / 195;
       sin[k] = Math.sin(theta);
       cos[k] = Math.cos(theta);
@@ -133,31 +133,31 @@ export class Cowl {
       // front away when leaning. The waist and outer seams remain attached.
       const crest = mix(body.left, body.right, smooth(0.5 + theta * 1.5));
       const waist = smooth((v - 0.14) / 0.86);
-      const bridge = mix(crest + 2 - 0.45 * Math.max(0, y - 1210), 136, waist) / Math.max(0.74, cos[k]);
-      const hold = smooth((0.56 - u) / 0.3) * slack;
+      const bridge = mix(crest + 1 - 0.5 * Math.max(0, y - 1210), 136, waist) / Math.max(0.74, cos[k]);
+      const hold = smooth((0.51 - u) / 0.38) * slack;
       const envelope = Math.max(contact[k], mix(contact[k], bridge, hold));
       const lift = (gaps?.[Math.floor(k / stride)] ?? 2) - 2;
-      const wave = v * 35 + 1.85 * Math.sin(3.7 * angle + 0.014 * dx) - 8 * u * u - 0.028 * dz;
-      const ripples = 6.4 * Math.sin(wave) + 3.4 * Math.sin(1.68 * wave - 2 * angle);
+      const wave = v * 30 + 2.18 * Math.sin(3.7 * angle + 0.055 * dx) - 7 * u * u - 0.054 * dz;
+      const ripples = 9.6 * Math.sin(wave) + 4.2 * Math.sin(1.68 * wave - 2 * angle);
       const pleats =
         3.7 * Math.sin(20 * angle + v * 6 + 0.035 * dx) + 2.1 * Math.cos(39 * angle - v * 4);
-      const hem = 5 * Math.exp(-((v / 0.04) ** 2));
+      const hem = 6.5 * Math.exp(-((v / 0.032) ** 2)) - 4 * Math.exp(-(((v - 0.065) / 0.026) ** 2));
       const ease = smooth((1 - v) * 5);
       const loose = Math.max(smooth((0.61 - u) / 0.33), smooth(v / 0.48));
       const folds =
         (ripples * (1 - 0.55 * u) + pleats * (0.44 + u) + 7 + hem) *
         slack *
         ease *
-        (0.15 + 0.85 * loose);
+        (0.28 + 0.72 * loose);
       r[k] = Math.max(
         contact[k],
-        envelope + fade * (folds + dz * 0.36 * loose + lift * 0.18 * (1 - v) ** 3),
+        envelope + fade * (folds + dz * 0.31 * loose + lift * 0.18 * (1 - v) ** 3),
       );
       positions[index + 1] = mix(oldY, y, fade) / 1000;
     }
     // Relax the display mesh with unilateral contact. This smooths high
     // frequency collision noise while retaining the rolled lip and folds.
-    for (let pass = 0; pass < 6; pass++) {
+    for (let pass = 0; pass < 5; pass++) {
       for (let k = 0; k < r.length; k++) {
         const row = k % stride;
         const left = k >= stride ? r[k - stride] : r[k];

@@ -41,6 +41,7 @@ impl Preset {
 pub struct Clip {
     pub samples: Vec<(Drive, f64)>,
     pub dt: f64,
+    pub(crate) reaches: Vec<[crate::Reach; 2]>,
 }
 
 /// Synthetic gestures for a five-second fashion shot. Pivot around the hips,
@@ -73,13 +74,20 @@ impl Clip {
             Preset::Dance => Self::dance(),
             Preset::Rest => Self {
                 samples: vec![(AT_REST, 0.0)],
+                reaches: Vec::new(),
                 dt: 1.0 / 120.0,
             },
             _ => Self::gesture(preset),
         }
     }
 
+    pub fn reach(&self, index: usize) -> Option<[crate::Reach; 2]> {
+        self.reaches.get(index).copied()
+    }
     pub fn source(&self, speed: f64) -> MotionSource<'_> {
+        if !self.reaches.is_empty() {
+            return MotionSource::Performance { clip: self, speed };
+        }
         MotionSource::Loop {
             samples: &self.samples,
             dt: self.dt,
@@ -102,7 +110,11 @@ impl Clip {
                 (drive, fields.next().expect("complete embedded clip row"))
             })
             .collect();
-        Self { samples, dt }
+        Self {
+            samples,
+            dt,
+            reaches: Vec::new(),
+        }
     }
 
     fn bounce() -> Self {
@@ -129,6 +141,7 @@ impl Clip {
             .collect();
         Self {
             samples,
+            reaches: Vec::new(),
             dt: 1.0 / 120.0,
         }
     }
@@ -170,7 +183,18 @@ impl Clip {
                 }
             }
         }
+        let reaches = if preset == Preset::Satin {
+            (0..frames)
+                .map(|frame| {
+                    let pose = crate::sweep(frame);
+                    std::array::from_fn(|i| crate::Reach::solve(&pose, i))
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         Self {
+            reaches,
             samples: drives.into_iter().zip(swings).collect(),
             dt: 1. / 120.,
         }

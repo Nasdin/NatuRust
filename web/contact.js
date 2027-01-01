@@ -1,0 +1,158 @@
+// Arm contact in the moving thorax frame (mm). Rust moves the landmarks.
+// The display surface and garment have many more vertices, skinned to
+// different joints. Project the actual bent arm onto a pair of YZ grids.
+import { Matrix4, Vector3 } from "three";
+
+const step = 2.5,
+  wide = 148,
+  high = 136,
+  size = wide * high;
+const level = (y) => (y + 164) / step;
+const column = (z) => (z + 64) / step;
+const safe = 310;
+
+class Envelope {
+  data = new Float32Array(size);
+  reset() {
+    this.data.fill(safe);
+  }
+  triangle(a, b, c) {
+    const y = level(a.y),
+      z = column(a.z);
+    const u = level(b.y),
+      v = column(b.z);
+    const r = level(c.y),
+      s = column(c.z);
+    const det = (u - y) * (s - z) - (r - y) * (v - z);
+    if (Math.abs(det) < 1e-7) return;
+    const row0 = Math.max(0, Math.ceil(Math.min(y, u, r)));
+    const row1 = Math.min(high - 1, Math.max(y, u, r));
+    const col0 = Math.max(0, Math.ceil(Math.min(z, v, s)));
+    const col1 = Math.min(wide - 1, Math.max(z, v, s));
+    for (let j = row0; j <= row1; j++)
+      for (let i = col0; i <= col1; i++) {
+        const m = ((j - y) * (s - z) - (i - z) * (r - y)) / det;
+        const n = ((i - z) * (u - y) - (j - y) * (v - z)) / det;
+        if (m < 0 || n < 0 || m + n > 1) continue;
+        const x = Math.abs(a.x * (1 - m - n) + b.x * m + c.x * n);
+        const k = j * wide + i;
+        this.data[k] = Math.min(this.data[k], x);
+      }
+  }
+  close() {
+    // Extend each tangent beyond the silhouette at a bounded slope. This
+    // fills subcell gaps and lets the sheet turn around the side of the arm.
+    const d = this.data,
+      slope = 1.04 * step;
+    for (let j = 1; j < high; j++) {
+      for (let i = 1; i < wide; i++) {
+        const k = j * wide + i;
+        d[k] = Math.min(d[k], d[k - 1] + slope, d[k - wide] + slope);
+      }
+    }
+    for (let j = high - 2; j >= 0; j--) {
+      for (let i = wide - 2; i >= 0; i--) {
+        const k = j * wide + i;
+        d[k] = Math.min(d[k], d[k + 1] + slope, d[k + wide] + slope);
+      }
+    }
+  }
+  bound(y, z) {
+    const r = level(y),
+      s = column(z);
+    const i = Math.floor(s),
+      j = Math.floor(r);
+    if (i < 0 || j < 0 || i >= wide - 1 || j >= high - 1) return safe;
+    const k = j * wide + i,
+      a = s - i,
+      b = r - j,
+      d = this.data;
+    return (d[k] * (1 - a) + d[k + 1] * a) * (1 - b) + (d[k + wide] * (1 - a) + d[k + wide + 1] * a) * b;
+  }
+}
+
+export class ArmContact {
+  fields = [new Envelope(), new Envelope()];
+  triangle = [];
+  posed = [];
+  palette = [];
+  p = new Vector3();
+  matrix = new Matrix4();
+  constructor(mesh, trunk) {
+    const { geometry, skeleton } = mesh;
+    const arm = new Set(),
+      indices = geometry.index.array;
+    const bind = geometry.attributes.nrBind;
+    const sleeve = (i) => trunk[i] < 0.54 && bind.getY(i) > 896;
+    for (let k = 0; k < indices.length; k += 3) {
+      const a = indices[k],
+        b = indices[k + 1],
+        c = indices[k + 2];
+      if (!sleeve(a) || !sleeve(b) || !sleeve(c)) continue;
+      this.triangle.push(a, b, c);
+      arm.add(a).add(b).add(c);
+    }
+    this.arm = Uint32Array.from(arm);
+    for (const i of arm) this.posed[i] = new Vector3();
+    this.palette = skeleton.bones.map(() => new Matrix4());
+    this.mesh = mesh;
+  }
+  update(chest) {
+    const { mesh, palette, arm, fields, posed, triangle } = this;
+    const { skeleton, geometry } = mesh;
+    const inv = chest.clone().invert();
+    for (let i = 0; i < palette.length; i++) {
+      palette[i]
+        .multiplyMatrices(inv, skeleton.bones[i].matrixWorld)
+        .multiply(skeleton.boneInverses[i])
+        .multiply(mesh.bindMatrix);
+    }
+    for (const i of arm) {
+      this.skin(geometry.attributes, i);
+      posed[i].fromBufferAttribute(geometry.attributes.position, i).applyMatrix4(this.matrix);
+    }
+    for (const field of fields) field.reset();
+    for (let i = 0; i < triangle.length; i += 3) {
+      const a = posed[triangle[i]];
+      fields[a.x > 0 ? 0 : 1].triangle(a, posed[triangle[i + 1]], posed[triangle[i + 2]]);
+    }
+    for (const f of fields) f.close();
+    return this;
+  }
+  // The garment inherits the body skeleton and bind matrix, but may use
+  // other weights at a seam. Resolve each point after its own skinning.
+  skin({ skinIndex, skinWeight }, i) {
+    const coefficients = this.matrix.elements;
+    coefficients.fill(0);
+    for (let j = 4 * i; j < 4 * i + 4; j++) {
+      const weight = skinWeight.array[j];
+      if (!weight) continue;
+      const part = this.palette[skinIndex.array[j]].elements;
+      for (let k = 0; k < 16; k++) coefficients[k] += weight * part[k];
+    }
+  }
+  constrain(attrs, i, ease) {
+    const { position } = attrs;
+    if (Math.abs(position.getX(i)) < 0.044 || position.getY(i) < 1.01 || position.getY(i) > 1.329)
+      return;
+    this.skin(attrs, i);
+    const { x, y, z } = this.p.fromBufferAttribute(position, i).applyMatrix4(this.matrix);
+    if (z < -33 || y > 134) return;
+    const surface = this.fields[x > 0 ? 0 : 1].bound(y, z);
+    const depth = Math.abs(x) - Math.max(60, surface - ease);
+    const width = 12;
+    if (depth <= -width) return;
+    const move = depth >= width ? depth : (depth + width) ** 2 / (4 * width);
+    const fade = Math.min(1, (134 - y) / 31, (z + 33) / 32);
+    const shift = -Math.sign(x) * move * fade * fade * (3 - 2 * fade);
+    // Invert only for contacts. The first inverse column converts a
+    // purely lateral displacement from chest mm to bind-space metres.
+    const q = this.matrix.invert().elements;
+    position.setXYZ(
+      i,
+      position.getX(i) + shift * q[0],
+      position.getY(i) + shift * q[1],
+      position.getZ(i) + shift * q[2],
+    );
+  }
+}

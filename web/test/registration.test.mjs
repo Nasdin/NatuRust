@@ -198,6 +198,81 @@ function checkSkirt(avatar) {
   assert.ok(count > 5000);
 }
 
+// An independent ray test on skinned triangles catches tunnelling between
+// samples of the live collision grid. Use only the arm away from the shared
+// edge at the axilla. All positions below are thorax-local millimetres.
+function checkArm(a) {
+  const inverse = a.chest.clone().invert();
+  const {
+    index,
+    attributes: { nrBind },
+  } = a.mesh.geometry;
+  const local = (mesh, i) => skinned(mesh, i, new Vector3()).applyMatrix4(inverse);
+  const arms = [[], []];
+  const include = (i) => a.trunk[i] < 0.5 && nrBind.getY(i) > 923;
+  for (let i = 0; i < index.count; i += 3) {
+    const j = index.getX(i),
+      k = index.getX(i + 1),
+      l = index.getX(i + 2);
+    if (!include(j) || !include(k) || !include(l)) continue;
+    const v = local(a.mesh, j);
+    const b = local(a.mesh, k),
+      c = local(a.mesh, l);
+    if (Math.min(v.z, b.z, c.z) > 255 || Math.max(v.z, b.z, c.z) < 0) continue;
+    arms[v.x < 0 ? 1 : 0].push([v, b, c]);
+  }
+  const ray = new Ray(),
+    hit = new Vector3();
+  let samples = 0;
+  const check = (mesh, i) => {
+    const p = local(mesh, i);
+    if (p.z < 0 || p.y > 104 || Math.abs(p.x) < 42) return;
+    ray.origin.set(0, p.y, p.z);
+    ray.direction.set(Math.sign(p.x), 0, 0);
+    let low = Infinity,
+      high = -Infinity;
+    for (const [u, v, w] of arms[p.x < 0 ? 1 : 0]) {
+      if (!ray.intersectTriangle(u, v, w, false, hit)) continue;
+      low = Math.min(low, Math.abs(hit.x));
+      high = Math.max(high, Math.abs(hit.x));
+    }
+    if (high > low) samples++;
+    assert.ok(
+      Math.abs(p.x) <= low + 0.2 || Math.abs(p.x) >= high - 0.2,
+      `Arm intersects vertex ${i} at ${p.toArray()}`,
+    );
+  };
+  for (let i = 0; i < 75 * 33; i++) check(a.garment.mesh, i);
+  for (let i = 0; i < nrBind.count; i++) {
+    if (
+      a.trunk[i] > 0.76 &&
+      nrBind.getY(i) > 1050 &&
+      nrBind.getY(i) < 1295 &&
+      nrBind.getZ(i) > 15 &&
+      Math.abs(nrBind.getX(i)) > 45
+    )
+      check(a.mesh, i);
+  }
+  assert.ok(samples > 1400);
+}
+
+function checkReach(a, path) {
+  for (const { sign, arm, leg } of a.exercise.sides) {
+    const id = sign > 0 ? "left" : "right";
+    const elbow = a.group.worldToLocal(arm.mid.getWorldPosition(new Vector3()));
+    const expected = new Vector3(...["X", "Y", "Z"].map((k) => path[id + k]));
+    assert.ok(elbow.distanceTo(expected) < 0.01, "The mesh elbow must follow the Rust contact geometry");
+    const wrist = arm.tip.getWorldPosition(new Vector3());
+    const [x, , z] = path.hands[sign > 0 ? 1 : 0];
+    assert.ok(
+      wrist.distanceTo(new Vector3(x, sign > 0 ? -256 : -235, z)) < 0.01,
+      "Wrist slipped off the table",
+    );
+    const foot = leg.tip.getWorldPosition(new Vector3());
+    assert.ok(foot.distanceTo(leg.end.clone().add(new Vector3(0, 0, 84))) < 0.01, "Ankle drift");
+  }
+}
+
 test("Satin has a continuous waist and anchored straps throughout the reach", async () => {
   const a = await actor();
   const fit = {
@@ -205,7 +280,7 @@ test("Satin has a continuous waist and anchored straps throughout the reach", as
     motion: 10,
     outfit: "dress",
     arms: 24,
-    volume: 743.54,
+    volume: 750,
     condition: "none",
     softness: 1.5,
     damping: 1,
@@ -218,19 +293,27 @@ test("Satin has a continuous waist and anchored straps throughout the reach", as
   let waist = 0,
     strap = 0;
   const period = engine.wasm.clip_len(10);
-  assert.equal(period, 1920);
+  assert.equal(period, 14 * 120);
   for (let n = 0; n < 2 * period; n++) {
     engine.advance(10, n);
     if (n < period || n % 30) continue;
     const { path, phase } = paths.at(10, n + 1);
     a.group.rotation.set(path.pitch, path.yaw, path.roll, "YXZ");
     a.group.position.set(path.x, path.y, path.z);
-    a.update(engine.moved, fit, path, phase, engine.gaps, engine.panel);
+    a.update(engine.moved, fit, path, phase, engine.gaps, engine.panel, engine.contact);
     a.group.updateMatrixWorld(true);
     const garment = a.garment.mesh;
     const skirt = a.skirt.geometry.attributes.position;
     assert.ok(skirt.array.every(Number.isFinite));
-    if (n % 120 === 0) checkSkirt(a);
+    checkReach(a, path);
+    if ([570, 960, 1200].includes(n % period)) checkArm(a);
+    if (n % 120 === 0 || n % period === 1470) checkSkirt(a);
+    for (let i = 0; i < skirt.count; i += 149) {
+      assert.ok(
+        p.fromBufferAttribute(skirt, i).distanceTo(q.fromBufferAttribute(skirt, i + 148)) < 0.001,
+        "Open dress seam",
+      );
+    }
     for (let i = 0; i < 149; i++) {
       skinned(garment, 33 * i + 32, p);
       q.fromBufferAttribute(skirt, i).applyMatrix4(a.skirt.matrixWorld);

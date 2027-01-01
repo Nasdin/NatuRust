@@ -1,0 +1,106 @@
+//! Retarget the worktop path to the skinned avatar, in bind-space mm.
+//! The solver and the renderer use the same arm segments for contact.
+//! The avatar has shorter arms than the generic WipeFrame skeleton.
+use crate::WipeFrame;
+use naturust::Vec3;
+use std::array::from_fn;
+
+#[derive(Clone, Copy)]
+pub struct Reach {
+    pub turn: f64,
+    pub rise: f64,
+    pub shoulder: Vec3,
+    pub elbow: Vec3,
+    pub wrist: Vec3,
+}
+
+fn local_wrist(pose: &WipeFrame, side: usize) -> Vec3 {
+    let [x, y, z, pitch, yaw, roll] = pose.torso;
+    let [px, _, pz] = pose.arms[1 - side][2];
+    // Palm clearance on the 62 mm higher counter. The wiping hand
+    // rests on a cloth and each hand has a different palm thickness.
+    let py = if side == 0 { -256. } else { -235. };
+    let (dx, dy, dz) = (1000. * (px - x), py - 1000. * y, 1000. * (pz - z));
+    let (a, b) = pitch.sin_cos();
+    let (c, d) = yaw.sin_cos();
+    let (e, f) = roll.sin_cos();
+    let right = d * dx - c * dz;
+    let forward = c * dx + d * dz;
+    let up = b * dy + a * forward;
+    [f * right + e * up, f * up - e * right, b * forward - a * dy]
+}
+
+impl Reach {
+    pub(super) fn solve(pose: &WipeFrame, side: usize) -> Self {
+        let wrist = local_wrist(pose, side);
+        // Clavicle pivot, offset to humeral head, upper and lower segment
+        // lengths. These measurements are from the included rig.
+        let (sign, x, y, z, dx, dz, upper, lower) = if side == 0 {
+            (
+                1., 39.516, 114.541, -62.684, 137.707, -31.839, 223.6133, 230.1125,
+            )
+        } else {
+            (
+                -1., -29.347, 118.165, -62.092, -137.740, -32.477, 236.997, 232.2292,
+            )
+        };
+        let lateral = sign * wrist[0];
+        let turn =
+            0.47 + (wrist[2] - 305.) * 0.00155 - ((lateral - 120.) * 0.0013).clamp(-0.12, 0.09);
+        let rise: f64 = 0.395;
+        let (s, c) = turn.sin_cos();
+        let (v, h) = rise.sin_cos();
+        let shoulder = [
+            x + dx * c * h - sign * dz * s,
+            y + sign * dx * v,
+            z + dx * sign * s * h + dz * c,
+        ];
+        // Intersection of the two bone-length spheres. Select the lower
+        // point of that circle, limiting the medial swing around the ribs.
+        let offset: Vec3 = from_fn(|k| wrist[k] - shoulder[k]);
+        let distance = offset.iter().map(|d| d * d).sum::<f64>().sqrt();
+        let axis = offset.map(|v| v / distance);
+        let along = (distance * distance + upper * upper - lower * lower) / (2. * distance);
+        let radius = (upper * upper - along * along).max(0.).sqrt();
+        let flat = axis[1].hypot(axis[2]);
+        let target = sign * (154. + 0.27 * (lateral - 90.).max(0.));
+        let across = ((target - shoulder[0] - along * axis[0]) / flat)
+            .clamp(-0.985 * radius, 0.985 * radius);
+        let down = (radius * radius - across * across).max(0.).sqrt();
+        let right = [flat, -axis[0] * axis[1] / flat, -axis[0] * axis[2] / flat];
+        let back = [0., -axis[2] / flat, axis[1] / flat];
+        let elbow = from_fn(|i| shoulder[i] + along * axis[i] + across * right[i] + down * back[i]);
+        Self {
+            turn,
+            rise,
+            shoulder,
+            elbow,
+            wrist,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn every_reach_respects_the_bone_lengths_and_the_table() {
+        let span = |a: Vec3, b: Vec3| (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt();
+        for i in 0..crate::SWEEP_FRAMES {
+            let pose = crate::sweep(i);
+            for (side, (upper, lower)) in [(223.6133, 230.1125), (236.997, 232.2292)]
+                .into_iter()
+                .enumerate()
+            {
+                let arm = Reach::solve(&pose, side);
+                assert!((span(arm.shoulder, arm.elbow) - upper).abs() < 1e-6);
+                assert!((span(arm.wrist, arm.elbow) - lower).abs() < 1e-6);
+                let [_, y, _, pitch, _, roll] = pose.torso;
+                let [a, b, c] = arm.elbow;
+                let level =
+                    y * 1000. + pitch.cos() * (a * roll.sin() + b * roll.cos()) - c * pitch.sin();
+                assert!(level > -275., "elbow below counter at {i}, {side}: {level}");
+            }
+        }
+    }
+}

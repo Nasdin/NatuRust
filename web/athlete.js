@@ -7,20 +7,24 @@ import {
   Uint16BufferAttribute,
   Group,
   HemisphereLight,
+  PCFShadowMap,
   Quaternion,
   Vector3,
   Matrix4,
   DynamicDrawUsage,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { Diffusion } from "./diffusion.js";
 import { clothing } from "./material.js";
 import { Portrait } from "./portrait.js";
 import { styles, study } from "./pattern.js";
 import { Skirt } from "./skirt.js";
 import { Garment } from "./garment.js";
+import { ArmContact } from "./contact.js";
 import { Exercise } from "./exercise.js";
 import { asset } from "./assets.js";
-import { surfaceFit, SkinMotion, torsoNormals } from "./surface.js";
+import { posedNormals } from "./normals.js";
+import { surfaceFit, SkinMotion } from "./surface.js";
 
 const y0 = 1193,
   z0 = 35;
@@ -29,17 +33,43 @@ const axisZ = new Vector3(0, 0, 1);
 const axisX = new Vector3(1, 0, 0);
 const toRad = Math.PI / 180;
 
-export function lightStage(scene) {
-  const key = new DirectionalLight(0xfff1eb, 2.28);
+export function lightStage(scene, renderer) {
+  const key = new DirectionalLight(0xfff2e9, 2.46);
+  // A 1.3 m softbox field follows the character, even during an orbit.
+  // Split view shares a single depth pass across both viewports.
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  key.castShadow = true;
+  Object.assign(key.shadow.camera, {
+    left: -660,
+    right: 660,
+    top: 660,
+    bottom: -660,
+    near: 250,
+    far: 4250,
+  });
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.radius = 6;
+  key.shadow.normalBias = 1.35;
+  key.shadow.bias = -0.00025;
+  key.shadow.intensity = 0.79;
+  scene.add(key.target);
   const rim = new DirectionalLight(0xc1dfff, 2.65);
-  rim.position.set(465, 370, -390);
-  const fill = new DirectionalLight(0xe0e7ff, 0.84);
+  rim.position.set(485, 355, -510);
+  const fill = new DirectionalLight(0xe0eaff, 0.76);
   fill.position.set(230, 56, 195);
   scene.add(new HemisphereLight(0xfff8ef, 0xaba6bb, 1.86), key, rim, fill);
-  return (azimuth, elevation) => {
+  return (azimuth, elevation, focus) => {
     const az = azimuth * toRad,
       el = elevation * toRad;
-    key.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+    key.target.position.copy(focus);
+    key.position
+      .set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el))
+      .multiplyScalar(2200)
+      .add(focus);
+    renderer.shadowMap.needsUpdate = true;
   };
 }
 
@@ -60,6 +90,7 @@ export class Athlete {
     });
     if (!mesh) throw new Error("The figure is missing its skeleton.");
     this.mesh = mesh;
+    mesh.castShadow = mesh.receiveShadow = true;
     this.exercise = new Exercise(figure, mesh.skeleton, clips);
     mesh.frustumCulled = false;
     const geometry = mesh.geometry;
@@ -98,11 +129,14 @@ export class Athlete {
     geometry.setAttribute("nrBind", new Float32BufferAttribute(coordinates, 4));
     geometry.setAttribute("nrLining", new Float32BufferAttribute(position.count * 2, 2));
     this.portrait = new Portrait(position.array);
+    this.armSurface = new ArmContact(mesh, this.trunk);
     this.original = position.array.slice();
-    this.refreshNormals = torsoNormals(geometry);
+    this.refreshNormals = posedNormals(mesh);
     this.tint = new Color("#167f86");
-    this.uniforms = clothing(mesh.material, this.tint);
+    this.diffusion = new Diffusion();
+    this.uniforms = clothing(mesh.material, this.tint, this.diffusion.uniforms);
     this.skirt = new Skirt(this.mesh, this.trunk, this.tint);
+    this.skirt.castShadow = this.skirt.receiveShadow = true;
     this.group.add(this.skirt);
     this.armBones = [];
     for (const [name, sign] of [
@@ -165,7 +199,6 @@ export class Athlete {
     }
     this.base = pos.array.slice();
     this.motion = new SkinMotion(bindings);
-    this.refreshNormals();
     nrBind.needsUpdate = true;
     skinWeight.needsUpdate = skinIndex.needsUpdate = true;
     pos.needsUpdate = true;
@@ -180,7 +213,13 @@ export class Athlete {
     this.skirt.grid.value = net ? 1 : 0;
   }
 
+  render(renderer, scene, camera) {
+    const { nrForm, nrNet } = this.uniforms;
+    this.diffusion.render(renderer, scene, camera, !nrForm.value && !nrNet.value);
+  }
+
   dispose() {
+    this.diffusion.dispose();
     this.garment?.dispose();
     this.group.removeFromParent();
     this.group.traverse((obj) => {
@@ -194,8 +233,23 @@ export class Athlete {
     });
   }
 
-  update(moved, { outfit, fabric, arms, motion, follow, slack = 1 }, pose, phase, gaps, panel) {
-    this.motion.apply(this.mesh.geometry.attributes.position, this.base, moved);
+  update(
+    moved,
+    { outfit, fabric, arms, motion, follow, slack = 1 },
+    pose,
+    phase,
+    gaps,
+    panel,
+    { pressing = false, plane = 0 } = {},
+  ) {
+    this.motion.apply(
+      this.mesh.geometry.attributes.position,
+      this.base,
+      moved,
+      pressing || motion === 10,
+      plane,
+    );
+    this.uniforms.nrPlane.value = 1000 * plane;
     this.portrait.pose(
       this.mesh.geometry.attributes.position.array,
       this.base,
@@ -204,35 +258,44 @@ export class Athlete {
       pose,
       phase,
     );
-    this.refreshNormals();
     this.tint.set(fabric);
     this.uniforms.nrStyle.value = Math.max(0, styles.indexOf(outfit));
     this.uniforms.nrForm.value = study(outfit);
-    this.mesh.material.normalScale.setScalar(this.uniforms.nrForm.value ? 0 : 0.52);
     const clothed = !this.uniforms.nrForm.value;
     if (clothed && this.garment?.style !== outfit) {
       this.garment?.dispose();
       // Build the triangle lookup from the neutral fit. Otherwise
       // switching outfits mid-run could bake a transient into the trim.
       this.garment = new Garment(this.mesh, this.trunk, outfit, this.tint, this.base);
+      for (const fabric of [this.garment.mesh, this.garment.straps.mesh])
+        fabric.castShadow = fabric.receiveShadow = true;
     }
+    const isAuthored = this.exercise.apply(follow ? motion : -1, phase, pose);
+    if (!isAuthored) this.placeArms(follow ? pose.arm : 0, arms);
+    // Both the shoulder wrap and the waist seam need this frame's bones.
+    this.group.updateMatrixWorld(true);
+    this.chest.multiplyMatrices(this.spine.matrixWorld, this.spineInverse);
+    const contact = follow && motion === 10 ? this.armSurface.update(this.chest) : null;
+    if (contact) {
+      const attrs = this.mesh.geometry.attributes;
+      for (const k of this.motion.vertices)
+        if (this.trunk[k / 3] > 0.6) contact.constrain(attrs, k / 3, 7);
+    }
+    this.refreshNormals();
     if (this.garment) {
       this.garment.mesh.visible = clothed;
-      if (clothed) this.garment.update(this.tint, gaps, panel, slack);
+      if (clothed) this.garment.update(this.tint, gaps, panel, slack, this.chest, contact);
     }
     this.skirt.visible = outfit === "dress";
-    const isAuthored = this.exercise.apply(follow ? motion : -1, phase, pose);
-    this.spine.updateWorldMatrix(true, false);
-    this.chest.multiplyMatrices(this.spine.matrixWorld, this.spineInverse);
     if (this.skirt.visible) this.skirt.update(this.garment.mesh, follow ? pose : null, panel);
-    if (isAuthored) return;
-    const swing = follow ? pose.arm : 0;
-    const jump = follow && motion === 8 ? pose.squat * 0.68 - pose.lift * 0.0065 : 0;
+  }
+
+  placeArms(swing, arms) {
     for (const { bone, sign, initial, z, x } of this.armBones) {
       bone.quaternion
         .copy(initial)
         .premultiply(new Quaternion().setFromAxisAngle(z, sign * (arms - 27) * toRad));
-      bone.quaternion.premultiply(new Quaternion().setFromAxisAngle(x, jump - sign * swing * 0.39));
+      bone.quaternion.premultiply(new Quaternion().setFromAxisAngle(x, -sign * swing * 0.39));
     }
   }
 }

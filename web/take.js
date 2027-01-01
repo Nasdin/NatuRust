@@ -20,6 +20,7 @@ export class Take {
         view: cameraState(viewer),
         step: pose,
         body: readBody(engine.wasm),
+        contact: engine.contact,
         gaps: engine.gaps.slice(),
         panel: engine.panel?.slice(),
         moved: engine.moved.map((side) => side.slice()),
@@ -55,6 +56,10 @@ export class Take {
       t,
       view: record(a.view, b.view),
       body: numbers(a.body, b.body),
+      contact: {
+        pressing: a.contact.pressing || b.contact.pressing,
+        plane: blend(a.contact.plane, b.contact.plane),
+      },
       settings: record(a.settings, b.settings),
       step: { phase: blend(a.step.phase, b.step.phase + w) % 1, path },
       gaps: numbers(a.gaps, b.gaps),

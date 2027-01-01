@@ -124,20 +124,38 @@ export function weave(tint, grid, style) {
       float stitch=1.0-smoothstep(.001,.005,abs(nrUV.y-.02));
       outgoingLight*=1.+.25*edge-.20*stitch;
       #ifdef NR_SATIN
-        // Broad strip lights reflected in the warp and weft of the cloth.
+        // Reconstruct the local thread directions from the posed cloth.
+        // The long, narrow lobe follows the weave when a fold turns.
         vec3 view=normalize(vViewPosition);
-        vec3 spec=reflect(-view,normal);
-        float across=spec.y+.22*spec.x;
-        float band=exp(-48.*pow(abs(across-.36),2.))+.55*exp(-34.*pow(abs(across+.58),2.));
-        float strip=exp(-26.*pow(abs(spec.x+.68),2.));
-        float fresnel=pow(clamp(1.-abs(dot(normal,view)),0.,1.),3.);
-        vec3 sheen=mix(vec3(.49,.65,.89),vec3(1.,.976,.94),max(0.,spec.y));
-        float light=.14+.86*smoothstep(-.8,.45,normal.y+.56*normal.z);
-        outgoingLight*=.62+.18*normal.y;
-        outgoingLight+=sheen*(.48*band+.23*strip+.56*fresnel+.16*edge)*light;
-        float fold=1.-smoothstep(.0,.055,abs(nrUV.y-.053));
-        outgoingLight*=1.-.35*fold;
-        if(!gl_FrontFacing) outgoingLight*=.40;
+        vec3 ex=dFdx(-vViewPosition), ey=dFdy(-vViewPosition);
+        vec2 tx=dFdx(nrUV),ty=dFdy(nrUV);
+        vec3 strand=ex*ty.y-ey*tx.y;
+        vec3 tangent=normalize(strand+vec3(1.e-10));
+        vec3 bitangent=normalize(cross(normal,tangent)+vec3(1.e-10));
+        tangent=normalize(cross(bitangent,normal));
+        // Soft lightbox across the room and a narrow strip behind camera.
+        vec3 refl=reflect(-view,normal);
+        float window=refl.y+.29*refl.x;
+        float soft=exp(-53.*pow(abs(window-.32),2.));
+        float strip=exp(-210.*pow(abs(refl.x-.38*refl.y+.56),2.));
+        float rim=pow(1.-clamp(abs(dot(normal,view)),0.,1.),3.);
+        vec3 sheen=mix(vec3(.41,.6,.88),vec3(1.,.956,.92),smoothstep(-.6,.96,refl.y));
+        float warp=0.;
+        #if NUM_DIR_LIGHTS > 0
+          vec3 toKey=directionalLights[0].direction;
+          vec3 halfDir=normalize(view+toKey);
+          vec2 axis=vec2(dot(halfDir,tangent),dot(halfDir,bitangent));
+          float nh=clamp(dot(normal,halfDir),0.,1.);
+          warp=exp(-dot(axis*axis,vec2(11.,102.))/max(.04,nh*nh))*smoothstep(-.24,.45,dot(toKey,normal));
+        #endif
+        float light=.12+.88*smoothstep(-.73,.62,normal.y+.48*normal.z);
+        vec3 detail=normalize(cross(ex,ey)+vec3(1.e-10));
+        float cavity=clamp((dot(detail,normal)-.73)*3.8,.27,1.);
+        float curl=1.-smoothstep(.0,.056,abs(nrUV.y-.059));
+        outgoingLight*=.45+.14*normal.y;
+        outgoingLight+=sheen*(.68*soft+.51*strip+.61*rim+.41*edge+.88*warp)*light;
+        outgoingLight*=(1.-.55*curl)*(.86+.14*cavity);
+        if(!gl_FrontFacing) outgoingLight*=.208;
       #else
         float hem=1.-smoothstep(.033,.044,1.-nrUV.y);
         float seam=smoothstep(.047,.06,1.-nrUV.y)*(1.-smoothstep(.06,.072,1.-nrUV.y));
@@ -258,7 +276,7 @@ export class Garment {
     this.straps = new Straps(body, this.mesh, style, tint, rows);
   }
 
-  update(tint, gaps, panel, slack = 1) {
+  update(tint, gaps, panel, slack, chest, contact) {
     this.mesh.material.color.copy(tint);
     const { geometry } = this.mesh;
     const out = geometry.attributes.position;
@@ -281,9 +299,12 @@ export class Garment {
       out.array[offset + 2] += (c * depth * (1 - front * drape) + gap * front * drape) / 1000;
     }
     this.cowl?.project(out.array, base, panel, gaps, slack);
+    if (contact) {
+      for (let i = 0; i < N * (rows + 1); i++) contact.constrain(geometry.attributes, i, 3.5);
+    }
     out.needsUpdate = true;
     fabricNormals(geometry);
-    this.straps.update(tint);
+    this.straps.update(tint, chest);
   }
 
   dispose() {

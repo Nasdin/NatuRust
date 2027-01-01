@@ -39,6 +39,8 @@ class Limb {
     this.mid = mid;
     this.tip = tip;
     this.base = position(root);
+    this.pivot = position(root.parent);
+    this.collar = root.parent.quaternion.clone();
     const joint = position(mid);
     this.end = position(tip);
     this.first = unit(this.base, joint);
@@ -51,17 +53,46 @@ class Limb {
     this.c = orientation(tip);
   }
 
-  aim(target, pole, hand) {
-    const span = target.distanceTo(this.base);
+  aim(target, pole, hand, origin = this.base, parent = this.parent) {
+    const span = target.distanceTo(origin);
     if (span > this.upper + this.lower) {
-      target = this.base
-        .clone()
-        .addScaledVector(unit(this.base, target), this.upper + this.lower - 0.001);
+      target = origin.clone().addScaledVector(unit(origin, target), this.upper + this.lower - 0.001);
     }
-    const joint = bend(this.base, target, pole, this.upper, this.lower);
-    const a = q().setFromUnitVectors(this.first, unit(this.base, joint));
+    const joint = bend(origin, target, pole, this.upper, this.lower);
+    this.rotate(origin, joint, target, hand, parent);
+  }
+
+  plant(target, pole, inverse, pelvis) {
+    const start = this.base
+      .clone()
+      .sub(this.pivot)
+      .applyQuaternion(pelvis.rotation)
+      .add(pelvis.position);
+    const parent = this.parent.clone().multiply(pelvis.rotation.clone().invert());
+    this.aim(target, pole, inverse, start, parent);
+  }
+
+  reach(pose, sign, target, hand) {
+    const key = sign > 0 ? "left" : "right";
+    const protract = q().setFromEuler(
+      new Euler(0, -sign * pose[key + "Turn"], sign * pose[key + "Rise"], "YXZ"),
+    );
+    // Move the shoulder socket with the scapula. Both arm segments and
+    // the contact calculation now use the same elbow resolved in Rust.
+    this.root.parent.quaternion
+      .copy(this.collar)
+      .multiply(this.parent)
+      .multiply(protract)
+      .multiply(this.parent.clone().invert());
+    const base = this.base.clone().sub(this.pivot).applyQuaternion(protract).add(this.pivot);
+    const joint = vec(pose[key + "X"], pose[key + "Y"], pose[key + "Z"]);
+    this.rotate(base, joint, target, hand, this.parent.clone().multiply(protract.invert()));
+  }
+
+  rotate(base, joint, target, hand, parent) {
+    const a = q().setFromUnitVectors(this.first, unit(base, joint));
     const b = q().setFromUnitVectors(this.second, unit(joint, target));
-    this.root.quaternion.copy(this.parent).multiply(a).multiply(this.a);
+    this.root.quaternion.copy(parent).multiply(a).multiply(this.a);
     this.mid.quaternion.copy(this.a).invert().multiply(a.invert()).multiply(b).multiply(this.b);
     this.tip.quaternion.copy(this.b).invert().multiply(b.invert()).multiply(hand).multiply(this.c);
   }
@@ -76,6 +107,44 @@ function palmDown(sign) {
   return q()
     .setFromAxisAngle(vec(0, 1, 0), sign * 0.1 - Math.atan2(axis.x, axis.z))
     .multiply(level);
+}
+
+// Solve downwards from the tracked rib cage. Distribute the bend between
+// the lumbar joints and the hips while leaving the pose above them intact.
+class Lumbar {
+  constructor(skeleton) {
+    this.chain = ["Hips", "Spine02", "Spine01"].map((name) => {
+      const bone = skeleton.getBoneByName(name);
+      return {
+        bone,
+        p: position(bone),
+        frame: orientation(bone),
+        parent: orientation(bone.parent).invert(),
+      };
+    });
+    this.local = this.chain[0].bone.parent.matrixWorld.clone().invert();
+  }
+  place(inverse) {
+    const [hip, lower, chest] = this.chain;
+    const rotation = q().slerp(inverse, 0.82);
+    const waist = q().slerp(inverse, 0.43);
+    const position = lower.p
+      .clone()
+      .sub(chest.p)
+      .applyQuaternion(waist)
+      .add(chest.p)
+      .add(hip.p.clone().sub(lower.p).applyQuaternion(rotation));
+    hip.bone.position.copy(position).applyMatrix4(this.local);
+    const frames = [q(), rotation, waist, q()];
+    for (const [i, { bone, parent, frame }] of this.chain.entries()) {
+      bone.quaternion
+        .copy(parent)
+        .multiply(frames[i].clone().invert())
+        .multiply(frames[i + 1])
+        .multiply(frame);
+    }
+    return { position, rotation };
+  }
 }
 
 export class Exercise {
@@ -96,6 +165,7 @@ export class Exercise {
       this.tracks.set(clip.name, this.mixer.clipAction(clip));
     }
     this.hips = skeleton.getBoneByName("Hips");
+    this.lumbar = new Lumbar(skeleton);
     this.head = skeleton.getBoneByName("Head");
     this.neck = skeleton.getBoneByName("neck");
     this.neckRest = this.neck.quaternion.clone();
@@ -146,12 +216,11 @@ export class Exercise {
       .setFromEuler(new Euler(pose.pitch, pose.yaw, pose.roll, "YXZ"))
       .invert();
     const local = (v) => v.sub(vec(pose.x, pose.y, pose.z)).applyQuaternion(inverse);
+    const pelvis = motion === 10 ? this.lumbar.place(inverse) : null;
     if (motion === 10) {
       // Split the world-space target between the cervical joints. Looking
       // at the working hand must not twist the whole neck from one point.
-      const gaze = q().setFromEuler(
-        new Euler(pose.headPitch + 0.26, pose.headYaw, pose.headRoll, "YXZ"),
-      );
+      const gaze = q().setFromEuler(new Euler(pose.headPitch, pose.headYaw, pose.headRoll, "YXZ"));
       const correction = inverse.clone().multiply(gaze);
       const neck = q().slerp(correction, 0.38);
       this.neck.quaternion
@@ -171,14 +240,16 @@ export class Exercise {
     }
     for (const { sign, arm, leg } of this.sides) {
       if (motion !== 9) {
-        const foot = local(leg.end.clone().add(vec(0, pose.lift || 0, 0)));
-        leg.aim(foot, vec(0, 0, 1).applyQuaternion(inverse), inverse);
+        const foot = local(leg.end.clone().add(vec(0, pose.lift || 0, pelvis ? 84 : 0)));
+        const pole = vec(0, 0, 1).applyQuaternion(inverse);
+        if (pelvis) leg.plant(foot, pole, inverse, pelvis);
+        else leg.aim(foot, pole, inverse);
       }
       if (motion === 6 || motion === 10) {
         const wrist = local(vec(...countertopWrist(pose, sign)));
-        const pole = vec(sign * 0.63, -0.52, -1).applyQuaternion(inverse);
-        const palm = palmDown(sign);
-        arm.aim(wrist, pole, inverse.clone().multiply(palm));
+        const palm = inverse.clone().multiply(palmDown(sign));
+        if (motion === 10) arm.reach(pose, sign, wrist, palm);
+        else arm.aim(wrist, vec(sign * 0.63, -0.52, -1).applyQuaternion(inverse), palm);
       } else if (motion === 9) {
         // The inherited bind pose has slightly asymmetric palm thickness.
         const palmHeight = sign > 0 ? 19 : 28;

@@ -1764,7 +1764,23 @@ dialog p {
   opacity: 0.28;
 }
 .stage.satin-camera {
-  background: radial-gradient(ellipse at 58% 50%, #58768d, #354f66 43%, #142636 88%);
+  --studio: radial-gradient(ellipse at 56% 50%, #7395ac 0%, #4d6c85 46%, #192e42 87%);
+  --grid: radial-gradient(ellipse at 50% 49%, #173342, #0a1d29 68%, #07131d);
+  background: var(--studio);
+}
+.stage.satin-camera[data-surface="mesh"] {
+  background: var(--grid);
+}
+.stage.satin-camera[data-surface="split"] {
+  background:
+    var(--grid) left/50% 100% no-repeat,
+    var(--studio) right/50% 100% no-repeat;
+}
+/* Keep the split labels and point overlay above the soft lens falloff. */
+.stage.satin-camera #overlay {
+  background:
+    linear-gradient(0deg, #030b1585, transparent 16%),
+    radial-gradient(ellipse at center, transparent 47%, #07132332 99%);
 }
 .stage.satin-camera::before,
 .stage.satin-camera::after {

@@ -91,13 +91,13 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
         : portrait
           ? [618, 965]
           : satin
-            ? [439, 778]
+            ? [410, 738]
             : closeup
               ? [486, 720]
               : [560, 502];
   const scale = Math.min(w / width, h / height) * view.zoom;
   if (satin) {
-    const distance = 485;
+    const distance = 470;
     camera.position.z = distance;
     camera.fov = (2 * Math.atan(h / (2 * scale * distance))) / rad;
     camera.aspect = w / h;
@@ -114,7 +114,7 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
   camera.updateMatrixWorld();
   const angle = new Quaternion().setFromEuler(
     new Euler(
-      view.pitch + (push ? 0.19 : counter ? 0.25 : full ? 0.11 : satin ? 0.068 : closeup ? 0.17 : 0),
+      view.pitch + (push ? 0.19 : counter ? 0.25 : full ? 0.11 : satin ? 0.139 : closeup ? 0.17 : 0),
       view.yaw + (push ? 1.14 : 0),
       0,
       "XYZ",
@@ -137,13 +137,13 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
       : portrait
         ? 110
         : satin
-          ? 79
+          ? 56
           : closeup
             ? 123
             : actor
               ? -20
               : 0;
-  const anchor = vec(0, -center, satin ? -305 : 0).applyQuaternion(angle);
+  const anchor = vec(0, -center, satin ? -368 : 0).applyQuaternion(angle);
   if (!full && !centered && Math.abs(state.tilt) + Math.abs(state.lean) > 40)
     anchor.copy(vec(0, -center, 0).applyQuaternion(orientation));
   anchor.x += view.panX;
