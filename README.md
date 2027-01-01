@@ -45,7 +45,7 @@ Pick a scene. The same Rust solver drives all three in your browser, with no ins
 | Try | How |
 | --- | --- |
 | Touch | Drag a point, hold both sides with two fingers or drag the torso to move the body. |
-| Camera | Shift-drag to pan. Pinch or scroll to zoom up to 4×. **Home** resets the camera. |
+| Camera | Shift-drag to pan. Pinch or scroll to zoom up to 4×. Select **Reset camera** or press **Home**. |
 | Keyboard | Focus the viewer. Use **J** to shake, **K** to squeeze, **Space** to pause, arrows to orbit and **+** or **−** to zoom. |
 | Motion map | [Travel](https://nasdin.github.io/NatuRust/?motion=satin&view=split&map=1#lab) shows displacement in mm before skeletal rotation. [Area](https://nasdin.github.io/NatuRust/?motion=jump&view=split&outfit=sports&map=area#lab) shows local stretch and compression up to ±30%. |
 | Wardrobe | Try a satin dress, plunge bra, sports bra, bikini or fitted top. [Mannequin](https://nasdin.github.io/NatuRust/?outfit=form&view=solid&frame=close&motion=rest#lab) shows the clay surface. [Tape](https://nasdin.github.io/NatuRust/?outfit=tape&view=split&frame=close&motion=lean#lab) marks two landmarks without adding support. |
@@ -113,11 +113,11 @@ We made these four scenes with LTX-Video and fictional adults. The [close-up gri
 
 ## Record a 3D guide for a video model
 
-Record your pose, lighting, camera moves and touch gestures without the interface.
+Capture your pose, lighting, camera moves and gestures without the interface.
 
-1. In **Motion Lab**, return to **3D avatar** if a photo is open. Choose **Record 5 s for MiniMax** and perform the movement with the tab visible.
-2. [**Video Studio**](https://nasdin.github.io/NatuRust/#studio) opens the take. **Render 5 s guide locally** saves a 576 × 768 MP4. **Build kit with this pose** packages your performance for ComfyUI.
-3. Follow the [ComfyUI setup](comfyui/README.md). Open workflow **03** in your custom kit to pair the performance with a portrait in MiniMax H3. [Bring the result back to Live Film](docs/film.md#apply-it-to-a-clip).
+1. **Perform the shot.** In Motion Lab, return to **3D avatar** if a photo is open. Choose **Record 5 s for MiniMax** and move the model with the tab visible.
+2. **Watch the take.** [Video Studio](https://nasdin.github.io/NatuRust/#studio) opens your recording. Choose **Render 5 s guide locally**, then **Download** under the preview for a 576 × 768 MP4 at 30 fps.
+3. **Pair it with a portrait.** Choose a portrait and select **Build kit with this pose**. Unzip the project, follow the [ComfyUI setup](comfyui/README.md) and open workflow **03**. [Bring the result back to Live Film](docs/film.md#apply-it-to-a-clip).
 
 **Start without model weights.** [Download the starter kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip) and run [workflow 01](comfyui/README.md#run-the-included-example) on the supplied clip. For generation, **02** uses LTX-Video and **04** creates a new portrait with H3 Image. Those models download separately.
 
@@ -127,7 +127,9 @@ Record your pose, lighting, camera moves and touch gestures without the interfac
   <a href="comfyui/README.md#fixed-h3-examples"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/minimax-setup-still.webp"><img src="assets/minimax-setup.gif" width="520" alt="ComfyUI workflow 03d showing its two inputs, a fictional portrait and the recorded 3D motion guide"></picture></a>
 </p>
 
-**These are H3 inputs.** The portrait guides appearance and the recorded 3D clip guides motion. We keep H3 results local under the [H3 licence](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE).
+**The two H3 inputs.** The portrait guides appearance and the 3D clip guides motion. We keep H3 results local under the [H3 licence](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE).
+
+Workflow **03** uses `input/motion-24.mp4` from the custom kit. The browser renders five seconds of motion at 192 × 256 and 24 fps. It holds the final pose for four extra frames to reach the 124 frames H3 expects in this workflow.
 
 [Reproduce the GPU runs](comfyui/README.md#fixed-h3-examples) · [03b · Lean](assets/lean-guide-24.mp4) · [03c · Table](assets/table-guide-24.mp4) · [03d · Close-up](assets/silk-guide-24.mp4)
 
