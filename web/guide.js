@@ -143,12 +143,13 @@ export async function renderGuide(lab, settings, progress, signal, format = stud
       rig.frame(Math.min(i, seconds * fps - 1) / fps);
       await source.add(i / fps, 1 / fps);
       if (i % 5 === 0) {
-        progress(Math.round((i * 100) / count));
+        progress(Math.round(((i + 1) * 100) / count), rig.canvas);
         await new Promise((resolve) => setTimeout(resolve, 0));
       }
     }
     signal.throwIfAborted();
     await out.finalize();
+    progress(100, rig.canvas);
     return new Blob([out.target.buffer], { type: "video/mp4" });
   } catch (error) {
     if (out.state === "started") await out.cancel();

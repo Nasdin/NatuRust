@@ -931,12 +931,35 @@ dialog p {
   display: grid;
   place-items: center;
 }
+#guideHolder:empty::before {
+  content: "Preparing motion guide…";
+  color: var(--soft);
+}
 #guideHolder canvas {
   height: 100%;
   width: 100%;
   object-fit: contain;
   position: absolute;
   inset: 0;
+}
+#guideProgress {
+  position: absolute;
+  bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+  border-radius: 20px;
+  background: #0d0f12ed;
+  border: 1px solid #ffffff29;
+  color: var(--text);
+  font: 500 11px var(--mono);
+  pointer-events: none;
+}
+#guideProgress progress {
+  width: clamp(42px, 15vw, 112px);
+  height: 6px;
+  accent-color: var(--accent);
 }
 .film-foot {
   padding: 13px 20px;

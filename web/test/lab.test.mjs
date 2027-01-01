@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Vector3 } from "three";
 import { unzipSync, strFromU8 } from "fflate";
+import { labSettings } from "../lab-settings.js";
 import { Athlete } from "../athlete.js";
 import { Engine, defaultFit } from "../engine.js";
 import { loadFigure } from "./figure.mjs";
@@ -37,6 +38,27 @@ function run(engine, n, motion = 3) {
   for (let i = 0; i < n; i++) engine.advance(motion, i);
 }
 const tip = (side) => side[14 * 3 + 2] * 1000;
+
+test("Satin and its dress are selected on arrival and reset, with deep links kept intact", async () => {
+  const html = (await read("index.html")).toString();
+  assert.match(html, /data-motion="10" aria-pressed="true"/);
+  assert.match(html, /value="dress" selected>Satin dress/);
+  for (const compact of [true, false]) {
+    const initial = labSettings({}, compact);
+    assert.equal(initial.motion, 10);
+    assert.equal(initial.outfit, "dress");
+    assert.equal(initial.condition, "none");
+    assert.equal(initial.softness, 1.5);
+    assert.equal(initial.mode, compact ? "solid" : "split");
+    const other = labSettings({ hash: "#film", search: "?motion=run&outfit=tape" }, compact);
+    assert.deepEqual(other, initial);
+    const link = labSettings({ hash: "#lab", search: "?motion=run&outfit=dress" }, compact);
+    assert.equal(link.motion, 0);
+    assert.equal(link.outfit, "sports");
+    assert.equal(labSettings({ search: "?outfit=form&motion=rest" }, compact).outfit, "form");
+    assert.deepEqual(labSettings({}, compact), initial);
+  }
+});
 
 test("point and drape views follow WASM memory growth without moving the rig", () => {
   const engine = lab();

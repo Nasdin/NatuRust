@@ -94,7 +94,7 @@ export function selectClip(search) {
 }
 
 // Same order as Preset::ALL in Rust. Unknown values use tracked motion.
-const motionNames = [
+export const motionNames = [
   "run",
   "bounce",
   "dance",

@@ -1,0 +1,70 @@
+import { conditions, defaultFit, volumes } from "./engine.js";
+import { study, styles } from "./pattern.js";
+import { motionNames } from "./shots.js";
+
+export const exercise = (motion) => [0, 7, 8, 9].includes(motion);
+export const slackFor = (outfit) => (outfit === "dress" ? 1 : outfit === "top" ? 0.45 : 0.08);
+export function dress(state, outfit) {
+  state.outfit = outfit;
+  state.slack = slackFor(outfit);
+  state.graph = study(outfit) || exercise(state.motion) ? "motion" : "gap";
+}
+
+// First paint, Reset and incoming links use the same motion options.
+// A link to another workspace must not alter the lab's starting pose.
+export function labSettings({ search = "", hash = "" } = {}, compact = false) {
+  const state = {
+    ...defaultFit,
+    motion: motionNames.indexOf("satin"),
+    speed: 1,
+    mode: compact ? "solid" : "split",
+    markers: false,
+    trails: false,
+    graph: "gap",
+    frame: "beauty",
+    tab: "motion",
+    outfit: "dress",
+    fabric: "#95afcd",
+    arms: 24,
+    lightDirection: -36,
+    elevation: 42,
+    follow: true,
+    pressure: 24,
+    sensitivity: 1,
+    lean: 0,
+    turn: 0,
+    tilt: 0,
+    tool: "touch",
+    weightless: false,
+    slack: 1,
+    point: 14,
+    axis: 1,
+  };
+
+  const query = new URLSearchParams(search);
+  if (hash === "#lab" || !hash) {
+    const motion = motionNames.indexOf(query.get("motion"));
+    if (motion >= 0) state.motion = motion;
+    const volume = Number(query.get("volume"));
+    if (volumes.includes(volume)) state.volume = volume;
+    if (exercise(motion)) {
+      state.frame = "full";
+      dress(state, "sports");
+    }
+    const support = query.get("support");
+    if (conditions.includes(support)) state.condition = support;
+    const outfit = query.get("outfit");
+    if (!(exercise(motion) && outfit === "dress") && (styles.includes(outfit) || study(outfit)))
+      dress(state, outfit);
+    const frame = query.get("frame");
+    if (
+      ["beauty", "portrait", "close", "full"].includes(frame) ||
+      (frame === "table" && [6, 10].includes(state.motion))
+    )
+      state.frame = frame;
+    const mode = query.get("view");
+    if (["solid", "mesh", "split", "points"].includes(mode)) state.mode = mode;
+  }
+
+  return state;
+}

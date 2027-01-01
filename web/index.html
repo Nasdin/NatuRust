@@ -260,14 +260,14 @@
         </div>
 
         <div id="labTabs" class="choices" role="group" aria-label="Control section">
-          <button data-tab="motion" aria-controls="motionPanel">Motion</button
+          <button aria-pressed="true" data-tab="motion" aria-controls="motionPanel">Motion</button
           ><button data-tab="fit" aria-controls="fitPanel">Fit</button
           ><button data-tab="pose" aria-controls="posePanel">Pose</button
           ><button data-tab="touch" aria-controls="touchPanel">Touch</button>
         </div>
         <div class="control-panel" id="motionPanel">
           <div class="satin-strip">
-            <button data-motion="10">
+            <button data-motion="10" aria-pressed="true">
               <svg><use href="#i-satin" /></svg>Satin
             </button>
             <input
@@ -376,7 +376,7 @@
         <div class="look-line">
           <label for="outfit"
             >Outfit<select id="outfit">
-              <option value="dress">Satin dress</option>
+              <option value="dress" selected>Satin dress</option>
               <option value="bra">Bra</option>
               <option value="sports">Sports bra</option>
               <option value="bikini">Bikini</option>
@@ -663,7 +663,7 @@
               <option value="7">Walk</option>
               <option value="8">Jump</option>
               <option value="9">Push-up</option>
-              <option value="10">Satin</option>
+              <option value="10" selected>Satin</option>
               <option value="3">Rest</option>
             </select>
           </label>
@@ -817,6 +817,9 @@
             />
             <video id="filmPlayer" playsinline loop controls muted hidden></video>
             <div id="guideHolder" hidden></div>
+            <div id="guideProgress" hidden>
+              <progress max="100" value="0" aria-label="Video encoding progress"></progress><span></span>
+            </div>
           </div>
           <div class="film-foot">
             <span id="filmLabel">AI-generated adult character</span
@@ -871,6 +874,7 @@ A 35-year-old East Asian woman with a neat bun and pearl earrings wearing an opa
               </select></label
             >
             <p id="preset"></p>
+            <p class="micro" id="guideOutfit" hidden></p>
             <div id="takeNotice" hidden>
               Using your five-second recording.
               <button class="text-btn" id="discardTake">Use a preset instead</button>

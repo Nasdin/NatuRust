@@ -1,4 +1,5 @@
 import { physicalSettings } from "./stage.js";
+import { exercise, slackFor } from "./lab-settings.js";
 import { asset } from "./assets.js";
 import { generatePortrait, submitVideo, videoRequest, getVideo } from "./minimax.js";
 
@@ -55,6 +56,8 @@ export function attachStudio(lab, changeMotion) {
   let previewFrame,
     previewTime = 0,
     lastTime = 0;
+  const holder = $("guideHolder");
+  const progress = $("guideProgress");
   const player = $("filmPlayer");
   const photo = $("portrait");
   const download = $("downloadMedia");
@@ -102,7 +105,7 @@ export function attachStudio(lab, changeMotion) {
   }
 
   function showPreview(mode) {
-    if (mode !== "guide" || guideUrl) stopPreview();
+    if (mode !== "guide" || guideUrl) stopPreview(!guideUrl);
     active = mode;
     for (const btn of document.querySelectorAll("[data-preview]")) {
       btn.setAttribute("aria-pressed", String(btn.dataset.preview === mode));
@@ -120,7 +123,7 @@ export function attachStudio(lab, changeMotion) {
             : null;
     player.hidden = !src;
     photo.hidden = mode !== "portrait";
-    $("guideHolder").hidden = mode !== "guide" || !!guideUrl;
+    holder.hidden = mode !== "guide" || !!guideUrl;
     if (mode === "guide" && !guideUrl) prepareRig(fingerprint);
     if (src) {
       player.src = asset(src);
@@ -211,6 +214,7 @@ export function attachStudio(lab, changeMotion) {
       else notify(error.message || "The operation failed. Check your connection and the task ID.", true);
     } finally {
       job = null;
+      progress.hidden = true;
       $("stop").hidden = true;
       actions.forEach((id) => {
         $(id).disabled = id === "studioMotion" && !!take;
@@ -265,18 +269,14 @@ export function attachStudio(lab, changeMotion) {
 
   async function buildGuide(signal) {
     if (media) return media;
-    stopPreview();
+    const encoding = beginEncoding("Rendering guide");
     const id = fingerprint;
     notify("Preparing the local 3D guide…");
     const { renderGuide } = await import("./guide.js");
-    const blob = await renderGuide(
-      lab,
-      settings,
-      (p) => notify("Rendering motion on this device · " + p + "%"),
-      signal,
-    );
+    const blob = await renderGuide(lab, settings, encoding, signal);
     signal.throwIfAborted();
     if (fingerprint !== id) throw new Error("Settings changed. Render the new guide.");
+    progress.hidden = true;
     media = blob;
     guideUrl = URL.createObjectURL(blob);
     $("makeGuide").textContent = "View 5 s motion guide";
@@ -296,7 +296,7 @@ export function attachStudio(lab, changeMotion) {
       const preset = settings;
       const chosen = portraitBlob ? "custom" : portrait.slice(2, -4);
       const image = portraitBlob;
-      stopPreview();
+      const encoding = beginEncoding("Building kit");
       notify("Preparing your local ComfyUI project…");
       const [{ customizeKit }, { h3Guide, renderGuide }, res] = await Promise.all([
         import("./kit.js"),
@@ -305,13 +305,7 @@ export function attachStudio(lab, changeMotion) {
       ]);
       if (!res.ok) throw new Error("Could not load the kit. Check the connection and try again.");
       const bytes = new Uint8Array(await res.arrayBuffer());
-      const guide = await renderGuide(
-        lab,
-        preset,
-        (n) => notify("Rendering the 24 fps reference · " + n + "%"),
-        signal,
-        h3Guide,
-      );
+      const guide = await renderGuide(lab, preset, encoding, signal, h3Guide);
       const movie = new Uint8Array(await guide.arrayBuffer());
       const jpeg = image ? new Uint8Array(await image.arrayBuffer()) : null;
       signal.throwIfAborted();
@@ -369,10 +363,41 @@ export function attachStudio(lab, changeMotion) {
   $("resumeTask").onclick = () =>
     run((key, signal) => waitForTask(key, $("taskId").value.trim(), signal, true), true);
 
-  function stopPreview() {
+  // Keep the last frame visible while WebGL contexts change. On export,
+  // the same buffer displays the actual frames passed to the encoder.
+  const still = document.createElement("canvas");
+  function holdFrame(source) {
+    if (!source || holder.hidden) return;
+    const context = still.getContext("2d");
+    if (!context) return;
+    if (still.width !== source.width || still.height !== source.height) {
+      still.width = source.width;
+      still.height = source.height;
+    }
+    context.drawImage(source, 0, 0);
+    if (still.parentNode !== holder) holder.replaceChildren(still);
+  }
+
+  function beginEncoding(label) {
+    stopPreview(true);
+    const bar = progress.querySelector("progress");
+    const caption = progress.querySelector("span");
+    const draw = (percent, source) => {
+      holdFrame(source);
+      progress.hidden = false;
+      bar.value = percent;
+      caption.textContent = label + " · " + percent + "%";
+    };
+    draw(0);
+    return draw;
+  }
+
+  function stopPreview(keepFrame = false) {
     generation++;
     cancelAnimationFrame(previewFrame);
     previewTime = lastTime = 0;
+    if (keepFrame) holdFrame(previewRig?.canvas);
+    else holder.replaceChildren();
     previewRig?.dispose();
     previewRig = null;
   }
@@ -406,18 +431,28 @@ export function attachStudio(lab, changeMotion) {
         return;
       }
       previewRig = rig;
-      $("guideHolder").replaceChildren(previewRig.canvas);
+      holder.replaceChildren(previewRig.canvas);
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
         previewFrame = requestAnimationFrame(animateGuide);
     } catch (error) {
       console.error(error);
-      $("guideHolder").textContent = "A WebGL 2 browser is needed to preview a custom guide.";
+      holder.textContent = "A WebGL 2 browser is needed to preview a custom guide.";
     }
   }
 
   function updateSettings(state) {
     const look = portraitBlob ? "custom" : portrait.slice(2, -4);
     const next = { ...(take ? take.initial : physicalSettings(state)), look };
+    const bare = next.outfit === "form";
+    $("guideOutfit").hidden = !bare;
+    if (bare) {
+      const activewear = exercise(next.motion);
+      next.outfit = activewear ? "sports" : "dress";
+      next.slack = slackFor(next.outfit);
+      $("guideOutfit").textContent = activewear
+        ? "The mannequin wears a sports bra in the video guide."
+        : "The mannequin wears the satin dress in the video guide.";
+    }
     const id = JSON.stringify(next) + "/" + (take ? takeNumber : 0);
     if (id !== fingerprint) {
       fingerprint = id;

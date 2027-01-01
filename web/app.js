@@ -1,40 +1,15 @@
-import { defaultFit, loadEngine, points, volumes } from "./engine.js";
+import { loadEngine, points, volumes } from "./engine.js";
 import { attachPad } from "./hands.js";
-import { study, styles } from "./pattern.js";
+import { study } from "./pattern.js";
+import { dress, exercise, labSettings } from "./lab-settings.js";
 import { Take } from "./take.js";
 import { Viewer, drawPlot, gapStats } from "./view.js";
 import { attachStudio } from "./studio.js";
 import { attachFilm } from "./film.js";
 
 const byId = (id) => document.getElementById(id);
-const defaults = {
-  ...defaultFit,
-  motion: 10,
-  speed: 1,
-  mode: matchMedia("(max-width: 640px)").matches ? "solid" : "split",
-  markers: false,
-  trails: false,
-  graph: "gap",
-  frame: "beauty",
-  tab: "motion",
-  outfit: "dress",
-  fabric: "#95afcd",
-  arms: 24,
-  lightDirection: -36,
-  elevation: 42,
-  follow: true,
-  pressure: 24,
-  sensitivity: 1,
-  lean: 0,
-  turn: 0,
-  tilt: 0,
-  tool: "touch",
-  weightless: false,
-  slack: 1,
-  point: 14,
-  axis: 1,
-};
-const state = { ...defaults };
+const compact = matchMedia("(max-width: 640px)");
+const state = labSettings(location, compact.matches);
 const history = [];
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 let engine, viewer, studio, film, validation, validationLoad;
@@ -90,48 +65,6 @@ const poses = [
   [90, 0, 0],
   [0, 0, 0],
 ];
-const exercise = (motion) => [0, 7, 8, 9].includes(motion);
-function setOutfit(outfit) {
-  state.outfit = outfit;
-  state.slack = outfit === "dress" ? 1 : outfit === "top" ? 0.45 : 0.08;
-  state.graph = study(outfit) || exercise(state.motion) ? "motion" : "gap";
-}
-const query = new URLSearchParams(location.search);
-if (location.hash === "#lab" || !location.hash) {
-  const motion = [
-    "run",
-    "bounce",
-    "dance",
-    "rest",
-    "lean",
-    "turn",
-    "wipe",
-    "walk",
-    "jump",
-    "pushup",
-    "satin",
-  ].indexOf(query.get("motion"));
-  if (motion >= 0) state.motion = motion;
-  const volume = Number(query.get("volume"));
-  if (volumes.includes(volume)) state.volume = volume;
-  if (exercise(motion)) {
-    state.frame = "full";
-    setOutfit("sports");
-  }
-  const support = query.get("support");
-  if (["none", "bra", "sports", "bikini"].includes(support)) state.condition = support;
-  const outfit = query.get("outfit");
-  if (!(exercise(motion) && outfit === "dress") && (styles.includes(outfit) || study(outfit)))
-    setOutfit(outfit);
-  const frame = query.get("frame");
-  if (
-    ["beauty", "portrait", "close", "full"].includes(frame) ||
-    (frame === "table" && [6, 10].includes(state.motion))
-  )
-    state.frame = frame;
-  const mode = query.get("view");
-  if (["solid", "mesh", "split", "points"].includes(mode)) state.mode = mode;
-}
 function showGraph() {
   const gaps = state.graph === "gap";
   byId("gapHelp").hidden = !gaps;
@@ -392,7 +325,7 @@ function setMotion(motion) {
   engine.pose(state);
   if (motion === 10) {
     state.frame = "beauty";
-    setOutfit("dress");
+    dress(state, "dress");
     engine.setDrape(state.slack);
   } else if (exercise(motion)) {
     state.frame = "full";
@@ -407,7 +340,7 @@ function setMotion(motion) {
 
 function fitForExercise() {
   if (!state.follow || !exercise(state.motion) || state.outfit !== "dress") return false;
-  setOutfit("sports");
+  dress(state, "sports");
   configure();
   return true;
 }
@@ -472,7 +405,7 @@ function bindLab() {
       if (key === "outfit") {
         if (take && e.target.value === "form") stopTake();
         if (study(e.target.value) && ["points", "mesh"].includes(state.mode)) state.mode = "solid";
-        setOutfit(e.target.value);
+        dress(state, e.target.value);
         configure(true);
       } else {
         state[key] = e.target.value;
@@ -501,7 +434,7 @@ function bindLab() {
         if (name === "tool" || name === "mode") viewer.cancelHands();
         if (take && state.mode === "points") stopTake();
         if (name === "condition") {
-          if (next !== "none" && !study(state.outfit)) setOutfit(next);
+          if (next !== "none" && !study(state.outfit)) dress(state, next);
           configure(true);
         }
         if (name === "motion") {
@@ -535,7 +468,7 @@ function bindLab() {
       state[name] = Number(e.target.value);
     };
   byId("defaults").onclick = () => {
-    Object.assign(state, defaults);
+    Object.assign(state, labSettings({}, compact.matches));
     if (viewer.mode === "points") state.mode = "points";
     viewer.home();
     configure();
