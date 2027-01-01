@@ -1,124 +1,165 @@
-<img src="assets/icon.svg" width="52" alt="">
+<h1 align="center"><img src="assets/icon.svg" width="34" alt=""> NatuRust – NeDO</h1>
 
-# NatuRust – NeDO
+<p align="center">
+  <strong>Grab the mesh. Let go. Watch the fabric catch up.</strong><br>
+  Real-time breast and cloth physics in Rust and WebAssembly.
+</p>
 
-**Explore 11 movements on a 3D character or [animate one photo](#animate-one-photo).** Scrub a landing, turn the camera or follow the lag between an arm, soft tissue and satin during a table wipe. The Rust simulation runs in your browser. You can drag the mesh and record the response.
+<p align="center">
+  <a href="https://nasdin.github.io/NatuRust/?view=split&amp;motion=satin&amp;volume=750#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/avatar-still.webp"><img src="assets/demos/avatar.webp" width="32%" alt="3D avatar — move between the satin mesh and the dressed character in Motion Lab"></picture></a>
+  <a href="https://nasdin.github.io/NatuRust/?photo=jersey#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/photo-still.webp"><img src="assets/demos/photo.webp" width="32%" alt="One photo — try the fitted mesh on a jersey portrait"></picture></a>
+  <a href="https://nasdin.github.io/NatuRust/?shot=silk&amp;view=split#film"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/film-still.webp"><img src="assets/demos/film.webp" width="32%" alt="AI film — open the LTX-Video close-up with a tracked satin overlay"></picture></a>
+</p>
 
-[**Open Motion Lab**](https://nasdin.github.io/NatuRust/) · [**Try a photo**](https://nasdin.github.io/NatuRust/?photo=jersey#lab) · [Light study](https://nasdin.github.io/NatuRust/?motion=walk&outfit=top&frame=face&view=solid&fabric=lagoon&tab=light&light=window&sweep=1&lightDirection=-69&elevation=22#lab) · [**Watch the 78-second walkthrough**](https://nasdin.github.io/NatuRust/walkthrough.mp4) · [AI close-up](https://nasdin.github.io/NatuRust/?shot=silk&view=split#film) · [Video Studio](https://nasdin.github.io/NatuRust/#studio) · [ComfyUI kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip)
+<p align="center">
+  <a href="https://nasdin.github.io/NatuRust/?view=split&amp;motion=satin&amp;volume=750#lab"><strong>Motion Lab</strong></a> ·
+  <a href="https://nasdin.github.io/NatuRust/?photo=jersey#lab"><strong>One photo</strong></a> ·
+  <a href="https://nasdin.github.io/NatuRust/?shot=silk&amp;view=split#film"><strong>Live Film</strong></a>
+</p>
 
-[![Screen recording of the same satin reach in the garment mesh and solid 3D views](assets/interactive.gif)](https://nasdin.github.io/NatuRust/?view=split&motion=satin&volume=750#lab)
+Pick a scene. The same Rust solver drives all three in your browser, with no install, account or API key.
 
-NatuRust combines an independent Rust port of [NatuPy](https://github.com/mino-minomushi/NatuPy) with a browser implementation of [NeDO](https://github.com/zhojyu/nedo). NatuPy predicts breast motion from the movement of the chest. NeDO helps refine the soft tissue and cloth on a shared 3D rig. The native library, command line, WebAssembly demo and ComfyUI node use the same fitted solver. [How the layers work](docs/deformation.md)
-
-Open **Guide** in the app to watch the walkthrough, compare all 11 motions or see the [15-second lighting study](https://nasdin.github.io/NatuRust/skin.mp4). Jump to [the motion map](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=8.417), [recording a take](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=35.167), [MiniMax inputs](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=50.75) or [validation](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=65.708). [Download the MP4](assets/walkthrough.mp4) · [English captions](assets/walkthrough.vtt)
-
-## Animate one photo
-
-[**Try the jersey portrait**](https://nasdin.github.io/NatuRust/?photo=jersey#lab) · [Forward lean](https://nasdin.github.io/NatuRust/?photo=table#lab) · [Close-up](https://nasdin.github.io/NatuRust/?photo=silk#lab) · [Watch the five-second MP4](https://nasdin.github.io/NatuRust/photo-take.mp4)
-
-[![Motion Lab screen recording. A cyan and orange mesh on the left follows two separate drags. The right panel shows the same movement on the shirt.](assets/photo.gif)](https://nasdin.github.io/NatuRust/?photo=jersey#lab)
-
-1. Open **Motion Lab → Upload photo**. Choose a JPEG, PNG or WebP up to 16 MB of one clothed adult you have permission to animate. A front view with both shoulders and the waist visible works best. To follow along, use [this fictional adult portrait](web/media/jersey.png).
-2. Check the placement in **Mesh** or **Split**. The browser estimates the chest region from the shoulders, torso angle and visible outline. In **Align**, drag the centre, resize at a corner or turn the orange handle. Select **Apply fit**. If detection fails, choose **Place by hand**.
-3. Choose **Rest** to isolate touch. Drag one side and release, then press **Shake** or **Squeeze**. Try **Run** or **Bounce**. Under **Fit**, adjust softness, damping and motion strength. **Original** freezes the source for comparison.
-4. Select **Photo → Record view · 5 s** for a clean clip. Keep the tab visible and download the MP4 or WebM before replacing the photo or leaving the lab. **3D avatar** clears the photo and restores your previous scene.
-
-The first fit downloads about 17 MB of detector files. Your image stays in the tab. No account, video model or API key is needed. The [sample MP4](assets/photo-take.mp4) came directly from the browser recorder.
-
-**What one view can tell you.** The fitted area moves while the pose, face and background stay in place. A single view cannot determine cup size, tissue properties or hidden geometry. The 750 mL default, chart and CSV describe the simulation. [How the fit works and where it can fail](docs/deformation.md#fitting-one-photo)
+<p align="center">
+  <a href="https://nasdin.github.io/NatuRust/walkthrough.mp4" title="Watch the 78-second tour">Video tour</a> ·
+  <a href="https://nasdin.github.io/NatuRust/naturust-comfyui.zip" title="Download the ComfyUI kit">ComfyUI kit</a> ·
+  <a href="#check-the-motion-against-the-source">Physics</a> ·
+  <a href="#try-the-native-port">Rust</a>
+</p>
 
 ## Try it in 30 seconds
 
-1. Open [Satin in split view](https://nasdin.github.io/NatuRust/?view=split&motion=satin&volume=750#lab). Scrub the 14-second reach, then drag the background to see the folds from another angle. Choose **Table** to follow the wrists and towel. The amber section marks the middle 15 samples of a 75-point trim. **Trim gap** plots the simulated edge offsets before the display mesh resolves contact.
-2. Switch to **Torso**. Drag either side, hold both sides with two fingers, or press **Squeeze**. Try **Shake**, then **Rest**. Change the size per side and switch **Support** to compare the response.
-3. Try [Run](https://nasdin.github.io/NatuRust/?motion=run#lab), [Jump](https://nasdin.github.io/NatuRust/?motion=jump#lab) or [Push-up](https://nasdin.github.io/NatuRust/?motion=pushup#lab). **Pose** adjusts the torso. **Fit** controls softness, damping and drape. **CSV** downloads up to three seconds of point and gap history.
+**[Grab the mesh](https://nasdin.github.io/NatuRust/?motion=rest&outfit=bra&frame=close&view=split#lab)** and pull one side up. Let go. Press **Squeeze** once, then lower **Fit → Damping** and press it again. How many times does the surface rebound before it settles?
 
-| [Change size, drag and release](https://nasdin.github.io/NatuRust/?motion=rest&outfit=bra&frame=close&view=solid#lab) | [Watch the same body run, jump and do a push-up](https://nasdin.github.io/NatuRust/?motion=run&outfit=sports&view=split&map=area#lab) |
-| --- | --- |
-| [![Screen recording of the size control and a point being pressed and released](assets/touch.gif)](https://nasdin.github.io/NatuRust/?motion=rest&outfit=bra&frame=close&view=solid#lab) | [![Skin compression and stretch beside the same character running, jumping and doing push-ups](assets/motion-map.gif)](https://nasdin.github.io/NatuRust/?motion=run&outfit=sports&view=split&map=area#lab) |
-
-| Control | What it does |
-| --- | --- |
-| Touch | Press and drag a surface point. Release to let it rebound. Drag the torso to move the whole body. |
-| Move · Orbit | Choose the drag action. Shift-drag to pan. Scroll or pinch to zoom up to 4× around a detail. Reset the camera with Home. |
-| [Travel in mm](https://nasdin.github.io/NatuRust/?motion=satin&view=split&map=1#lab) | In **Fit**, enable **Motion map**. Travel measures displacement from the fitted pose before skeletal rotation. Pause and switch NeDO off and on to compare the same frame. |
-| [Area change in %](https://nasdin.github.io/NatuRust/?motion=jump&view=split&outfit=sports&map=area#lab) | Blue shows where the skin compresses. Orange shows where it stretches. The scale saturates at ±30%. Look at the front and back of a bent knee. |
-| Outfit | Choose a loose satin dress, plunge bra, sports bra, bikini or fitted top. Each has its own neckline and straps. Keep the same outfit through a workout. Selecting Satin restores the dress. |
-| [Tape](https://nasdin.github.io/NatuRust/?outfit=tape&view=split&frame=close&motion=lean#lab) · [Mannequin](https://nasdin.github.io/NatuRust/?outfit=form&view=solid&frame=close&motion=rest#lab) | Inspect the fitted surface as a bare clay study. Tape places two small, coloured crosses at the N3 landmarks. It adds no lift or restraint. |
-| Keyboard | Focus the view. Use the arrow keys to orbit, + and − to zoom, J to shake, K to squeeze and Space to pause. |
-
-Motion Lab opens on **Satin** with the satin dress. Motion Lab, Live Film and the ComfyUI node start at **750 mL per side**, **Support → None**, **Softness 1.50** and **Damping 1.00**. Changing outfits or exercises preserves your support and softness. Reset restores these values.
-
-**Satin** is a 14-second table wipe. The [visual reference](https://x.com/YishenBuilds/status/2138623095468589199) plays its last four seconds at half speed. The lab restores that section to real time. Scrub 336 frames at 24 fps while the solver runs at 120 Hz. All movement and shading come from the 3D character, numerical pose controls and live lighting.
-
-### The same avatar in every motion
-
-[**Watch all 11 motions in 55 seconds**](https://nasdin.github.io/NatuRust/motions.mp4) · [Download MP4](assets/motions.mp4) · [English captions](assets/motions.vtt)
-
-Open **Guide → All 11 motions** to jump to a chapter. Each five-second pair comes from two exports of the same preset at 30 fps. The wider shot shows the pose. The Face camera follows the head through the same frames. [Reproduce a pair](docs/film.md#compare-two-cameras)
-
-Run, Bounce, Dance, Rest, Lean, Turn, Wipe, Walk, Jump, Push-up and Satin share one skeleton, skin and Rust motion system. Rest holds the pose for touch tests. Motion Lab and exported 3D guides use the same contact, tissue and cloth calculations.
-
-<p>
-  <a href="https://nasdin.github.io/NatuRust/?motion=walk&amp;outfit=top&amp;frame=face&amp;view=solid&amp;fabric=lagoon&amp;tab=light&amp;light=window&amp;sweep=1&amp;lightDirection=-69&amp;elevation=22#lab"><img src="assets/skin.gif" width="40%" alt="A window light sweeps across the walking character’s face, picking out pores on the cheeks"></a>
-  <a href="https://nasdin.github.io/NatuRust/?motion=wipe&amp;outfit=top&amp;frame=table&amp;view=solid&amp;fabric=lagoon&amp;orbit=-6#lab"><img src="assets/wipe.gif" width="31%" alt="The same character leans forward, keeping one hand on the towel and the other on the table"></a>
-  <a href="https://nasdin.github.io/NatuRust/?motion=run&amp;outfit=sports&amp;frame=full&amp;view=solid&amp;fabric=ruby&amp;orbit=57#lab"><img src="assets/stride.gif" width="26%" alt="Side view of the running stride, from foot contact through flight"></a>
+<p align="center">
+  <a href="https://nasdin.github.io/NatuRust/?motion=rest&amp;outfit=bra&amp;frame=close&amp;view=solid#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/touch-still.webp"><img src="assets/touch.gif" width="49%" alt="Change size, then drag and release a point on the 3D character"></picture></a>
+  <a href="https://nasdin.github.io/NatuRust/?motion=jump&amp;outfit=sports&amp;view=split&amp;map=area#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/motion-map-still.webp"><img src="assets/motion-map.gif" width="48%" alt="Running, jumping and doing a push-up with orange stretch and blue compression on the skin"></picture></a>
 </p>
 
-Click a recording to open its shot. In **Wipe**, follow the fingertips across the towel. In **Run**, pause at toe-off and scrub through the flight phase. [Run in satin](https://nasdin.github.io/NatuRust/?motion=run&outfit=dress&view=split#lab) to see the hem move over the knee.
+**[Catch a landing](https://nasdin.github.io/NatuRust/?motion=jump&view=split&outfit=sports&map=area#lab).** Scrub across touchdown to freeze the pose. Orange shows stretch and blue shows compression. Toggle **Fit → NeDO** to see what the learned correction changes on that frame.
 
-### Skin and light
+**[Follow the satin](https://nasdin.github.io/NatuRust/?motion=satin&view=split&volume=750#lab).** Watch the [amber neckline](assets/interactive.gif) as the hand changes direction. Drag the background to see the folds from the side.
 
-[**Compare three lights in 15 seconds**](https://nasdin.github.io/NatuRust/skin.mp4) · [Download MP4](assets/skin.mp4) · [English captions](assets/skin.vtt) · [Recreate the shots](docs/film.md#compare-lighting)
+<details>
+<summary><strong>Controls, outfits and starting settings</strong></summary>
 
-Open [Window](https://nasdin.github.io/NatuRust/?motion=walk&outfit=top&frame=face&view=solid&fabric=lagoon&tab=light&light=window&sweep=1&lightDirection=-69&elevation=22#lab), [Softbox](https://nasdin.github.io/NatuRust/?motion=walk&outfit=top&frame=face&view=solid&fabric=lagoon&tab=light&light=softbox&sweep=1&lightDirection=-69&elevation=22#lab) or [Sunset](https://nasdin.github.io/NatuRust/?motion=walk&outfit=top&frame=face&view=solid&fabric=lagoon&tab=light&light=sunset&sweep=1&lightDirection=-69&elevation=22#lab). Pause the walk. **Sweep light** keeps moving every five seconds so you can study one pose. Drag **Direction** to hold the light still.
+| Try | How |
+| --- | --- |
+| Touch | Drag a point, hold both sides with two fingers or drag the torso to move the body. |
+| Camera | Shift-drag to pan. Pinch or scroll to zoom up to 4×. **Home** resets the camera. |
+| Keyboard | Focus the viewer. Use **J** to shake, **K** to squeeze, **Space** to pause, arrows to orbit and **+** or **−** to zoom. |
+| Motion map | [Travel](https://nasdin.github.io/NatuRust/?motion=satin&view=split&map=1#lab) shows displacement in mm before skeletal rotation. [Area](https://nasdin.github.io/NatuRust/?motion=jump&view=split&outfit=sports&map=area#lab) shows local stretch and compression up to ±30%. |
+| Wardrobe | Try a satin dress, plunge bra, sports bra, bikini or fitted top. [Mannequin](https://nasdin.github.io/NatuRust/?outfit=form&view=solid&frame=close&motion=rest#lab) shows the clay surface. [Tape](https://nasdin.github.io/NatuRust/?outfit=tape&view=split&frame=close&motion=lean#lab) marks two landmarks without adding support. |
+| Plot | Track one point or compare median neckline gaps at the centre (15 samples) and sides (60). **CSV** saves up to three seconds before display corrections. |
 
-- Lower **Subsurface scattering** and watch the shadow beside the nose sharpen.
-- Zoom into the cheek and vary **Skin detail**. Pores and fine lines follow the moving skin. A broad reflection and a finer surface sheen respond separately to the light.
-- Toggle **Camera finish** to compare focus, glow and highlight roll-off. Use **Exposure** to adjust brightness. **Reset lighting** preserves your pose and camera.
+Motion Lab opens on **Satin**. The 14-second reach has 336 frames at 24 fps, with 120 solver steps per second. The final four seconds of the [visual reference](https://x.com/YishenBuilds/status/2138623095468589199) play at half speed. The lab plays the whole motion at normal speed.
 
-The same surface runs from face to feet in all 11 motions and in exported 3D guides. In [Split view](https://nasdin.github.io/NatuRust/?motion=walk&outfit=top&frame=face&view=split&tab=light&map=area#lab) the left panel keeps the area map readable as the lighting changes. Live Film operates on an existing video. Validation tests the original motion predictor.
+Motion Lab, Live Film and the ComfyUI node start at **750 mL per side**, **Support → None**, **Softness 1.50** and **Damping 1.00**. **Reset** restores the lab defaults.
 
-[How the rig, skin and cloth work](docs/deformation.md) · [Shoulder and joint measurements](docs/validation.md#joint-shape-and-shoulder-checks)
+</details>
 
-The solver has nine fitted sizes from 100 to 984.55 mL per side and four support conditions. The additional 750 mL animation setting interpolates the positions from the 743.54 and 859.93 mL fits. The original fit is based on finite element simulations of one body. NatuRust builds its own surface through the 19 published landmarks and their mirror points. [See how we test the fit](docs/validation.md#what-is-on-the-screen). The shape between those points, the skeleton, touch and the garment are animation extensions.
+## Animate one photo
 
-## Check the motion against the source
+[**Try Jersey**](https://nasdin.github.io/NatuRust/?photo=jersey#lab) · [Lean](https://nasdin.github.io/NatuRust/?photo=table#lab) · [Close-up](https://nasdin.github.io/NatuRust/?photo=silk#lab) · [5 s export](https://nasdin.github.io/NatuRust/photo-take.mp4)
 
-Open the [validation replay](https://nasdin.github.io/NatuRust/#validation) to overlay both trajectories, scrub a frame, select any point and export all coordinates. It runs the solver at the original softness and damping of 1.00 in its own WebAssembly instance. The lab keeps your settings.
+The browser finds the shoulders, estimates the torso angle and fits a curved mesh. [Watch the mesh and shirt move together](assets/photo.gif) while the face and background stay still. The [sample portrait](web/media/jersey.png) depicts a fictional adult created with OpenAI ImageGen.
 
-In the unseen 400 mL run with no support, the vertical travel at N3 is **61.08 mm** in Rust and **57.37 mm** in the finite-element reference. The same-time correlation is 0.907. The root-mean-square error over all 57 coordinates is 2.891 mm. Six of the [52 cases](validation/results.csv) carry reference-quality warnings. These are comparisons with a simulation, and the paper supplies no measured human trajectories.
+1. **Bring a photo.** Choose **Upload photo** or **Replace photo** and confirm permission. Pick a JPEG, PNG or WebP up to 16 MB showing one clothed adult, ideally with both shoulders and the waist visible.
+2. **Check the mesh.** In **Align**, drag the centre, resize a corner or rotate the orange handle. Select **Apply fit**. If detection misses, choose **Place by hand**.
+3. **Make it move.** Switch from **Bounce** to **Rest**, drag one side and release. Try **Shake**, then **Run**. Adjust **Fit → Motion strength** or switch to **Original** for comparison.
+4. **Keep the take.** Select **Photo → Record view · 5 s**. Keep the tab visible. Save the MP4 or WebM before replacing the photo, recording again or leaving the lab.
+
+Your photo stays in the tab. The first fit downloads about 17 MB of detector files. You set the size and softness. A single photo cannot establish cup size or tissue properties. [How the fit works](docs/deformation.md#fitting-one-photo) · [Download the sample MP4](assets/photo-take.mp4)
+
+## One avatar, 11 motions
+
+[**55-second reel**](https://nasdin.github.io/NatuRust/motions.mp4) · [Captions](assets/motions.vtt) · [Camera setup](docs/film.md#compare-two-cameras)
+
+The same skeleton, skin and Rust solver drive every pose. Follow the towel in [Table view](https://nasdin.github.io/NatuRust/?motion=wipe&outfit=top&frame=table&view=solid&fabric=lagoon&orbit=-6#lab), catch both feet off the ground in [Run](https://nasdin.github.io/NatuRust/?motion=run&outfit=sports&frame=full&view=solid&fabric=ruby&orbit=57#lab), then [run in satin](https://nasdin.github.io/NatuRust/?motion=run&outfit=dress&view=split#lab) to see the hem swing over the knees.
+
+<details>
+<summary><strong>Explore the lighting, jump to a chapter or download the films</strong></summary>
+
+Pause the [walk](https://nasdin.github.io/NatuRust/?motion=walk&outfit=top&frame=face&view=solid&fabric=lagoon&tab=light&light=window&sweep=1&lightDirection=-69&elevation=22#lab) with **Sweep light** on. Lower **Subsurface scattering** and watch the cheek. Turn **Skin detail** down to see how the highlights change.
+
+**GIFs** · [Moving light](assets/skin.gif) · [Table wipe](assets/wipe.gif) · [Running stride](assets/stride.gif)
+
+| Film | Jump straight to a scene | Download |
+| --- | --- | --- |
+| [Walkthrough](https://nasdin.github.io/NatuRust/walkthrough.mp4) | [Motion map](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=8.417) · [Record](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=35.167) · [MiniMax inputs](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=50.75) · [Validation](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=65.708) | [MP4](assets/walkthrough.mp4) · [Captions](assets/walkthrough.vtt) |
+| [11 motions](https://nasdin.github.io/NatuRust/motions.mp4) | [Push-up](https://nasdin.github.io/NatuRust/motions.mp4#t=15) · [Bounce](https://nasdin.github.io/NatuRust/motions.mp4#t=20) · [Dance](https://nasdin.github.io/NatuRust/motions.mp4#t=25) · [Satin](https://nasdin.github.io/NatuRust/motions.mp4#t=50) | [MP4](assets/motions.mp4) · [Captions](assets/motions.vtt) |
+| [Lighting study](https://nasdin.github.io/NatuRust/skin.mp4) | [Three lights](https://nasdin.github.io/NatuRust/skin.mp4#t=0) · [Skin detail](https://nasdin.github.io/NatuRust/skin.mp4#t=5) · [Moving fabric](https://nasdin.github.io/NatuRust/skin.mp4#t=10) | [MP4](assets/skin.mp4) · [Captions](assets/skin.vtt) |
+
+[Recreate the nine lighting shots](docs/film.md#compare-lighting) or open **Guide** in Motion Lab for the chapter controls.
+
+</details>
+
+## Change the motion in a film
+
+[Open the satin close-up](https://nasdin.github.io/NatuRust/?shot=silk&motion=bounce&view=split#film). Switch **Motion source** between **Bounce** and **Rest**. The face and camera follow the same footage. Watch the centre of the neckline to see what the simulation adds. **Track this film** drives the mesh from the movement of the upper torso.
+
+<p align="center">
+  <a href="https://nasdin.github.io/NatuRust/?shot=table&amp;view=split#film"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/poses-still.webp"><img src="assets/poses.gif" width="680" alt="Three LTX-Video scenes with simulated motion. A table wipe, a forward lean and a terrace turn."></picture></a>
+</p>
+
+<p align="center">
+  <a href="https://nasdin.github.io/NatuRust/?shot=table&amp;view=split#film">Table wipe</a> ·
+  <a href="https://nasdin.github.io/NatuRust/?shot=ruby&amp;view=split#film">Forward lean</a> ·
+  <a href="https://nasdin.github.io/NatuRust/?shot=terrace&amp;view=split#film">Terrace turn</a>
+</p>
+
+We made these four scenes with LTX-Video and fictional adults. The [close-up grid](assets/silk.gif) follows visible satin by colour. [Get the prompts and seeds](docs/prompts.md) or compare with a [rendered 3D control clip](https://nasdin.github.io/NatuRust/?shot=bounce&view=split#film).
+
+**[Try your own clip](docs/film.md#apply-it-to-a-clip).** Mark the garment, select **Track locally** and export a silent MP4 or point history as CSV. Use one continuous shot. Cuts or obscured shoulders can throw off the tracker.
 
 ## Record a 3D guide for a video model
 
-**No account is needed to explore, record or export.** The static GitHub Pages app runs the Rust solver, tracker, renderer and encoder on the visitor’s device. Video generation runs separately on your GPU or through your own MiniMax account.
+Record your pose, lighting, camera moves and touch gestures without the interface.
 
-1. In **Motion Lab**, switch to **3D avatar** if you have a photo open. Set the camera, choose **Record 5 s for MiniMax** and perform the movement. Keep the tab visible. The recording stores the pose, camera, lighting and simulated motion without the interface.
-2. **Video Studio** opens your recording. Choose one of four fictional adult portraits. Select **Render 5 s guide locally** to download a 576 × 768 MP4, or **Build kit with this pose** to save a complete ComfyUI project.
-3. Follow the [ComfyUI setup](comfyui/README.md). Open workflow **03** from the custom ZIP to animate the portrait with your recorded guide in MiniMax H3. The ZIP includes the ready-to-load graphs, inputs and Rust node. Model weights download separately.
-4. Bring the result back to [Live Film](https://nasdin.github.io/NatuRust/#film). Select a file, mark the centre of the bodice and choose **Track locally**. Inspect **Split**, then export the comparison MP4 or point CSV. [Film controls and CLI examples](docs/film.md)
+1. In **Motion Lab**, return to **3D avatar** if a photo is open. Choose **Record 5 s for MiniMax** and perform the movement with the tab visible.
+2. [**Video Studio**](https://nasdin.github.io/NatuRust/#studio) opens the take. **Render 5 s guide locally** saves a 576 × 768 MP4. **Build kit with this pose** packages your performance for ComfyUI.
+3. Follow the [ComfyUI setup](comfyui/README.md). Open workflow **03** in your custom kit to pair the performance with a portrait in MiniMax H3. [Bring the result back to Live Film](docs/film.md#apply-it-to-a-clip).
 
-You can run **01** immediately with the included sample and no AI weights. **02** animates a portrait from a prompt using LTX-Video. **04** generates another portrait locally. For paid generation, choose **MiniMax Cloud** in Video Studio. Only submit a key you control. The browser sends it directly to MiniMax and clears the field when you leave the studio.
-
-### Example shots
-
-[![AI-generated close-up of Lin in a silver-blue dress, with the satin grid at left and the simulation at right](assets/silk.gif)](https://nasdin.github.io/NatuRust/?shot=silk&motion=bounce&view=split#film)
-
-[Close-up](https://nasdin.github.io/NatuRust/?shot=silk&view=split#film) · [Table wipe](https://nasdin.github.io/NatuRust/?shot=table#film) · [Lean in](https://nasdin.github.io/NatuRust/?shot=ruby#film) · [Terrace turn](https://nasdin.github.io/NatuRust/?shot=terrace#film) · [All prompts and settings](docs/prompts.md)
-
-[![Table wipe, forward lean and terrace turn, three AI-generated shots with the garment simulation](assets/poses.gif)](https://nasdin.github.io/NatuRust/?shot=table#film)
-
-The four AI clips use LTX-Video and original portraits of fictional adults. The [Bounce sample](https://nasdin.github.io/NatuRust/?shot=bounce&view=split#film) uses the same 3D character as Motion Lab.
-
-In **Live Film**, choose **Track this film** to estimate the drive from the shoulders. Choose **Bounce** to apply the lab rhythm while the mesh follows the footage. **Rest** isolates the original movement. The close-up’s blue grid follows the visible satin by colour. It illustrates placement and cannot reconstruct hidden geometry.
+**Start without model weights.** [Download the starter kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip) and run [workflow 01](comfyui/README.md#run-the-included-example) on the supplied clip. For generation, **02** uses LTX-Video and **04** creates a new portrait with H3 Image. Those models download separately.
 
 ### MiniMax H3 on your GPU
 
-[![ComfyUI workflow 03d showing the still portrait and the motion guide in the two input nodes](assets/minimax-setup.gif)](comfyui/README.md#fixed-h3-examples)
+<p align="center">
+  <a href="comfyui/README.md#fixed-h3-examples"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/minimax-setup-still.webp"><img src="assets/minimax-setup.gif" width="520" alt="ComfyUI workflow 03d showing its two inputs, a fictional portrait and the recorded 3D motion guide"></picture></a>
+</p>
 
-**The original 03d test in ComfyUI.** The portrait on the left supplies the appearance. The video on the right guides the movement. The [starter kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip) now includes fresh recordings of the Motion Lab character. Open **03d** for the [close-up](assets/silk-guide-24.mp4), **03c** for the [table view](assets/table-guide-24.mp4) or **03b** for the [lean](assets/lean-guide.mp4). To direct your own take, open **03** in the kit you export from Video Studio.
+**These are H3 inputs.** The portrait guides appearance and the recorded 3D clip guides motion. We keep H3 results local under the [H3 licence](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE).
 
-Local MiniMax H3 was tested on an RTX 4070 Ti with 12 GB of VRAM. The close-up used the [original wipe guide](https://github.com/Nasdin/NatuRust/blob/213c807a13aca255dba3aa597996f1c170c7f6b2/assets/silk-guide-24.mp4), 576 × 864 output and four Turbo steps. It took 94.6 seconds on that machine. The [H3 licence](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) restricts where outputs may be displayed, so the generated H3 videos stay local. [Reproduce all three H3 setups](comfyui/README.md#fixed-h3-examples).
+[Reproduce the GPU runs](comfyui/README.md#fixed-h3-examples) · [03b · Lean](assets/lean-guide-24.mp4) · [03c · Table](assets/table-guide-24.mp4) · [03d · Close-up](assets/silk-guide-24.mp4)
+
+<details>
+<summary><strong>Hardware, timing and optional cloud generation</strong></summary>
+
+The original close-up took 94.6 seconds on an RTX 4070 Ti with 12 GB of VRAM at 576 × 864 and four Turbo steps. That test used the [original wipe guide](https://github.com/Nasdin/NatuRust/blob/213c807a13aca255dba3aa597996f1c170c7f6b2/assets/silk-guide-24.mp4). The kit now includes fresh recordings.
+
+**MiniMax Cloud** is optional and paid. Submitting sends the selected portrait, guide and scene direction to MiniMax using your own API key. The browser clears the key field when you leave Video Studio.
+
+</details>
+
+## Check the motion against the source
+
+[NatuPy](https://github.com/mino-minomushi/NatuPy) predicts movement at 19 points per side from chest motion. NatuRust brings that solver to the command line, WebAssembly and ComfyUI. The 3D rig uses [NeDO](https://github.com/zhojyu/nedo) to refine [soft tissue and cloth](docs/deformation.md).
+
+**Does the port match Python?** Rust and NatuPy produced 216 byte-identical CSVs across 42,048 frames. Both native Rust and WebAssembly matched 16,416 reference coordinates within 0.000001 mm.
+
+**Where does the prediction miss?** [Scrub the unseen run to 0.204 s](https://nasdin.github.io/NatuRust/?case=run_unseen&volume=400&support=none#validation). At point **N3**, Rust predicts 7.21 mm below rest while the finite element reference puts it 8.19 mm above. That’s the biggest vertical gap for this point in the run.
+
+[![Vertical displacement of N3. The solid orange Rust trace and dashed cyan reference differ by 15.40 mm at 0.204 seconds.](assets/demos/unseen-run.png)](https://nasdin.github.io/NatuRust/?case=run_unseen&volume=400&support=none#validation)
+
+Over the full lap, vertical travel is **61.08 mm** in Rust and **57.37 mm** in the reference. The root-mean-square error across all 57 coordinates is 2.891 mm.
+
+<details>
+<summary><strong>Replay settings and limits of the evidence</strong></summary>
+
+The replay scores lap four after warm-up at 400 mL per side, with no support and both softness and damping set to 1.00. It excludes NeDO display corrections. Select **Export CSV** to get both traces.
+
+The study simulated one body and supplied no measured human trajectories. Six of the [52 cases](validation/results.csv) carry quality warnings. The sports support model can underestimate running motion. [Validation method](docs/validation.md) · [Joint and shoulder checks](docs/validation.md#joint-shape-and-shoulder-checks)
+
+</details>
 
 ## Try the native port
 
@@ -127,17 +168,22 @@ The workspace selects [Rust 1.101.0](https://doc.rust-lang.org/stable/releases.h
 ```sh
 git clone https://github.com/Nasdin/NatuRust.git
 cd NatuRust
-cargo run --locked --release -- validation/run_unseen.csv --volume 400 --condition bra --adult -o motion.csv
+cargo run --locked --release -- validation/run_unseen.csv --volume 400 --condition none --adult -o motion.csv
 cargo run --locked --example character
 ```
 
-The CSV command reads thorax motion and writes time plus 57 values in millimetres. Use `--side R` for the mirrored side. See the [complete character example](examples/character.rs). For engine integration, depend on `naturust` with `default-features = false`.
+The CSV command runs one pass and writes time plus 57 displacements in millimetres. Use `--side R` for the mirrored side. To reproduce the warmed-up comparison above, run `cargo run --locked --release --example validate -- --check`.
+
+<details>
+<summary><strong>Use the solver in a Rust game or animation</strong></summary>
+
+Depend on `naturust` with `default-features = false`. Here’s a single change in vertical acceleration. See the [complete character example](examples/character.rs) for a time loop.
 
 ```rust
 use naturust::{AT_REST, Config, SwayModel};
 
 fn main() -> Result<(), naturust::Error> {
-    let mut model = SwayModel::new(400.0, "bra", Config::adult())?;
+    let mut model = SwayModel::new(400.0, "none", Config::adult())?;
     model.step(1.0 / 60.0, AT_REST, 0.0)?;
     let mut drive = AT_REST;
     drive[1] = -14.0;
@@ -147,17 +193,22 @@ fn main() -> Result<(), naturust::Error> {
 }
 ```
 
-## Verification
+</details>
 
-[Full test procedure and reference comparison](docs/validation.md)
+<details>
+<summary><strong>Verification commands</strong></summary>
 
-The Rust CLI reproduced 216 NatuPy outputs byte for byte across 42,048 frames. The Rust and WebAssembly solvers each reproduce 16,416 reference coordinates within 0.000001 mm. The native tools also reproduce all 52 finite element comparison rows and 288 tuning rows. The fixtures and the commands to run them are included.
+These commands test the workspace and reproduce the 52 comparison rows and 288 tuning rows.
 
 ```sh
 cargo test --locked --workspace --all-targets
 cargo run --locked --release --example validate -- --check
 cargo run --locked --release --example tuning -- --check
 ```
+
+[Reproduce the Python comparison](docs/validation.md#optional-direct-comparison-with-python)
+
+</details>
 
 ## Build the static site
 
@@ -174,6 +225,6 @@ Open [localhost](http://127.0.0.1:8080/). Use WebGL 2 for the full avatar and ph
 
 ## Scope and credit
 
-For adult character animation only. The right side mirrors the left fit. The sports support fit can underestimate running motion. A video model can reinterpret motion, and camera cuts or an arm crossing the torso can disrupt tracking.
+For adult character animation only. The 750 mL setting interpolates two of the nine fitted sizes. The right side mirrors the left fit. Touch, the skeleton and the garment are animation extensions. [What the model can tell you](docs/validation.md#what-is-on-the-screen)
 
 Based on [NatuPy by るー](https://github.com/mino-minomushi/NatuPy/tree/1a670c3200bfa291daf37f8d082a164c81fd90ea). See the [original technical report](https://github.com/mino-minomushi/NatuPy/blob/1a670c3200bfa291daf37f8d082a164c81fd90ea/paper/NatuPy_paper_en.pdf), [MIT license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md). The browser uses the [NeDO checkpoint and elastic energy models](docs/deformation.md#what-comes-from-nedo) under [Apache 2.0](film/data/NeDO-LICENSE.txt). The dressed avatar is adapted from [Grab3D’s CC0 Woman Base Mesh](https://grab3d.com/models/characters/woman-base-character/).
