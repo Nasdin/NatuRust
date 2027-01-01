@@ -33,7 +33,7 @@ def _module():
 
 VOLUMES = ["100", "200", "300", "400", "534.21", "635.07", "743.54", "859.93", "984.55"]
 SUPPORT = ["none", "bra", "sports", "bikini"]
-MOTIONS = ["run", "bounce", "dance", "rest", "lean", "turn"]
+MOTIONS = ["run", "bounce", "dance", "rest", "lean", "turn", "wipe", "walk", "jump", "pushup"]
 
 
 class NatuRustFilm:

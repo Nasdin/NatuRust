@@ -1,0 +1,146 @@
+// Common camera and skeleton placement for live viewing and offline recording.
+// All world-space coordinates are millimetres, including the floor and the
+// displacement returned by the input controller.
+import { Euler, Quaternion, Vector3 } from "three";
+import { rigPath } from "./path.js";
+
+const vec = (...a) => new Vector3(...a);
+const rotation = (...angles) => new Quaternion().setFromEuler(new Euler(...angles, "YXZ"));
+const rad = Math.PI / 180;
+export const physicalKeys = [
+  "volume",
+  "condition",
+  "softness",
+  "damping",
+  "motion",
+  "speed",
+  "outfit",
+  "fabric",
+  "arms",
+  "frame",
+  "follow",
+  "lightDirection",
+  "elevation",
+  "lean",
+  "turn",
+  "tilt",
+  "slack",
+  "weightless",
+];
+export function physicalSettings(state) {
+  return Object.fromEntries(physicalKeys.map((k) => [k, state[k]]));
+}
+export function readBody(api) {
+  return [0, 1, 2].map((i) => api.body_offset(i));
+}
+export function cameraState(v) {
+  return {
+    yaw: v.yaw,
+    pitch: v.pitch,
+    zoom: v.zoom,
+    panX: v.panX / v.scale || 0,
+    panY: v.panY / v.scale || 0,
+  };
+}
+export class Paths {
+  constructor(api) {
+    this.api = api;
+    this.clips = new Map();
+  }
+  at(motion, step) {
+    if (!this.clips.has(motion)) this.clips.set(motion, rigPath(this.api, motion));
+    const loop = this.clips.get(motion);
+    const i = Math.max(0, step - 1) % loop.length;
+    return { path: loop[i], phase: i / loop.length };
+  }
+}
+
+export function place(camera, ground, w, h, state, view, body, path, actor, points = false) {
+  const { motion, frame, follow } = state;
+  const upright = follow && (motion === 0 || motion === 7) && actor;
+  const push = follow && motion === 9 && actor;
+  const jump = follow && motion === 8 && actor;
+  const full = actor && frame === "full",
+    portrait = actor && frame === "portrait";
+  const wiping = follow && motion === 6 && actor;
+  const counter = wiping && frame === "table";
+  const closeup = actor && frame === "beauty";
+  const track = follow && !upright;
+  const centered = push && !full;
+  const [width, height] = points
+    ? [495, 295]
+    : full
+      ? push
+        ? [2230, 1250]
+        : jump
+          ? [1150, 2240]
+          : [1120, 2050]
+      : counter
+        ? [835, 1195]
+        : portrait
+          ? [618, 965]
+          : closeup
+            ? [486, 720]
+            : [560, 502];
+  const scale = Math.min(w / width, h / height) * view.zoom;
+  camera.left = -w / (2 * scale);
+  camera.right = -camera.left;
+  camera.top = h / (2 * scale);
+  camera.bottom = -camera.top;
+  camera.position.z = 2850;
+  camera.far = 5200;
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  const angle = new Quaternion().setFromEuler(
+    new Euler(
+      view.pitch + (push ? 0.19 : counter ? 0.25 : full ? 0.11 : closeup ? 0.17 : 0),
+      view.yaw + (push ? 1.14 : 0),
+      0,
+      "XYZ",
+    ),
+  );
+  const torso = rotation(
+    state.lean * rad + (track ? path.pitch : 0),
+    state.turn * rad + (track ? path.yaw : 0),
+    state.tilt * rad + (track ? path.roll : 0),
+  );
+  const orientation = angle.clone().multiply(torso);
+  const center = full
+    ? push
+      ? -900
+      : jump
+        ? -260
+        : -354
+    : counter
+      ? -2
+      : portrait
+        ? 110
+        : closeup
+          ? 123
+          : actor
+            ? -20
+            : 0;
+  const anchor = vec(0, -center, 0).applyQuaternion(angle);
+  if (!full && !centered && Math.abs(state.tilt) + Math.abs(state.lean) > 40)
+    anchor.copy(vec(0, -center, 0).applyQuaternion(orientation));
+  anchor.x += view.panX;
+  anchor.y -= view.panY;
+  const offset = anchor.clone();
+  if (track && !(motion === 9 && !actor)) {
+    const move = vec(path.x, path.y, path.z);
+    if (centered) move.sub(vec(0, -925, 490));
+    offset.add(move.applyQuaternion(angle));
+  }
+  offset.add(vec(...body).applyQuaternion(orientation));
+  if (ground) {
+    ground.group.visible = !!(full || wiping);
+    ground.side.visible = ground.shadow.visible = !!full;
+    ground.table.group.visible = !!wiping;
+    if (wiping) ground.table.follow(path);
+    ground.group.quaternion.copy(angle);
+    ground.group.position.copy(anchor);
+    ground.shadow.scale.set(push ? 412 : 365, push ? 1150 : 275, 1);
+    ground.shadow.material.uniforms.strength.value = jump ? Math.max(0.2, 1 - path.lift / 200) : 1;
+  }
+  return { scale, orientation, offset };
+}

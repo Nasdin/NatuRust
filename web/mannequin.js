@@ -41,32 +41,6 @@ const sleeve = [
   [139, 29, 1, -74],
   [144, 4, -35, -44],
 ];
-const forearm = [
-  [-244, 31, -14, -73],
-  [-182, 36, -10, -77],
-  [-132, 38, -12, -80],
-  [-91, 35, -13, -86],
-  [-47, 41, -2, -85],
-  [16, 45, 7, -80],
-  [44, 45, 12, -82],
-];
-const head = [
-  [186, 42, 8, -76],
-  [218, 44, 5, -79],
-  [227, 46, 8, -82],
-  [232, 47, 27, -87],
-  [240, 47, 54, -97],
-  [254, 53, 64, -105],
-  [274, 61, 68, -112],
-  [302, 69, 72, -117],
-  [330, 72, 67, -119],
-  [365, 73, 63, -113],
-  [391, 65, 50, -102],
-  [410, 48, 32, -83],
-  [423, 24, 5, -56],
-  [427, 1, -24, -26],
-];
-
 function profileAt(profile, y) {
   let j = 0;
   while (j < profile.length - 2 && profile[j + 1][0] < y) j++;
@@ -195,7 +169,7 @@ const vertexShader = [
 
 const fragmentShader = [
   "varying vec3 n; varying vec2 st; varying vec3 local;",
-  "uniform float wire; uniform float piece;",
+  "uniform float wire; uniform float piece; uniform float form; uniform float tip;",
   "float stripe(float x, float w){return 1.-smoothstep(w,w+fwidth(x)*1.1,abs(x));}",
   "void main(){",
   " vec3 N=normalize(n); if(!gl_FrontFacing) N=-N;",
@@ -217,6 +191,16 @@ const fragmentShader = [
   " vec3 color=mix(dark,light,diffuse)+vec3(.16,.20,.23)*gloss;",
   " color*=1.-.46*band; color+=seam*vec3(.15,.22,.23);",
   " color+=vec3(.24,.50,.63)*back+rim*vec3(.30,.55,.62);",
+  " if(form>.5){",
+  "   color=mix(vec3(.12,.16,.19),vec3(.66,.73,.78),diffuse)+.05*gloss+vec3(.12,.15,.21)*rim;",
+  "   if(form>1.5 && piece<.5){",
+  "     vec2 uv=vec2((a-.101)*810., (b-tip)*411.);",
+  "     float crossA=max(abs(uv.x+uv.y)*.707-31.,abs(uv.x-uv.y)*.707-10.);",
+  "     float crossB=max(abs(uv.x-uv.y)*.707-31.,abs(uv.x+uv.y)*.707-10.);",
+  "     float tape=1.-smoothstep(-.65,.65,min(crossA,crossB));",
+  "     color=mix(color,vec3(.95,.37,.17)*(.37+.62*diffuse),tape);",
+  "   }",
+  " }",
   " vec2 cells=st*(piece<.5?vec2(64.,32.):vec2(24.,12.));",
   " vec2 lines=abs(fract(cells-.5)-.5)/max(fwidth(cells),vec2(.0001));",
   " float grid=1.-smoothstep(.15,1.,min(lines.x,lines.y));",
@@ -226,12 +210,16 @@ const fragmentShader = [
 ].join("\n");
 
 export class Mannequin {
-  constructor(rest, full = false) {
+  constructor(rest) {
     this.group = new Group();
-    this.arms = [];
     const add = (result, kind) => {
       const material = new ShaderMaterial({
-        uniforms: { wire: { value: 0 }, piece: { value: kind } },
+        uniforms: {
+          wire: { value: 0 },
+          piece: { value: kind },
+          form: { value: 0 },
+          tip: { value: (204 + 1000 * rest[0][43]) / 411 },
+        },
         vertexShader,
         fragmentShader,
         side: DoubleSide,
@@ -244,9 +232,8 @@ export class Mannequin {
     const reach = Math.hypot(rest[0][42] * 1000, rest[0][44] * 1000 + 28);
     const extra = Math.max(12, reach - 115);
     const middle = rest[0][43] * 1000;
-    const profile = full ? [[-358, 173, 85, -138], [-282, 150, 70, -128], ...body] : body;
     const torso = surface(
-      profile,
+      body,
       112,
       92,
       (a, y, w, f, b) => {
@@ -275,41 +262,18 @@ export class Mannequin {
         }),
         1,
       );
-      if (full) {
-        const arm = add(
-          surface([[-368, 27, 2, -54], ...forearm], 36, 32, (a, y, w, f, b) => [
-            sign * (179 - 0.14 * y) + Math.sin(a) * w,
-            y,
-            (f + b + (f - b) * Math.cos(a)) * 0.5,
-          ]),
-          2,
-        );
-        const pivot = new Group();
-        pivot.position.set(sign * 171, 22, -35);
-        arm.position.copy(pivot.position).multiplyScalar(-1);
-        pivot.add(arm);
-        this.group.add(pivot);
-        this.arms.push([pivot, sign]);
-      }
     }
-    if (full)
-      add(
-        surface(head, 64, 52, (a, y, w, f, b) => [
-          w * Math.sin(a),
-          y,
-          (f + b + (f - b) * Math.cos(a)) * 0.5,
-        ]),
-        2,
-      );
   }
 
   update(moved) {
     deform(this.torso.geometry, this.base, this.bindings, moved);
   }
 
-  wire(enabled) {
+  wire(enabled, outfit) {
     this.group.traverse((mesh) => {
-      if (mesh.material) mesh.material.uniforms.wire.value = enabled ? 1 : 0;
+      if (!mesh.material) return;
+      mesh.material.uniforms.wire.value = enabled ? 1 : 0;
+      mesh.material.uniforms.form.value = outfit === "tape" ? 2 : outfit === "form" ? 1 : 0;
     });
   }
 

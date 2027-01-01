@@ -2,34 +2,54 @@
 
 # NatuRust
 
-**Real-time breast motion for adult 3D characters, in Rust and WebAssembly.**
+**Real-time breast and garment motion for adult 3D characters.** Drag the model, change its pose and watch the fabric settle. Record five seconds of your performance and turn it into a video guide, all in your browser.
 
-NatuRust ports [NatuPy](https://github.com/mino-minomushi/NatuPy) to Rust. Feed it the motion of a character’s chest bone and it returns 19 surface displacement vectors per side. Use them to drive a rig, plot a point, or animate a fitted garment on a generated video.
+[**Open Motion Lab**](https://nasdin.github.io/NatuRust/) · [**Try the AI close-up**](https://nasdin.github.io/NatuRust/?shot=silk&view=split#film) · [Video Studio](https://nasdin.github.io/NatuRust/#studio) · [ComfyUI kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip)
 
-[**Open the live demo**](https://nasdin.github.io/NatuRust/) · [Live Film](https://nasdin.github.io/NatuRust/#film) · [Video Studio](https://nasdin.github.io/NatuRust/#studio) · [ComfyUI setup](comfyui/README.md)
+NatuRust is an independent Rust port of [NatuPy](https://github.com/mino-minomushi/NatuPy). Give the solver a chest bone’s movement and it returns 19 three-dimensional displacements on each side. One implementation powers the native library, CLI, WebAssembly demo and ComfyUI node. The browser adds an articulated character, touch controls, garment mesh, motion plots and video export.
 
-[![The 3D bounce guide and the tracked garment mesh moving side by side.](assets/bounce.gif)](https://nasdin.github.io/NatuRust/#film)
+## Try it in 30 seconds
 
-The left panel shows a recorded motion guide. The right panel tracks the same clip and overlays the simulated garment. Try **Bounce → Rest** in Motion Lab to see the motion settle.
+[![The 3D bounce guide beside its moving garment mesh](assets/bounce.gif)](https://nasdin.github.io/NatuRust/?shot=bounce&view=mesh#film)
 
-[Five-second motion guide](assets/lean-guide.mp4) · [Character example](examples/character.rs) · [Reference results](validation/results.csv)
+1. Open [Wipe in Table view](https://nasdin.github.io/NatuRust/?view=split&motion=wipe&frame=table#lab). Both panels show the same motion. The amber section marks the 15 centre samples of a 75-point neckline. Watch the **Neckline gap** plot as the character leans and straightens.
+2. Switch to **Torso**. Drag either side, hold both sides with two fingers, or press **Squeeze**. Try **Shake**, then **Rest**. Change the size per side and switch **Support** to compare the response.
+3. Try [Run](https://nasdin.github.io/NatuRust/?motion=run#lab), [Jump](https://nasdin.github.io/NatuRust/?motion=jump#lab) or [Push-up](https://nasdin.github.io/NatuRust/?motion=pushup#lab). **Pose** adjusts the torso. **Fit** controls softness, damping and drape. **CSV** downloads up to three seconds of point and gap history.
 
-## Make a character shot
+| Control | What it does |
+| --- | --- |
+| Touch | Press and drag a surface point. Release to let it rebound. Drag the torso to move the whole body. |
+| Move · Orbit | Choose the drag action. Shift-drag to pan. Scroll or pinch to zoom. Reset the camera with Home. |
+| Outfit | Dress, fitted top and sports bra include a moving fabric layer. Exercise presets switch the dress to sportswear. |
+| Tape · Mannequin | A smooth, matte study form with the unsupported fit selected. Tape adds no lift or restraint. |
+| Keyboard | Focus the view. Use the arrow keys to orbit, + and − to zoom, J to shake, K to squeeze and Space to pause. |
 
-[**Try the live film**](https://nasdin.github.io/NatuRust/#film) · [Download the ComfyUI ZIP](https://nasdin.github.io/NatuRust/naturust-comfyui.zip) · [Portrait prompts](docs/prompts.md)
+The solver has nine fitted sizes from 100 to 984.55 mL per side and four support conditions. Outfit and support can be changed independently. The original fit is based on finite element simulations of one body. Touch, the skeleton and the simulated neckline are animation extensions. They cannot measure a person or evaluate a garment.
 
-1. In **Live Film**, switch between the original AI-generated shot, the simulated garment and the tracking mesh. Choose **Track this film** for motion estimated from the shoulders. Choose **Bounce** to replay the lab motion on the same garment.
-2. In **Video Studio**, choose Dinner, Forward lean or Terrace turn. Click **Build kit with this pose** to save the portrait, Rust motion guide, matching graphs and settings. The guide and ZIP are created on your device.
-3. In your own ComfyUI, run **01** to try the Rust filter immediately. Use **02** for LTX-Video, **03** for local MiniMax H3 reference-to-video or **04** for a new MiniMax H3 portrait. [Install the node and weights](comfyui/README.md).
-4. Bring your result back to **Live Film**. Choose your file, click the centre of the bodice on its first frame and select **Track locally**. Check the mesh before saving the silent MP4 or displacement CSV.
+## Record a movement and animate a portrait
 
-The static site runs the solver, tracker, renderer and guide encoder on the visitor’s device. The AI video model runs in your local ComfyUI installation or, when explicitly selected, on MiniMax Cloud with your own paid key. [How tracking works](docs/film.md).
+**No account is needed to explore, record or export.** The static GitHub Pages app runs the Rust solver, tracker, renderer and encoder on the visitor’s device. Video generation runs separately on your GPU or through your own MiniMax account.
 
-The included dinner film is AI-generated with LTX-Video. The MiniMax H3 workflow was also tested locally on an RTX 4070 Ti. Its generated media stays local because [the H3 license](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) restricts where outputs may be displayed.
+1. In **Motion Lab**, set the camera, choose **Record 5 s for MiniMax** and perform the movement. Keep the tab visible. The recording stores the pose, camera and simulated motion without the interface.
+2. **Video Studio** opens your recording. Choose one of five fictional adult portraits. Select **Render 5 s guide locally** to download a 576 × 768 MP4, or **Build kit with this pose** to save a complete ComfyUI project.
+3. Follow the [ComfyUI setup](comfyui/README.md). Open workflow **03** from the custom ZIP to animate the portrait with your recorded guide in MiniMax H3. The ZIP includes the ready-to-load graphs, inputs and Rust node. Model weights download separately.
+4. Bring the result back to [Live Film](https://nasdin.github.io/NatuRust/#film). Select a file, mark the centre of the bodice and choose **Track locally**. Inspect **Split**, then export the comparison MP4 or point CSV. [Film controls and CLI examples](docs/film.md)
+
+You can run **01** immediately with the included sample and no AI weights. **02** animates a portrait from a prompt using LTX-Video. **04** generates another portrait locally. For paid generation, choose **MiniMax Cloud** in Video Studio. Only submit a key you control. The browser sends it directly to MiniMax and clears the field when you leave the studio.
+
+### Example shots
+
+[![AI-generated close-up of Lin in a silver-blue dress, with the satin grid at left and the simulation at right](assets/silk.gif)](https://nasdin.github.io/NatuRust/?shot=silk&motion=bounce&view=split#film)
+
+[Close-up](https://nasdin.github.io/NatuRust/?shot=silk&view=split#film) · [Table wipe](https://nasdin.github.io/NatuRust/?shot=table#film) · [Lean in](https://nasdin.github.io/NatuRust/?shot=ruby#film) · [Terrace turn](https://nasdin.github.io/NatuRust/?shot=terrace#film) · [Dinner](https://nasdin.github.io/NatuRust/?shot=aria#film) · [All prompts and settings](docs/prompts.md)
+
+The public footage is AI-generated with LTX-Video from original portraits of fictional adults. In **Live Film**, choose **Track this film** to estimate the drive from the shoulders. Choose **Bounce** to apply the lab rhythm while the mesh follows the footage. **Rest** isolates the original movement. The close-up’s blue grid follows the visible satin by colour. It illustrates placement and cannot reconstruct hidden geometry.
+
+Local MiniMax H3 was tested on an RTX 4070 Ti with 12 GB of VRAM. The close-up used the [five-second wipe guide](assets/silk-guide-24.mp4), 576 × 864 output and four Turbo steps. It took 94.6 seconds on that machine. The [H3 licence](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) restricts where outputs may be displayed, so the generated H3 videos stay local. [Reproduce all four H3 setups](comfyui/README.md#fixed-h3-examples).
 
 ## Try the native port
 
-The workspace selects Rust 1.101.0 through rustup. The 36 fitted coefficient sets compile into the binary. The library runs without Python, a graphics device or a network connection.
+The workspace selects [Rust 1.101.0](https://doc.rust-lang.org/stable/releases.html#version-11010-2026-12-24) through rustup. The 36 fitted coefficient sets compile into the binary. The library runs without Python, a graphics device or a network connection.
 
 ```sh
 git clone https://github.com/Nasdin/NatuRust.git
@@ -38,7 +58,7 @@ cargo run --locked --release -- validation/run_unseen.csv --volume 400 --conditi
 cargo run --locked --example character
 ```
 
-The CSV command reads thorax motion and writes time plus 57 values in millimetres. Use `--side R` for the mirrored side. For engine integration, depend on `naturust` with `default-features = false`.
+The CSV command reads thorax motion and writes time plus 57 values in millimetres. Use `--side R` for the mirrored side. See the [complete character example](examples/character.rs). For engine integration, depend on `naturust` with `default-features = false`.
 
 ```rust
 use naturust::{AT_REST, Config, SwayModel};
@@ -77,10 +97,10 @@ npm test --prefix web
 python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 ```
 
-Open [localhost](http://127.0.0.1:8080/). To host it elsewhere, serve the contents of `dist/` over HTTPS. No application server is needed.
+Open [localhost](http://127.0.0.1:8080/). Use WebGL 2 for the full avatar and WebCodecs with H.264 support for local video export. To host it elsewhere, serve the contents of `dist/` over HTTPS. No application server is needed.
 
 ## Scope and credit
 
-An experimental animation model for adult avatars. It was fitted to finite element simulations of one body. It cannot measure a person or assess the performance of a garment. The sports support fit can underestimate running motion.
+For adult character animation only. The right side mirrors the left fit. The sports support fit can underestimate running motion. A video model can reinterpret motion, and camera cuts or an arm crossing the torso can disrupt tracking.
 
-Based on [NatuPy by るー](https://github.com/mino-minomushi/NatuPy/tree/1a670c3200bfa291daf37f8d082a164c81fd90ea). See the [original technical report](https://github.com/mino-minomushi/NatuPy/blob/1a670c3200bfa291daf37f8d082a164c81fd90ea/paper/NatuPy_paper_en.pdf), [MIT license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md). The portraits are AI-generated illustrations of a fictional 35-year-old woman.
+Based on [NatuPy by るー](https://github.com/mino-minomushi/NatuPy/tree/1a670c3200bfa291daf37f8d082a164c81fd90ea). See the [original technical report](https://github.com/mino-minomushi/NatuPy/blob/1a670c3200bfa291daf37f8d082a164c81fd90ea/paper/NatuPy_paper_en.pdf), [MIT license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md). The dressed avatar is adapted from [Grab3D’s CC0 Woman Base Mesh](https://grab3d.com/models/characters/woman-base-character/).

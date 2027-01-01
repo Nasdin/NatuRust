@@ -1,9 +1,10 @@
+import { physicalSettings } from "./stage.js";
 import { asset } from "./assets.js";
 import { generatePortrait, submitVideo, videoRequest, getVideo } from "./minimax.js";
 
 const $ = (id) => document.getElementById(id);
-const motions = ["Run", "Bounce", "Dance", "Rest", "Lean", "Turn"];
-const defaultPortrait = "./aria.png";
+const motions = ["Run", "Bounce", "Dance", "Rest", "Lean", "Turn", "Wipe", "Walk", "Jump", "Push-up"];
+const defaultPortrait = "./silk.png";
 import { clips } from "./shots.js";
 
 function asData(blob) {
@@ -36,7 +37,9 @@ export function attachStudio(lab, changeMotion) {
     media,
     active = "portrait",
     portrait = defaultPortrait;
-  let job, previewRig, resultUrl, guideUrl, portraitBlob;
+  let job, previewRig, resultUrl, guideUrl, portraitBlob, take, liveState;
+  let generation = 0,
+    takeNumber = 0;
   let previewFrame,
     previewTime = 0,
     lastTime = 0;
@@ -54,6 +57,16 @@ export function attachStudio(lab, changeMotion) {
     "studioMotion",
   ];
   const looks = {
+    silk: [
+      "A close-up of Lin wearing a silver-blue satin dress",
+      6,
+      "She looks down and wipes a table just outside the frame. Her shoulders lean forward and sweep to the side. She looks up and smiles gently. Locked close-up from slightly above.",
+    ],
+    table: [
+      "Mei leaning over a wooden dining table with a folded cloth",
+      6,
+      "She glances down, leans in and slides the cloth toward the centre and back. Her left hand stays planted on the wood. She looks up and smiles. Locked camera.",
+    ],
     aria: [
       "Aria in a blue dress at a reception",
       2,
@@ -71,6 +84,8 @@ export function attachStudio(lab, changeMotion) {
     ],
   };
   const selectors = document.querySelectorAll("[data-look]");
+  const recordedDirection =
+    "Match the pose changes, timing and camera of my recorded guide. Preserve the portrait's face, opaque outfit and lighting throughout.";
 
   function notify(message, error = false) {
     status.textContent = message;
@@ -119,7 +134,11 @@ export function attachStudio(lab, changeMotion) {
     download.rel = "noreferrer";
     $("filmLabel").textContent = {
       portrait: "AI-generated adult character",
-      guide: guideUrl ? "Rust motion guide · 5 s · 30 fps" : "Your 3D guide · Ready to render",
+      guide: guideUrl
+        ? "Rust motion guide · 5 s · 30 fps"
+        : take
+          ? "Recorded in Motion Lab · 5 s"
+          : "Your 3D guide · Ready to render",
       sample: sample.label + " · AI video + Rust garment",
       output: "AI-generated · MiniMax H3",
     }[mode];
@@ -187,7 +206,7 @@ export function attachStudio(lab, changeMotion) {
       job = null;
       $("stop").hidden = true;
       actions.forEach((id) => {
-        $(id).disabled = false;
+        $(id).disabled = id === "studioMotion" && !!take;
       });
       selectors.forEach((b) => {
         b.disabled = false;
@@ -206,21 +225,23 @@ export function attachStudio(lab, changeMotion) {
       b.setAttribute("aria-pressed", String(portrait === "./" + b.dataset.look + ".png")),
     );
     photo.alt = blob ? "Generated portrait of an adult character" : looks[portrait.slice(2, -4)][0];
+    updateSettings(liveState);
     showPreview("portrait");
   }
 
   function chooseLook(name) {
     const [, motion, prompt] = looks[name];
-    $("direction").value = prompt;
-    changeMotion(motion);
+    $("direction").value = take ? recordedDirection : prompt;
+    if (!take) changeMotion(motion);
     setPortrait("./" + name + ".png");
     notify("");
   }
   selectors.forEach((b) => {
     b.onclick = () => chooseLook(b.dataset.look);
   });
-  $("original").onclick = () => chooseLook("aria");
+  $("original").onclick = () => chooseLook("silk");
   $("studioMotion").onchange = (e) => {
+    take = null;
     changeMotion(Number(e.target.value));
     showPreview("guide");
   };
@@ -342,6 +363,7 @@ export function attachStudio(lab, changeMotion) {
     run((key, signal) => waitForTask(key, $("taskId").value.trim(), signal, true), true);
 
   function stopPreview() {
+    generation++;
     cancelAnimationFrame(previewFrame);
     previewTime = lastTime = 0;
     previewRig?.dispose();
@@ -359,8 +381,10 @@ export function attachStudio(lab, changeMotion) {
   }
   async function prepareRig(id) {
     try {
-      const { FilmRig } = await import("./guide.js");
+      const seq = ++generation;
+      const { createRig } = await import("./guide.js");
       if (
+        seq !== generation ||
         fingerprint !== id ||
         $("studio").hidden ||
         previewRig ||
@@ -369,39 +393,71 @@ export function attachStudio(lab, changeMotion) {
         job
       )
         return;
-      previewRig = new FilmRig(lab, settings);
+      const rig = await createRig(lab, settings);
+      if (seq !== generation || fingerprint !== id || $("studio").hidden || active !== "guide" || job) {
+        rig.dispose();
+        return;
+      }
+      previewRig = rig;
       $("guideHolder").replaceChildren(previewRig.canvas);
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
         previewFrame = requestAnimationFrame(animateGuide);
-    } catch {
+    } catch (error) {
+      console.error(error);
       $("guideHolder").textContent = "A WebGL 2 browser is needed to preview a custom guide.";
     }
   }
 
+  function updateSettings(state) {
+    const look = portraitBlob ? "custom" : portrait.slice(2, -4);
+    const next = { ...(take ? take.initial : physicalSettings(state)), look };
+    const id = JSON.stringify(next) + "/" + (take ? takeNumber : 0);
+    if (id !== fingerprint) {
+      fingerprint = id;
+      settings = { ...next, take };
+      $("takeNotice").hidden = !take;
+      $("studioMotion").disabled = !!take;
+      $("tryStudioMotion").hidden = !!take;
+      stopPreview();
+      $("studioMotion").value = settings.motion;
+      if (guideUrl) URL.revokeObjectURL(guideUrl);
+      guideUrl = media = null;
+      $("makeGuide").textContent = "Render 5 s guide locally";
+      $("guideInfo").textContent = "Free. Render locally, then download your 3D guide as an MP4.";
+      $("preset").textContent = [
+        take ? "Recorded in Motion Lab" : motions[settings.motion],
+        settings.speed + "×",
+        settings.volume + " mL",
+        settings.condition,
+        "softness " + settings.softness.toFixed(2),
+        "damping " + settings.damping.toFixed(2),
+      ].join(" · ");
+    }
+  }
+  $("discardTake").onclick = () => {
+    if (job) return;
+    take = null;
+    if ($("direction").value === recordedDirection)
+      $("direction").value = looks[settings.look]?.[2] ?? "One continuous shot with steady lighting.";
+    updateSettings(liveState);
+    showPreview("guide");
+    notify("");
+  };
   return {
+    sample() {
+      const look = portrait.slice(2, -4);
+      return Object.hasOwn(clips, look) ? look : "aria";
+    },
+    setTake(recording) {
+      take = recording;
+      takeNumber++;
+      $("direction").value = recordedDirection;
+      active = "guide";
+      notify("");
+    },
     show(state) {
-      const next = Object.fromEntries(
-        ["volume", "condition", "motion", "softness", "damping", "speed"].map((k) => [k, state[k]]),
-      );
-      const id = JSON.stringify(next);
-      if (id !== fingerprint) {
-        fingerprint = id;
-        settings = next;
-        stopPreview();
-        $("studioMotion").value = settings.motion;
-        if (guideUrl) URL.revokeObjectURL(guideUrl);
-        guideUrl = media = null;
-        $("makeGuide").textContent = "Render 5 s guide locally";
-        $("guideInfo").textContent = "Free. Render locally, then download your 3D guide as an MP4.";
-        $("preset").textContent = [
-          motions[settings.motion],
-          settings.speed + "×",
-          settings.volume + " mL",
-          settings.condition,
-          "softness " + settings.softness.toFixed(2),
-          "damping " + settings.damping.toFixed(2),
-        ].join(" · ");
-      }
+      liveState = state;
+      updateSettings(state);
       showPreview(active);
     },
     hide() {

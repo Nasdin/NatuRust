@@ -225,7 +225,7 @@
   "22": {
     "class_type": "SaveVideo",
     "inputs": {
-      "filename_prefix": "NatuRust/simulated",
+      "filename_prefix": "NatuRust/AI-generated-simulated",
       "format": "mp4",
       "format.codec": "auto",
       "video": [
@@ -234,7 +234,7 @@
       ]
     },
     "_meta": {
-      "title": "Save simulated · MP4"
+      "title": "Save AI-generated-simulated · MP4"
     }
   },
   "23": {
@@ -253,7 +253,7 @@
   "24": {
     "class_type": "SaveVideo",
     "inputs": {
-      "filename_prefix": "NatuRust/source",
+      "filename_prefix": "NatuRust/AI-generated-source",
       "format": "mp4",
       "format.codec": "auto",
       "video": [
@@ -262,7 +262,7 @@
       ]
     },
     "_meta": {
-      "title": "Save source · MP4"
+      "title": "Save AI-generated-source · MP4"
     }
   }
 }

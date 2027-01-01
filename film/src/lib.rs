@@ -5,14 +5,19 @@
 #![forbid(unsafe_code)]
 
 mod clips;
+mod exercise;
 mod mesh;
+mod satin;
 mod track;
+mod wipe;
 
 pub use clips::{Clip, Preset, gesture_pose};
+pub use exercise::{RigFrame, rig_frame};
 use mesh::Garment;
 use naturust::{Config, Drive, Frame, Side, SwayModel, drive_from_poses};
 use std::fmt;
 pub use track::Tracker;
+pub use wipe::{TABLE_HEIGHT, WipeFrame};
 
 /// Centre in fractions of image width and height (top left is zero), apparent
 /// scale relative to the first frame and counterclockwise roll in radians.
@@ -311,6 +316,17 @@ impl Film {
 
     pub fn motion(&self, index: usize) -> Option<&[Frame; 2]> {
         self.moved.get(index)
+    }
+
+    /// Draw a colour-keyed inspection grid on an already rendered frame
+    /// of the blue satin close-up. Use the regular mesh on other materials.
+    pub fn satin_grid(&self, index: usize, dest: &mut [u8]) -> Result<(), Error> {
+        if dest.len() != self.camera.byte_len()? {
+            return Err(Error::Frame);
+        }
+        let body = self.motion(index).ok_or(Error::Frame)?;
+        satin::overlay(self.camera, self.poses[index], body, dest);
+        Ok(())
     }
 
     /// Render into an equally sized RGBA destination. The texture source must

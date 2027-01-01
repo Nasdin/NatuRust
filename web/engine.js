@@ -35,13 +35,29 @@ export class Engine {
     return new Engine(new WebAssembly.Instance(this.module), this.module);
   }
 
-  configure({ volume, condition, softness, damping }) {
+  configure({ volume, condition, softness, damping, slack, lean = 0, tilt = 0, weightless = false }) {
     const index = conditions.indexOf(condition);
     // The only subject in this demo is the supplied adult mannequin.
     if (!this.wasm.configure(volume, index, softness, damping, 1)) {
       throw new RangeError("Unsupported model or tuning");
     }
+    this.gaps = this.moved = undefined;
+    if (slack != null) this.setDrape(slack);
+    if (lean || tilt || weightless) this.pose({ lean, tilt, weightless });
     this.rest = [this.read(0, true).slice(), this.read(1, true).slice()];
+    this.refresh();
+  }
+
+  pose({ lean, tilt, weightless }) {
+    if (
+      !this.wasm.body_pose((lean * Math.PI) / 180, (tilt * Math.PI) / 180) ||
+      !this.wasm.weightless(Number(weightless))
+    )
+      throw new RangeError("Invalid body orientation");
+  }
+
+  setDrape(slack) {
+    if (!this.wasm.drape(slack)) throw new RangeError("Choose a fabric drape between 0 and 1.");
     this.refresh();
   }
 
@@ -53,6 +69,10 @@ export class Engine {
 
   refresh() {
     // Allocation of clip data can grow linear memory on the first call.
+    if (this.gaps?.buffer !== this.wasm.memory.buffer) {
+      const address = this.wasm.neckline();
+      this.gaps = address ? new Float64Array(this.wasm.memory.buffer, address, 75) : undefined;
+    }
     if (this.moved?.[0].buffer !== this.wasm.memory.buffer) {
       this.moved = [this.read(0, false), this.read(1, false)];
     }

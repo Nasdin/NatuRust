@@ -1,6 +1,9 @@
-import { OrthographicCamera, Scene, Vector3, WebGLRenderer } from "three";
+import { OrthographicCamera, Quaternion, Scene, Vector3, WebGLRenderer } from "three";
 import { Mannequin, positionAt } from "./mannequin.js";
 import { points } from "./engine.js";
+import { Paths, cameraState, place, readBody } from "./stage.js";
+import { platform } from "./exercise.js";
+import { attachHands } from "./hands.js";
 
 const colors = ["#ff8a55", "#67def8"];
 const edges = [
@@ -39,6 +42,11 @@ export class Viewer {
     this.overlay = document.querySelector("#overlay");
     this.camera = new OrthographicCamera(-1, 1, 1, -1, 1, 3000);
     this.scene = new Scene();
+    this.paths = new Paths(engine.wasm);
+    this.revision = 0;
+
+    this.orientation = new Quaternion();
+    this.translation = new Vector3();
     this.home();
     this.onPoint = onPoint;
     const context = this.canvas.getContext("webgl2", { alpha: true, antialias: true });
@@ -48,7 +56,7 @@ export class Viewer {
     } else {
       this.pointsOnly();
     }
-    this.attachControls();
+    attachHands(this);
   }
 
   pointsOnly() {
@@ -59,112 +67,179 @@ export class Viewer {
     this.mode = "points";
   }
 
-  setModel() {
+  setModel(volume) {
+    this.cancelHands();
+    this.volume = volume;
     if (!this.renderer) return;
     this.avatar?.dispose();
     this.avatar = new Mannequin(this.engine.rest);
     this.scene.add(this.avatar.group);
+    this.athlete?.fit(this.engine.rest, volume);
+  }
+
+  async loadFigure() {
+    if (this.figureRequested) return;
+    this.figureRequested = true;
+    try {
+      const { Athlete, lightStage } = await import("./athlete.js");
+      const figure = await Athlete.load();
+      figure.fit(this.engine.rest, this.volume);
+      this.athlete = figure;
+      this.ground = platform();
+      this.scene.add(figure.group, this.ground.group);
+      this.lightStage = lightStage(this.scene);
+      this.revision++;
+      this.onReady?.();
+    } catch (err) {
+      console.error(err);
+      const message = document.getElementById("figureError");
+      message.textContent =
+        "Couldn’t load the dressed figure. The training mesh still works. Reload to try again.";
+      message.hidden = false;
+    } finally {
+      document.querySelector("#loader").hidden = true;
+    }
   }
 
   home() {
-    this.yaw = -0.24;
-    this.pitch = 0.095;
+    this.cancelHands?.();
+    this.yaw = 0;
+    this.pitch = 0.026;
     this.zoom = 1;
-    this.marked = [];
+    this.panX = this.panY = 0;
+    this.hits = [];
   }
 
-  attachControls() {
-    const el = this.canvas;
-    let drag;
-    el.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0) return;
-      drag = { x: e.clientX, y: e.clientY, yaw: this.yaw, pitch: this.pitch };
-      el.setPointerCapture(e.pointerId);
-    });
-    el.addEventListener("pointermove", (e) => {
-      if (!drag) return;
-      this.yaw = drag.yaw + (e.clientX - drag.x) * 0.009;
-      this.pitch = drag.pitch + (e.clientY - drag.y) * 0.006;
-    });
-    el.addEventListener("pointerup", (e) => {
-      if (drag && Math.hypot(drag.x - e.clientX, drag.y - e.clientY) < 5) {
-        const box = el.getBoundingClientRect();
-        const clicked = this.marked
-          .map(({ x, y, i }) => ({
-            i,
-            dist: Math.hypot(x - e.clientX + box.left, y - e.clientY + box.top),
-          }))
-          .sort((a, b) => a.dist - b.dist)[0];
-        if (clicked?.dist < 16) this.onPoint(clicked.i);
-      }
-      drag = null;
-    });
-    el.addEventListener("lostpointercapture", () => {
-      drag = null;
-    });
-    el.addEventListener(
-      "wheel",
-      (e) => {
-        if (e.ctrlKey || e.metaKey) return;
-        e.preventDefault();
-        this.zoom *= Math.exp(-e.deltaY * 0.001);
-      },
-      { passive: false },
-    );
-    el.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowLeft") this.yaw -= 0.1;
-      else if (e.key === "ArrowRight") this.yaw += 0.1;
-      else if (e.key === "ArrowUp") this.pitch -= 0.1;
-      else if (e.key === "ArrowDown") this.pitch += 0.1;
-      else if (e.key === "+" || e.key === "=") this.zoom *= 1.1;
-      else if (e.key === "-") this.zoom /= 1.1;
-      else if (e.key === "Home") this.home();
-      else return;
-      e.preventDefault();
-    });
-  }
-
-  draw({ mode, markers, trails, point }, history) {
+  draw(settings, history, step) {
+    this.settings = settings;
+    const { mode, markers, trails, point, outfit } = settings;
     const { ctx, width: w, height: h } = fitCanvas(this.overlay);
     if (!w || !h) return;
     const camera = this.camera;
     const dots = this.mode === "points" || mode === "points";
-    this.zoom = Math.min(2.35, Math.max(0.72, this.zoom));
-    this.yaw = Math.min(1.45, Math.max(-1.45, this.yaw));
-    this.pitch = Math.min(0.55, Math.max(-0.55, this.pitch));
-    const scale = Math.min(w / (dots ? 495 : 570), h / (dots ? 284 : 479)) * this.zoom;
-    camera.left = -w / (2 * scale);
-    camera.right = -camera.left;
-    camera.top = h / (2 * scale);
-    camera.bottom = -camera.top;
-    camera.position.z = 1100;
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
+    const realistic = !dots && !!this.renderer;
+    if (realistic && !this.athlete) this.loadFigure();
+    const dressed = realistic && this.athlete;
+    const split = !!(dressed && mode === "split");
+    const panel = split ? w / 2 : w;
+    this.zoom = Math.min(3, Math.max(0.57, this.zoom));
+    this.pitch = Math.min(1.44, Math.max(-1.44, this.pitch));
+    this.panX = Math.max(-panel * 0.48, Math.min(panel * 0.48, this.panX));
+    this.panY = Math.max(-h * 0.48, Math.min(h * 0.48, this.panY));
+    const api = this.engine.wasm;
+    const { path, phase } = this.paths.at(settings.motion, step);
+    this.engine.refresh();
+    const body = readBody(api);
+    this.translation.fromArray(body);
+    const view = cameraState(this);
+    view.panX = view.panY = 0;
+    const { scale, orientation, offset } = place(
+      camera,
+      this.ground,
+      panel,
+      h,
+      settings,
+      view,
+      body,
+      path,
+      dressed,
+      dots,
+    );
+    this.scale = scale;
+    offset.x += this.panX / scale;
+    offset.y -= this.panY / scale;
+    this.orientation.copy(orientation);
+    this.pose = { path, phase };
     if (this.renderer) {
+      const renderer = this.renderer;
       if (w !== this.width || h !== this.height) {
-        this.renderer.setSize(w, h, false);
+        renderer.setSize(w, h, false);
         this.width = w;
         this.height = h;
       }
-      this.avatar.group.rotation.set(this.pitch, this.yaw, 0, "YXZ");
-      this.avatar.group.visible = !dots;
-      this.avatar.wire(mode === "mesh");
-      if (!dots) this.avatar.update(this.engine.moved);
-      this.renderer.render(this.scene, camera);
+      this.avatar.group.visible = !dots && !dressed;
+      if (this.athlete) this.athlete.group.visible = !!dressed;
+      if (!dots) {
+        const actor = dressed || this.avatar;
+        actor.group.quaternion.copy(this.orientation);
+        actor.group.position.copy(offset);
+        if (dressed) {
+          this.lightStage(settings.lightDirection, settings.elevation);
+          dressed.update(this.engine.moved, settings, path, phase, this.engine.gaps);
+        } else {
+          this.avatar.wire(mode !== "solid", outfit);
+          this.avatar.update(this.engine.moved);
+        }
+      }
+      renderer.setScissorTest(split);
+      for (let i = 0; i < (split ? 2 : 1); ++i) {
+        if (dressed) dressed.surface(mode === "mesh" || (split && i === 0));
+        renderer.setViewport(i * panel, 0, panel, h);
+        if (split) renderer.setScissor(i * panel, 0, panel, h);
+        renderer.render(this.scene, camera);
+      }
     }
-    const sx = Math.sin(this.pitch),
-      cx = Math.cos(this.pitch);
-    const sy = Math.sin(this.yaw),
-      cy = Math.cos(this.yaw);
-    const project = ({ x, y, z }) => [
-      w * 0.5 + scale * (x * cy + (y * sx + z * cx) * sy),
-      h * 0.5 - scale * (y * cx - z * sx),
-    ];
-    this.marked = [];
+    const project = (v) => {
+      if (dressed) v.applyMatrix4(dressed.chest);
+      else v.applyQuaternion(this.orientation).add(offset);
+      return [panel * 0.5 + scale * v.x, h * 0.5 - scale * v.y, v.z];
+    };
+    const anchor = project(new Vector3(0, 0, 0));
+    this.overBody = (x, y) =>
+      Math.abs((x % panel) - anchor[0]) < scale * 196 &&
+      Math.abs(y - anchor[1]) < scale * (dressed ? 433 : 196);
+    this.hits = [];
+    const projected = [0, 1].map((side) =>
+      points.map((_, i) => {
+        const [x, y, z] = project(positionAt(this.engine, side, i));
+        this.hits.push({ x, y, z, i, side });
+        if (split) this.hits.push({ x: x + panel, y, z, i, side });
+        return [x, y];
+      }),
+    );
+    if (split) {
+      ctx.fillStyle = "#dae9ff33";
+      ctx.fillRect(panel, 0, 1, h);
+      ctx.textAlign = "center";
+      ctx.font = "500 10px Plex, monospace";
+      for (const [i, label] of [
+        ["tape", "form"].includes(outfit) ? "BODY MESH" : "GARMENT MESH",
+        "SOLID",
+      ].entries()) {
+        const x =
+          panel * (i + 0.5) +
+          (panel > 325 && ["table", "full"].includes(settings.frame)
+            ? (i ? 1 : -1) * (panel / 2 - 70)
+            : 0);
+        ctx.fillStyle = "#0b141ddd";
+        ctx.beginPath();
+        ctx.roundRect(x - 50, h - 78, 100, 22, 6);
+        ctx.fill();
+        ctx.fillStyle = i ? "#e1e9ee" : "#70e9df";
+        ctx.fillText(label, x, h - 63);
+      }
+    }
+    for (const hand of this.touches.values()) {
+      if (hand.kind !== "contact") continue;
+      let [x, y] = projected[hand.side][hand.point];
+      if (split && hand.x0 >= panel) x += panel;
+      const color = colors[hand.side];
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(hand.x, hand.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(hand.x, hand.y, 20, 0, Math.PI * 2);
+      ctx.fillStyle = color + "2e";
+      ctx.fill();
+      ctx.stroke();
+    }
     if (!markers && !dots && !trails) return;
     for (const side of [1, 0]) {
       const color = colors[side];
-      const positions = points.map((_, i) => project(positionAt(this.engine, side, i)));
+      const positions = projected[side];
       const [px, py] = positions[point];
       if (dots) {
         ctx.strokeStyle = color + "70";
@@ -202,7 +277,6 @@ export class Viewer {
       if (markers || dots) {
         for (let i = 0; i < positions.length; i++) {
           const [x, y] = positions[i];
-          this.marked.push({ x, y, i });
           ctx.beginPath();
           ctx.arc(x, y, i === point ? 4.6 : dots ? 3.5 : 2.85, 0, 2 * Math.PI);
           ctx.fillStyle = color;
@@ -216,7 +290,7 @@ export class Viewer {
         ctx.strokeStyle = color;
         ctx.lineWidth = 1.5;
         ctx.stroke();
-        if (w > 465) {
+        if (panel > 465 && !split) {
           const dir = side === 0 ? 1 : -1;
           const tx = Math.max(53, Math.min(w - 53, w * 0.5 + dir * scale * 260));
           const ty = Math.min(h - 68, Math.max(76, py - 43));
@@ -241,12 +315,23 @@ export class Viewer {
   }
 }
 
-export function drawPlot(canvas, history, point, axis) {
+export function gapStats(samples) {
+  const sides = [],
+    center = [];
+  for (let i = 0; i < samples.length; i++) (Math.abs(i - 37) <= 7 ? center : sides).push(samples[i]);
+  const median = (items) => {
+    items.sort((a, b) => a - b);
+    const k = Math.floor(items.length / 2);
+    return items.length % 2 ? items[k] : (items[k - 1] + items[k]) / 2;
+  };
+  return [median(center), median(sides)];
+}
+export function drawPlot(canvas, history, point, axis, gaps = false) {
   const { ctx, width, height } = fitCanvas(canvas);
   if (width === 0 || height === 0) return;
   const end = history.at(-1)?.t ?? 0;
   const j = point * 3 + axis;
-  const read = (row, side) => row.xyz[side][j] * 1000;
+  const read = (row, side) => (gaps ? row.gap[side] : row.xyz[side][j] * 1000);
   let max = 1;
   for (const row of history) max = Math.max(max, Math.abs(read(row, 0)), Math.abs(read(row, 1)));
   const range = [2, 5, 10, 20, 30, 50, 75, 100, 150, 250].find((v) => v > max * 1.02) || 300;
@@ -255,15 +340,15 @@ export function drawPlot(canvas, history, point, axis) {
     x1 = width - 8,
     y1 = height - 23;
   const atX = (t) => x1 + ((t - end) * (x1 - x0)) / 3;
-  const atY = (v) => y0 + (y1 - y0) * (0.5 - (0.5 * v) / range);
+  const atY = (v) => y0 + (y1 - y0) * (gaps ? 1 - v / range : 0.5 - (0.5 * v) / range);
   ctx.font = "500 10px Plex,monospace";
   ctx.fillStyle = "#98a2ae";
   ctx.textBaseline = "middle";
   ctx.lineWidth = 1;
   ctx.textAlign = "left";
-  for (const v of [range, 0, -range]) {
+  for (const v of gaps ? [range, range / 2, 0] : [range, 0, -range]) {
     const y = atY(v);
-    ctx.fillText((v > 0 ? "+" : "") + v, 0, y);
+    ctx.fillText((v > 0 && !gaps ? "+" : "") + v, 0, y);
     ctx.beginPath();
     ctx.moveTo(x0, y);
     ctx.lineTo(x1, y);
@@ -294,6 +379,6 @@ export function drawPlot(canvas, history, point, axis) {
     ctx.fillStyle = colors[side];
     ctx.fill();
     document.querySelector(side ? "#readR" : "#readL").textContent =
-      (current >= 0 ? "+" : "") + current.toFixed(1);
+      (current >= 0 && !gaps ? "+" : "") + current.toFixed(gaps ? 2 : 1);
   }
 }

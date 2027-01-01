@@ -1,5 +1,7 @@
 import { loadEngine, points, volumes } from "./engine.js";
-import { Viewer, drawPlot } from "./view.js";
+import { attachPad } from "./hands.js";
+import { Take } from "./take.js";
+import { Viewer, drawPlot, gapStats } from "./view.js";
 import { attachStudio } from "./studio.js";
 import { attachFilm } from "./film.js";
 
@@ -9,11 +11,28 @@ const defaults = {
   condition: "bra",
   softness: 1,
   damping: 1,
-  motion: 0,
+  motion: 6,
   speed: 1,
-  mode: "mesh",
-  markers: true,
-  trails: true,
+  mode: matchMedia("(max-width: 640px)").matches ? "solid" : "split",
+  markers: false,
+  trails: false,
+  graph: "gap",
+  frame: "beauty",
+  tab: "motion",
+  outfit: "dress",
+  fabric: "#95afcd",
+  arms: 24,
+  lightDirection: -36,
+  elevation: 42,
+  follow: true,
+  pressure: 24,
+  sensitivity: 1,
+  lean: 0,
+  turn: 0,
+  tilt: 0,
+  tool: "touch",
+  weightless: false,
+  slack: 1,
   point: 14,
   axis: 1,
 };
@@ -26,7 +45,78 @@ let stepIndex = 0,
   elapsed = 0,
   debt = 0,
   previousTime = 0;
-let previousView;
+let previousView, releasePad, take;
+const groups = ["motion", "speed", "mode", "condition", "outfit", "tab", "tool", "fabric"];
+const sliders = [
+  "volume",
+  "softness",
+  "damping",
+  "arms",
+  "lightDirection",
+  "elevation",
+  "lean",
+  "turn",
+  "tilt",
+  "pressure",
+  "sensitivity",
+  "slack",
+];
+const toggles = ["markers", "trails", "follow"];
+const angles = ["lean", "turn", "tilt", "arms", "lightDirection", "elevation"];
+const poses = [
+  [0, 0, 0],
+  [42, 0, 0],
+  [0, 0, 90],
+  [-90, 0, 0],
+  [90, 0, 0],
+  [0, 0, 0],
+];
+const exercise = (motion) => [0, 7, 8, 9].includes(motion);
+const query = new URLSearchParams(location.search);
+if (location.hash === "#lab" || !location.hash) {
+  const motion = [
+    "run",
+    "bounce",
+    "dance",
+    "rest",
+    "lean",
+    "turn",
+    "wipe",
+    "walk",
+    "jump",
+    "pushup",
+  ].indexOf(query.get("motion"));
+  if (motion >= 0) state.motion = motion;
+  if (exercise(motion))
+    Object.assign(state, {
+      frame: "full",
+      outfit: "sports",
+      condition: "sports",
+      slack: 0.08,
+      graph: "motion",
+    });
+  const frame = query.get("frame");
+  if (
+    ["beauty", "portrait", "close", "full"].includes(frame) ||
+    (frame === "table" && state.motion === 6)
+  )
+    state.frame = frame;
+  const mode = query.get("view");
+  if (["solid", "mesh", "split", "points"].includes(mode)) state.mode = mode;
+}
+function showGraph() {
+  const gaps = state.graph === "gap";
+  byId("gapHelp").hidden = !gaps;
+  byId("legendL").textContent = gaps ? "Centre" : "Left";
+  byId("legendR").textContent = gaps ? "Sides" : "Right";
+  byId("point").hidden = byId("axis").hidden = gaps;
+  byId("chart").setAttribute(
+    "aria-label",
+    gaps
+      ? "Median simulated neckline gaps at 15 centre and 60 side points, mm"
+      : "Last three seconds of left and right point displacement in mm",
+  );
+}
 
 function report(error) {
   const message = byId("problem");
@@ -37,7 +127,7 @@ function report(error) {
 }
 
 function updateButtons() {
-  for (const name of ["motion", "speed", "mode", "condition"]) {
+  for (const name of groups) {
     for (const button of document.querySelectorAll("[data-" + name + "]")) {
       const value = button.dataset[name];
       button.setAttribute(
@@ -46,10 +136,20 @@ function updateButtons() {
       );
     }
   }
-  for (const name of ["volume", "softness", "damping"]) {
+  for (const name of sliders) {
     const input = byId(name);
     input.value = name === "volume" ? volumes.indexOf(state[name]) : state[name];
-    const text = name === "volume" ? state[name] + " mL" : state[name].toFixed(2);
+    const value = state[name];
+    const text =
+      name === "volume"
+        ? value + " mL"
+        : name === "pressure"
+          ? value + " mm"
+          : angles.includes(name)
+            ? value + "°"
+            : name === "slack"
+              ? Math.round(value * 100) + "%"
+              : value.toFixed(2) + (name === "sensitivity" ? "×" : "");
     byId(name + "Out").value = text;
     input.setAttribute("aria-valuetext", text);
     input.style.setProperty(
@@ -57,8 +157,35 @@ function updateButtons() {
       (100 * (Number(input.value) - Number(input.min))) / (Number(input.max) - Number(input.min)) + "%",
     );
   }
-  for (const name of ["markers", "trails"]) byId(name).checked = state[name];
+  for (const name of toggles) byId(name).checked = state[name];
   for (const name of ["point", "axis"]) byId(name).value = state[name];
+  const table = state.motion === 6 && state.follow;
+  byId("frame").querySelector('[value="table"]').disabled = !table;
+  if (!table && state.frame === "table") state.frame = "portrait";
+  for (const name of ["frame", "outfit", "graph"]) byId(name).value = state[name];
+  for (const node of document.querySelectorAll(".control-panel"))
+    node.hidden = node.id !== state.tab + "Panel";
+  for (const b of document.querySelectorAll("[data-pose]")) {
+    const i = Number(b.dataset.pose);
+    b.setAttribute(
+      "aria-pressed",
+      String(
+        state.motion === 3 &&
+          state.weightless === (i === 5) &&
+          poses[i].every((x, k) => x === state[angles[k]]),
+      ),
+    );
+  }
+  const form = ["tape", "form"].includes(state.outfit);
+  byId("formInfo").hidden = !form;
+  byId("slack").disabled = byId("graph").disabled = form;
+  byId("captureTake").disabled =
+    !take && (viewer.mode === "points" || state.mode === "points" || !viewer.athlete);
+  // A skirt cannot follow a running stride with this waist-length fit.
+  // Keep exercise poses in the fitted options that move with the legs.
+  const training = exercise(state.motion) && state.follow;
+  byId("outfit").querySelector('[value="dress"]').disabled = training;
+  showGraph();
   byId("markers").disabled = state.mode === "points";
   byId("play")
     .querySelector("use")
@@ -69,15 +196,18 @@ function updateButtons() {
   byId("frames").textContent = Number((1 / engine.wasm.interval(state.motion)).toFixed(1)) + " Hz input";
 }
 
-function advance(dt) {
-  engine.advance(state.motion, stepIndex++);
+function advance(dt, hold = false) {
+  if (hold) engine.advance(3, 0);
+  else engine.advance(state.motion, stepIndex++);
   elapsed += dt;
-  history.push({ t: elapsed, xyz: engine.moved.map((v) => v.slice()) });
+  history.push({ t: elapsed, gap: gapStats(engine.gaps), xyz: engine.moved.map((v) => v.slice()) });
   while (history.length && history[0].t < elapsed - 3) history.shift();
 }
 
 function restart(warmup = false) {
   previousView = null;
+  viewer.cancelHands();
+  releasePad?.();
   engine.wasm.reset();
   stepIndex = 0;
   elapsed = 0;
@@ -85,7 +215,8 @@ function restart(warmup = false) {
   history.length = 0;
   const dt = engine.wasm.interval(state.motion);
   // Fill the graph with real pre-roll samples. Display time starts at zero.
-  const pre = warmup ? Math.ceil(3.6 / dt) : 1;
+  const n = engine.wasm.clip_len(state.motion);
+  const pre = warmup ? Math.ceil(3.6 / dt / n) * n + 1 : 1;
   elapsed = -pre * dt;
   for (let i = 0; i < pre; i++) advance(dt);
   elapsed = 0;
@@ -94,7 +225,7 @@ function restart(warmup = false) {
 
 function configure() {
   engine.configure(state);
-  viewer.setModel();
+  viewer.setModel(state.volume);
   restart(true);
 }
 
@@ -111,36 +242,51 @@ function draw(time) {
     return;
   }
   try {
-    if (playing) {
-      const dt = engine.wasm.interval(state.motion);
+    const active = playing || engine.wasm.interacting();
+    if (active) {
+      const dt = engine.wasm.interval(playing ? state.motion : 3);
       debt += Math.min(0.25, Math.max(0, (time - previousTime) / 1000)) * state.speed;
       while (debt >= dt) {
-        advance(dt);
+        advance(dt, !playing);
         debt -= dt;
       }
     }
     previousTime = time;
     // Avoid rebuilding mesh normals and redrawing a stationary chart on every
     // refresh while paused. Camera, selection and resize changes still draw.
-    const signature = playing
-      ? null
-      : [
-          JSON.stringify(state),
-          viewer.yaw,
-          viewer.pitch,
-          viewer.zoom,
-          elapsed,
-          innerWidth,
-          innerHeight,
-          devicePixelRatio,
-        ].join("/");
-    if (!playing && signature === previousView) {
+    const signature =
+      active || take
+        ? null
+        : [
+            JSON.stringify(state),
+            viewer.yaw,
+            viewer.pitch,
+            viewer.zoom,
+            viewer.panX,
+            viewer.panY,
+            viewer.revision,
+            elapsed,
+            innerWidth,
+            innerHeight,
+            devicePixelRatio,
+          ].join("/");
+    if (!active && !take && signature === previousView) {
       requestAnimationFrame(draw);
       return;
     }
     previousView = signature;
-    viewer.draw(state, history);
-    drawPlot(byId("chart"), history, state.point, state.axis);
+    viewer.draw(state, history, stepIndex);
+    if (take && viewer.athlete) {
+      const remaining = take.capture(time, state, viewer);
+      byId("recordTimer").textContent = "● REC  " + remaining.toFixed(1) + " s";
+      if (remaining <= 0) {
+        const finished = take;
+        stopTake();
+        studio.setTake(finished);
+        location.hash = "studio";
+      }
+    }
+    drawPlot(byId("chart"), history, state.point, state.axis, state.graph === "gap");
     const t = Math.floor(elapsed * 100);
     const pad = (x) => String(x).padStart(2, "0");
     byId("clock").textContent =
@@ -156,10 +302,14 @@ function exportCsv() {
   const names = ["L", "R"].flatMap((side) =>
     points.flatMap((p) => ["x", "y", "z"].map((a) => [side, p, a, "mm"].join("_"))),
   );
-  const rows = ["t," + names.join(",")];
+  const rows = ["t," + names.join(",") + ",neckline_centre_mm,neckline_sides_mm"];
   for (const row of history) {
     const values = row.xyz.flatMap((side) => Array.from(side, (x) => (x * 1000).toFixed(6)));
-    rows.push((row.t - history[0].t).toFixed(9) + "," + values.join(","));
+    rows.push(
+      (row.t - history[0].t).toFixed(9) +
+        "," +
+        values.concat(row.gap.map((v) => v.toFixed(6))).join(","),
+    );
   }
   const url = URL.createObjectURL(new Blob([rows.join("\n") + "\n"], { type: "text/csv" }));
   const a = document.createElement("a");
@@ -169,36 +319,119 @@ function exportCsv() {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
+function stopTake() {
+  take = null;
+  byId("recordTimer").hidden = true;
+  if (viewer) updateButtons();
+  delete byId("captureTake").dataset.busy;
+  byId("captureTake").querySelector("span").textContent = "Record 5 s for MiniMax";
+}
+function setMotion(motion) {
+  state.motion = motion;
+  state.follow = true;
+  state.lean = state.turn = state.tilt = 0;
+  state.weightless = false;
+  engine.pose(state);
+  if (exercise(motion)) {
+    state.frame = "full";
+    state.graph = "motion";
+  } else if (state.frame === "full") state.frame = "portrait";
+  viewer.home();
+  if (fitForExercise()) return;
+  // Rest leaves the current displacement in place so it can decay.
+  if (motion === 3) stepIndex = 0;
+  else restart(true);
+}
+
+function fitForExercise() {
+  if (!state.follow || !exercise(state.motion) || state.outfit !== "dress") return false;
+  state.outfit = "sports";
+  state.condition = "sports";
+  state.slack = 0.08;
+  configure();
+  return true;
+}
+
 function bindLab() {
-  for (const name of ["motion", "speed", "mode", "condition"]) {
+  releasePad = attachPad(engine.wasm, byId("shakePad"), state);
+  for (const [id, index] of [
+    ["shake", 0],
+    ["squeeze", 1],
+  ])
+    byId(id).onclick = () => engine.wasm.impulse(index);
+  byId("zoomIn").onclick = () => (viewer.zoom *= 1.18);
+  byId("zoomOut").onclick = () => (viewer.zoom /= 1.18);
+  byId("captureTake").onclick = async () => {
+    if (take) {
+      stopTake();
+      return;
+    }
+    if (!viewer.athlete) return;
+    if (byId("lab").hidden || take) return;
+    take = new Take(performance.now(), state);
+    byId("recordTimer").hidden = false;
+    byId("captureTake").dataset.busy = "true";
+    byId("captureTake").querySelector("span").textContent = "Cancel recording";
+    byId("stage").scrollIntoView({ block: "nearest" });
+  };
+  for (const key of ["frame", "graph", "outfit"])
+    byId(key).onchange = (e) => {
+      state[key] = e.target.value;
+      if (key === "frame") viewer.home();
+      if (key === "outfit") {
+        const form = ["tape", "form"].includes(state.outfit);
+        state.condition = form ? "none" : state.outfit === "sports" ? "sports" : "bra";
+        state.slack = state.outfit === "dress" ? 1 : state.outfit === "top" ? 0.45 : 0.08;
+        state.graph = form ? "motion" : "gap";
+        configure();
+      }
+      updateButtons();
+    };
+  for (const b of document.querySelectorAll("[data-pose]"))
+    b.onclick = () => {
+      const i = Number(b.dataset.pose);
+      if (state.motion !== 3) setMotion(3);
+      [state.lean, state.turn, state.tilt] = poses[i];
+      state.weightless = i === 5;
+      if (i > 1 && i < 5) state.frame = "close";
+      engine.pose(state);
+      updateButtons();
+    };
+  for (const name of groups) {
     for (const button of document.querySelectorAll("[data-" + name + "]")) {
       button.onclick = () => {
         const value = button.dataset[name];
         const next = typeof state[name] === "number" ? Number(value) : value;
         if (state[name] === next) return;
         state[name] = next;
+        if (name === "tool" || name === "mode") viewer.cancelHands();
+        if (take && state.mode === "points") stopTake();
         if (name === "condition") configure();
         if (name === "motion") {
-          stepIndex = 0;
-          debt = 0;
-          if (!playing) advance(engine.wasm.interval(state.motion));
+          setMotion(next);
+          if (!playing && !reduced.matches) playing = true;
         }
         updateButtons();
       };
     }
   }
-  for (const name of ["volume", "softness", "damping"]) {
+  for (const name of sliders) {
     byId(name).oninput = (e) => {
       const v = Number(e.target.value);
       state[name] = name === "volume" ? volumes[v] : v;
       if (name === "volume") configure();
-      else engine.tune(state);
+      else if (name === "slack") engine.setDrape(v);
+      else if (name === "damping" || name === "softness") engine.tune(state);
+      else if (["lean", "tilt"].includes(name)) engine.pose(state);
       updateButtons();
     };
   }
-  for (const name of ["markers", "trails"])
+  for (const name of toggles)
     byId(name).onchange = (e) => {
       state[name] = e.target.checked;
+      if (name === "markers" && state.markers) state.graph = "motion";
+      if (name === "follow") fitForExercise();
+      updateButtons();
     };
   for (const name of ["point", "axis"])
     byId(name).onchange = (e) => {
@@ -228,6 +461,10 @@ function bindLab() {
     }
   });
   document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      releasePad();
+      stopTake();
+    }
     previousTime = performance.now();
   });
 }
@@ -243,6 +480,12 @@ function route() {
   }
   document.title = "NatuRust · " + pages[id];
   previousTime = performance.now();
+  if (id === "lab" && viewer.renderer && state.mode !== "points") viewer.loadFigure();
+  if (id !== "lab") {
+    viewer.cancelHands();
+    releasePad();
+    stopTake();
+  }
   if (id === "studio") studio.show(state);
   else studio.hide();
   if (id === "film") film.show();
@@ -265,8 +508,7 @@ async function start() {
   updateButtons();
   studio = attachStudio(engine, (motion) => {
     if (state.motion !== motion) {
-      state.motion = motion;
-      restart(true);
+      setMotion(motion);
       updateButtons();
     }
     studio.show(state);
@@ -277,7 +519,16 @@ async function start() {
     else engine.tune(state);
     updateButtons();
   });
-  byId("loader").hidden = true;
+  byId("tryLabMotion").onclick = () => film.usePreset();
+  byId("tryStudioMotion").onclick = () => film.usePreset(studio.sample());
+  if (
+    viewer.mode === "points" ||
+    state.mode === "points" ||
+    location.hash === "#film" ||
+    location.hash === "#studio"
+  )
+    byId("loader").hidden = true;
+  viewer.onReady = updateButtons;
   window.addEventListener("hashchange", route);
   route();
   requestAnimationFrame(draw);

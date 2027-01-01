@@ -17,7 +17,7 @@ test("the browser module has no imports and requires the adult confirmation", ()
   assert.equal(api.configure(400, 1, 1, 1, 1), 1);
   assert.equal(api.tune(1, 0), 0);
   assert.equal(api.frame(2, false), 0);
-  assert.equal(api.play(6, 0), 0);
+  assert.equal(api.play(10, 0), 0);
 });
 
 test("WebAssembly reproduces all 16,416 upstream golden coordinates", () => {
@@ -59,14 +59,14 @@ test("WebAssembly reproduces all 16,416 upstream golden coordinates", () => {
   console.log("Maximum difference in mm", maxError);
 });
 
-test("both sides, all preset changes, six motion clips and reset", () => {
+test("both sides, all preset changes, ten motion clips and reset", () => {
   const engine = new Engine(new WebAssembly.Instance(module));
   for (const volume of volumes)
     for (const condition of conditions) {
       engine.configure({ ...defaults, volume, condition });
       assert.equal(engine.rest[0][42], -engine.rest[1][42]);
       engine.tune({ softness: 1.5, damping: 0.5 });
-      for (let clip = 0; clip < 6; ++clip) {
+      for (let clip = 0; clip < 10; ++clip) {
         assert.ok(engine.wasm.interval(clip) > 0);
         for (let i = 0; i < 420; ++i) engine.advance(clip, i);
         for (const side of engine.moved) {
@@ -90,12 +90,16 @@ test("the film rig follows the current clip and never changes the lab's state", 
   const before = lab.moved.map((d) => d.slice());
   const rig = lab.fork();
   rig.configure({ ...defaults, volume: 743.54 });
-  for (const [clip, count] of [111, 48, 390, 1, 600, 600].entries()) {
+  for (const [clip, count] of [111, 48, 390, 1, 600, 600, 600, 120, 240, 300].entries()) {
     const path = rigPath(rig.wasm, clip);
     assert.equal(path.length, count);
     if (clip === 4) assert.ok(path[220].pitch > 0.35 && path[220].z > 120);
     if (clip === 5) assert.ok(path[220].yaw > 0.6);
-    for (const sample of path) assert.ok(Object.values(sample).every(Number.isFinite));
+    for (const sample of path) {
+      const { hands, ...axes } = sample;
+      assert.ok(Object.values(axes).every(Number.isFinite));
+      if (clip === 6) assert.ok(hands.flat().every(Number.isFinite));
+    }
     if (clip === 1) {
       const heights = path.map((p) => p.y);
       assert.ok(Math.abs(Math.max(...heights) - Math.min(...heights) - 80) < 0.3);
@@ -292,7 +296,8 @@ test("invalid WebAssembly inputs leave the current track and rendered film usabl
   const tip = api.film_tip(2, 0, 1);
   assert.ok(Number.isFinite(tip));
   assert.equal(api.film_pixels(2), 0);
-  assert.equal(api.film_render(2, 2), 0);
+  assert.equal(api.film_render(2, 2), 1);
+  assert.equal(api.film_render(2, 3), 0);
   for (const p of [
     [NaN, 0.4, 1, 0],
     [0.4, -1, 1, 0],
@@ -368,7 +373,17 @@ test("film selection accepts only known shots, with frame-matched pose tracks", 
   for (const [name, clip] of Object.entries(clips)) {
     assert.equal(selectClip("?shot=" + name), name);
     const api = new WebAssembly.Instance(module).exports;
-    assert.equal(api.film_start(320, 480, clip.span, clip.u, clip.v, 1), 1);
+    assert.equal(
+      api.film_start(
+        name === "bounce" ? 320 : 512,
+        name === "bounce" ? 480 : 768,
+        clip.span,
+        clip.u,
+        clip.v,
+        1,
+      ),
+      1,
+    );
     const track = await readFile(new URL("../dist/" + clip.track.slice(2), import.meta.url), "utf8");
     const [header, ...rows] = track.trim().split(/\r?\n/);
     assert.equal(header, "u,v,scale,roll");
@@ -389,7 +404,7 @@ test("film presets match the exact 3D guide samples and do not depend on seek or
   for (let i = 0; i < 36; i++) assert.ok(api.film_pose(0.525, 0.595, 1, 0));
   assert.ok(api.film_fit(24, 400, 1, 1, 1));
   assert.ok(Math.abs(api.film_tip(14, 0, 1)) < 1e-12);
-  for (let motion = 0; motion < 6; motion++) {
+  for (let motion = 0; motion < 10; motion++) {
     const speed = motion === 4 ? 0.5 : 1;
     const dt = api.interval(motion);
     assert.ok(api.configure(400, 1, 1, 1, 1));
@@ -409,8 +424,138 @@ test("film presets match the exact 3D guide samples and do not depend on seek or
     assert.ok(api.film_render(35, 1));
     assert.ok(api.film_render(0, 0));
     assert.equal(api.film_tip(35, 0, 1), final);
-    assert.equal(api.film_fit_motion(24, 400, 1, 1, 1, 6, 1), 0);
+    assert.equal(api.film_fit_motion(24, 400, 1, 1, 1, 10, 1), 0);
     assert.equal(api.film_fit_motion(24, 400, 1, 1, 1, motion, NaN), 0);
     assert.equal(api.film_tip(35, 0, 1), final);
   }
+});
+
+test("public film links replay an example, motion and comparison without local file names", async () => {
+  const { filmOptions, filmUrl, defaultClip } = await import("./shots.js");
+  const url = "https://nasdin.github.io/NatuRust/?v=215#film";
+  const link = new URL(filmUrl(url, "aria", 1, "mesh"));
+  assert.equal(link.searchParams.get("motion"), "bounce");
+  assert.equal(link.hash, "#film");
+  assert.equal(link.searchParams.get("v"), "215");
+  assert.deepEqual(filmOptions(link.search), { shot: "aria", motion: 1, mode: "mesh" });
+  for (const mode of ["source", "mesh", "sim", "split"]) {
+    for (let motion = -1; motion < 10; motion++) {
+      const roundtrip = new URL(filmUrl(link.href, "bounce", motion, mode));
+      assert.deepEqual(filmOptions(roundtrip.search), { shot: "bounce", motion, mode });
+    }
+  }
+  assert.equal(filmUrl(link.href, "local film.mp4", 3, "mesh"), url);
+  assert.deepEqual(filmOptions("?shot=constructor&motion=constructor&view=constructor"), {
+    shot: defaultClip,
+    motion: -1,
+    mode: "sim",
+  });
+});
+
+test("the Ruby lean kit anchors the portrait on frame 47 only for the tested timing", async () => {
+  const { customizeKit } = await import("./kit.js");
+  const { references } = await import("./shots.js");
+  const { unzipSync, strFromU8 } = await import("fflate");
+  const zip = await readFile(new URL("../dist/naturust-comfyui.zip", import.meta.url));
+  for (const [motion, speed] of [
+    [4, 1],
+    [4, 0.5],
+    [5, 1],
+  ]) {
+    const kit = unzipSync(
+      customizeKit(zip, new Uint8Array([1, 2, 3]), {
+        look: "ruby",
+        motion,
+        speed,
+        volume: 400,
+        condition: "bra",
+        softness: 1,
+        damping: 1,
+      }),
+    );
+    const ui = JSON.parse(strFromU8(kit["workflows/03-minimax-h3-reference.json"]));
+    const api = JSON.parse(strFromU8(kit["workflows/api/03-minimax-h3-reference.json"]));
+    assert.equal(api[1].inputs.image, "ruby.png");
+    assert.equal(api[2].inputs.file, "motion-24.mp4");
+    assert.deepEqual(api[14].inputs.latent_image, ["7", 1]);
+    assert.equal(api[22].inputs.filename_prefix, "NatuRust/AI-generated-H3-ruby");
+    const anchored = motion === 4 && speed === 1;
+    assert.equal(!!api[17], anchored);
+    assert.deepEqual(api[10].inputs.conditioning, [anchored ? "17" : "7", 0]);
+    if (anchored) {
+      assert.equal(api[13].inputs.noise_seed, 27182818);
+      assert.equal(api[7].inputs.prompt, references.ruby.prompt);
+      assert.deepEqual(api[17].inputs, {
+        positive: ["7", 0],
+        latent: ["7", 1],
+        frame_idx: 47,
+        vae: ["5", 0],
+        image: ["1", 0],
+      });
+      assert.deepEqual(ui.nodes.find((n) => n.id === 17).widgets_values, [47]);
+    }
+  }
+});
+
+test("the table guide keeps both hands on their surfaces throughout the five-second loop", async () => {
+  const { Vector3 } = await import("three");
+  const { Table, tableY } = await import("./table.js");
+  const api = new WebAssembly.Instance(module).exports;
+  const height = 1000 * api.table_height();
+  const table = new Table();
+  const path = rigPath(api, 6);
+  const count = api.clip_len(6);
+  assert.equal(count, 600);
+  let stationary;
+  const stroke = [];
+  for (let i = 0; i < count; i++) {
+    table.follow(path[i]);
+    const joint = (side, j) =>
+      new Vector3(...[0, 1, 2].map((k) => 1000 * api.wipe_joint(i, side, j, k)));
+    const [shoulder, elbow, wrist, brace] = [joint(0, 0), joint(0, 1), joint(0, 2), joint(1, 2)];
+    assert.ok(Math.abs(shoulder.distanceTo(elbow) - 285) < 1e-6);
+    assert.ok(Math.abs(elbow.distanceTo(wrist) - 250) < 1e-6);
+    assert.ok(Math.abs(wrist.y - height - 42) < 1e-6);
+    assert.ok(Math.abs(brace.y - height - 30) < 1e-6);
+    stationary ??= brace.clone();
+    assert.equal(stationary.distanceTo(brace), 0);
+    assert.ok(Math.abs(table.cloth.position.x - wrist.x - 10) < 1e-6);
+    assert.equal(table.cloth.position.y, tableY);
+    assert.ok(table.cloth.position.z > 254 && table.cloth.position.z < 650);
+    stroke.push(table.cloth.position.x);
+  }
+  assert.ok(Math.max(...stroke) - Math.min(...stroke) > 260);
+  assert.equal(stroke.at(0), stroke.at(-1));
+  assert.ok(Number.isNaN(api.wipe_joint(600, 0, 0, 0)));
+  assert.ok(Number.isNaN(api.wipe_joint(0, 2, 0, 0)));
+  assert.ok(Number.isNaN(api.pose(6, 0, 8)));
+});
+
+test("the table project uses its own H3 first-frame guide and the selected portrait", async () => {
+  const { customizeKit } = await import("./kit.js");
+  const { unzipSync, strFromU8 } = await import("fflate");
+  const zip = await readFile(new URL("../dist/naturust-comfyui.zip", import.meta.url));
+  const kit = unzipSync(
+    customizeKit(zip, new Uint8Array([1, 2, 3]), {
+      look: "table",
+      motion: 6,
+      speed: 1,
+      volume: 400,
+      condition: "bra",
+      softness: 1,
+      damping: 1,
+    }),
+  );
+  const api = JSON.parse(strFromU8(kit["workflows/api/03-minimax-h3-reference.json"]));
+  assert.equal(api[1].inputs.image, "table.png");
+  assert.equal(api[2].inputs.file, "motion-24.mp4");
+  assert.equal(api[7].inputs.width, 576);
+  assert.equal(api[7].inputs.height, 864);
+  assert.equal(api[7].inputs.length, 124);
+  assert.match(api[7].inputs.prompt, /folded ivory cleaning cloth/);
+  assert.equal(api[17].inputs.frame_idx, 0);
+  assert.equal(api[22].inputs.filename_prefix, "NatuRust/AI-generated-H3-table");
+  assert.deepEqual(api[10].inputs.conditioning, ["17", 0]);
+  assert.equal(api[13].inputs.noise_seed, 27182818);
+  assert.ok(kit["input/table.png"].length > 0);
 });

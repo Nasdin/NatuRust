@@ -2,7 +2,16 @@
 
 [Open Live Film](https://nasdin.github.io/NatuRust/#film) · [ComfyUI kit and instructions](../comfyui/README.md)
 
-Live Film runs in your browser. Compare **Original**, **Simulated** and **Tracking mesh** on the same frame, then change the support, volume, damping or softness. **Export** creates a silent MP4 on this device. A saved example is available even on browsers without an H.264 encoder.
+Live Film runs in your browser. Compare **Original**, **Simulated**, **Tracking mesh** and **Split** on the same frame, then change the support, volume, damping or softness. **Export** creates a silent MP4 on this device. A saved example is available even on browsers without an H.264 encoder.
+
+## From the live rig to video
+
+1. Open [the table view](https://nasdin.github.io/NatuRust/?motion=wipe&frame=table&view=split#lab) to frame the hands and cloth. Choose **Close-up** to keep the face and bodice prominent. The two panels render the same pose. The amber segment marks the 15 central neckline samples.
+2. Select **Record 5 s for MiniMax**. Keep the tab visible. Orbit, press, drag and change poses as the timer runs. The lab records simulation samples and camera positions in memory. It uses neither a webcam nor screen capture. A paused model stays still until you interact.
+3. Review the clean, single-view recording in Video Studio. **Render 5 s guide locally** makes a 576 × 768 MP4 at 30 fps. **Build kit with this pose** makes a ComfyUI project with a 192 × 256 guide at 24 fps, padded with four hold frames for H3. To start over, choose **Use a preset instead** or record again.
+4. Run the [local H3 graph](../comfyui/README.md#minimax-h3-on-your-own-gpu). For an optional paid request, select **MiniMax Cloud**, use your own API key and review the scene direction before submitting. Save the returned task ID so you can resume a job without paying for a second submission. The browser sends the selected portrait, guide and direction to the provider when you submit. Never place a key in the repository or the page URL.
+
+H3 interprets movement from the guide. The public AI samples use a separate LTX image-to-video workflow. To see the fitted simulation on a clip, use the next step.
 
 ## Apply it to a clip
 
@@ -19,19 +28,22 @@ Rust tracks image features on the upper torso, estimates translation, image scal
 
 The fitted model produces 19 displacement vectors per side. The renderer binds a curved garment grid to those points, projects it through a perspective camera and textures it from the current frame. Changes in surface normals adjust the shading. The edges fade into the input and a projection guard limits foldovers. If the source already has secondary motion, the new motion adds to it. This is an animation effect.
 
+In **Split**, the left view adds a grid to the same simulation on the right. The special grid for [Satin close-up](https://nasdin.github.io/NatuRust/?shot=silk&view=split#film) follows the visible silver-blue fabric by colour. This is a visual aid. It cannot infer hidden topology or recover the true neckline gap from a video. The 75-sample gap plot belongs to the 3D simulation only. Other shots use the projected mesh.
+
 The browser uses WebAssembly and Canvas for simulation. Local file import and export need WebCodecs and a compatible decoder or encoder.
 
 ## Render an MP4 from the command line
 
-Install [FFmpeg](https://ffmpeg.org/download.html) with `ffprobe` and the `libx264` encoder on your PATH. From the repository root, run either command.
+Install [FFmpeg](https://ffmpeg.org/download.html) with `ffprobe` and the `libx264` encoder on your PATH. From the repository root, try these commands.
 
 ```sh
 cargo run --locked --release -p naturust-film -- apply web/media/aria-base.mp4 dinner.mp4 --adult
 cargo run --locked --release -p naturust-film -- apply web/media/aria-base.mp4 mesh.mp4 --adult --motion bounce --mesh
+cargo run --locked --release -p naturust-film -- apply web/media/silk-base.mp4 close-up.mp4 --adult --u 0.51 --v 0.73 --span-mm 465 --satin-grid
 ```
 
-The first command tracks the shot and renders the simulated garment. The second keeps the same placement and drives the mesh with Bounce. The program reads the source twice, writes a silent H.264 MP4 and refuses to replace existing files. For best results use one continuous, constant-frame-rate shot. Variable frame rates are converted to the detected average.
+The first command tracks the shot and renders the simulated garment. The second keeps the same placement and drives the mesh with Bounce. The third adds the colour-keyed grid on the close-up. The program reads the source twice, writes a silent H.264 MP4 and refuses to replace existing files. For best results use one continuous, constant-frame-rate shot. Variable frame rates are converted to the detected average.
 
-For other clips, use `--u` and `--v` for the first-frame centre and `--span-mm` for the view width. Use `--motion run|bounce|dance|lean|turn|rest` to select a loop and `--speed 0.5` for half speed. Omit both options to follow the shot. Try `--condition sports` or `--volume 400` to change the fit. See `apply --help` for every option.
+For other clips, use `--u` and `--v` for the first-frame centre and `--span-mm` for the view width. Use `--motion run|bounce|dance|rest|lean|turn|wipe|walk|jump|pushup` to select a loop and `--speed 0.5` for half speed. Omit both options to follow the shot. Try `--condition sports` or `--volume 400` to change the fit. See `apply --help` for every option.
 
 For custom pipelines, the [native CLI](../film/src/main.rs) also accepts tightly packed, top-down RGBA8 on stdin. `track` writes a pose CSV with the columns `u,v,scale,roll`. `render --track poses.csv --fps 24` uses one row per frame and writes RGBA8 to stdout. Both require `--adult --width W --height H` and accept `--span-mm`.

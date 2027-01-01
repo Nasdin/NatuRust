@@ -689,7 +689,7 @@
     {
       "id": 22,
       "type": "SaveVideo",
-      "title": "Save simulated · MP4",
+      "title": "Save AI-generated-simulated · MP4",
       "pos": [
         3232,
         0
@@ -720,7 +720,7 @@
         "Node name for S&R": "SaveVideo"
       },
       "widgets_values": [
-        "NatuRust/simulated",
+        "NatuRust/AI-generated-simulated",
         "mp4",
         "auto"
       ]
@@ -780,7 +780,7 @@
     {
       "id": 24,
       "type": "SaveVideo",
-      "title": "Save source · MP4",
+      "title": "Save AI-generated-source · MP4",
       "pos": [
         3232,
         580
@@ -811,7 +811,7 @@
         "Node name for S&R": "SaveVideo"
       },
       "widgets_values": [
-        "NatuRust/source",
+        "NatuRust/AI-generated-source",
         "mp4",
         "auto"
       ]

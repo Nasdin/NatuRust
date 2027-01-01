@@ -821,7 +821,7 @@
     {
       "id": 22,
       "type": "SaveVideo",
-      "title": "Save AI-generated-H3 · MP4",
+      "title": "Save AI-generated-H3-aria · MP4",
       "pos": [
         2832,
         110
@@ -852,7 +852,7 @@
         "Node name for S&R": "SaveVideo"
       },
       "widgets_values": [
-        "NatuRust/AI-generated-H3",
+        "NatuRust/AI-generated-H3-aria",
         "mp4",
         "auto"
       ]

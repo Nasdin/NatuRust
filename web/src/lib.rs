@@ -2,17 +2,25 @@
 //! The motion lab supplies a synthetic adult mannequin. The host reads
 //! motion arrays and writes only to the dedicated film upload buffer.
 mod film;
+mod interaction;
+mod neckline;
 use naturust::{CONDITIONS, Config, Drive, Frame, Side, SwayModel};
-use naturust_film::{Clip, Preset, gesture_pose};
+use naturust_film::{Clip, Preset, WipeFrame, rig_frame};
 use std::{cell::RefCell, ptr};
 
 struct Pair {
     models: [SwayModel; 2],
     moved: [Frame; 2],
+    interaction: interaction::Interaction,
+    neckline: Option<Box<neckline::Neckline>>,
 }
 
 impl Pair {
-    fn step(&mut self, dt: f64, drive: Drive, arm: f64) -> bool {
+    fn step(&mut self, dt: f64, mut drive: Drive, arm: f64) -> bool {
+        if !(0.0..=60.0).contains(&dt) || dt == 0. {
+            return false;
+        }
+        self.interaction.drive(dt, &mut drive);
         for (model, output) in self.models.iter_mut().zip(&mut self.moved) {
             match model.step(dt, drive, arm) {
                 Ok(frame) => *output = frame,
@@ -23,6 +31,10 @@ impl Pair {
                 }
             }
         }
+        self.interaction.displace(dt, &self.models, &mut self.moved);
+        if let Some(rim) = &mut self.neckline {
+            rim.advance(dt, drive, &self.moved);
+        }
         true
     }
 
@@ -31,21 +43,44 @@ impl Pair {
             model.reset();
         }
         self.moved = [Frame::default(); 2];
+        self.interaction.reset();
+        if let Some(rim) = &mut self.neckline {
+            rim.reset();
+        }
     }
 }
 
 thread_local! {
     static PAIR: RefCell<Option<Pair>> = const { RefCell::new(None) };
-    static CLIPS: [Clip; 6] = Preset::ALL.map(Clip::new);
+    static CLIPS: [Clip; 10] = Preset::ALL.map(Clip::new);
 }
 
 /// Exact source pose of a synthetic gesture, in metres and radians.
 #[unsafe(no_mangle)]
 pub extern "C" fn pose(clip: usize, index: usize, axis: usize) -> f64 {
-    if !matches!(clip, 4 | 5) || index >= 600 || axis >= 6 {
+    let Some(key) = Preset::ALL.get(clip).and_then(|&p| rig_frame(p, index)) else {
+        return f64::NAN;
+    };
+    match axis {
+        0..=5 => key.torso[axis],
+        6 => key.lift,
+        7 => key.squat,
+        _ => f64::NAN,
+    }
+}
+
+/// Shoulder, elbow and wrist coordinates in world metres.
+#[unsafe(no_mangle)]
+pub extern "C" fn wipe_joint(index: usize, arm: usize, joint: usize, axis: usize) -> f64 {
+    if index >= 600 || arm >= 2 || joint >= 3 || axis >= 3 {
         return f64::NAN;
     }
-    gesture_pose(clip == 5, index)[axis]
+    WipeFrame::at(index).arms[arm][joint][axis]
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn table_height() -> f64 {
+    naturust_film::TABLE_HEIGHT
 }
 
 // Each exported symbol is unique in this cdylib. No foreign pointers are
@@ -79,6 +114,8 @@ pub extern "C" fn configure(
     PAIR.set(Some(Pair {
         models: [left, right],
         moved: [Frame::default(); 2],
+        interaction: interaction::Interaction::default(),
+        neckline: None,
     }));
     true
 }

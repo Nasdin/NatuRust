@@ -25,7 +25,10 @@ const files = new Map([
   [wasm, "naturust.wasm"],
   ["index.html", "index.html"],
   ["../assets/icon.svg", "icon.svg"],
+  ["media/athlete.glb", "athlete.glb"],
   ["media/aria.png", "aria.png"],
+  ["media/table.png", "table.png"],
+  ["media/silk.png", "silk.png"],
   ["../LICENSE", "LICENSE.txt"],
   ["media/ruby.png", "ruby.png"],
   ["media/terrace.png", "terrace.png"],
@@ -81,7 +84,12 @@ for (const name of ["__init__.py", "requirements.txt"]) {
 for (const name of [
   "01-apply-to-video",
   "02-portrait-to-video",
+  "02b-ltx-table",
+  "02c-ltx-silk",
   "03-minimax-h3-reference",
+  "03b-minimax-h3-ruby",
+  "03c-minimax-h3-table",
+  "03d-minimax-h3-silk",
   "04-minimax-h3-portrait",
 ]) {
   for (const subdir of ["", "api/"]) {
@@ -89,9 +97,22 @@ for (const name of [
     await include(path, "../comfyui/" + path);
   }
 }
-for (const name of ["aria.png", "ruby.png", "terrace.png", "bounce.mp4", "aria-base.mp4"]) {
+for (const name of [
+  "silk.png",
+  "aria.png",
+  "ruby.png",
+  "terrace.png",
+  "table.png",
+  "bounce.mp4",
+  "aria-base.mp4",
+  "table-base.mp4",
+  "silk-base.mp4",
+  "ruby-base.mp4",
+  "terrace-base.mp4",
+]) {
   await include("input/" + name, "media/" + name);
 }
+await include("input/silk-guide-24.mp4", "../assets/silk-guide-24.mp4");
 await include("input/lean-guide-24.mp4", "../assets/lean-guide-24.mp4");
 await writeFile(join(out, "naturust-comfyui.zip"), zipSync(kit));
 

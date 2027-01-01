@@ -2,7 +2,6 @@ import { references } from "../web/shots.js";
 // Native ComfyUI H3 graph definitions. No model code or weights are bundled.
 const videoRepo = "Comfy-Org/MiniMax-H3";
 const imageRepo = "Comfy-Org/MiniMax-H3-Image";
-const reference = references.aria;
 const portrait =
   "A waist-up photograph of a fictional woman in her mid-thirties at an evening reception. Dark brown eyes and hair in a low bun, white drop earrings and an opaque ice-blue satin dress. Relaxed shoulders, arms at her sides, gentle smile toward the camera. Sharp focus on her face and fabric, warm practical lights, softly blurred restaurant interior.";
 
@@ -37,7 +36,11 @@ function autoInputs(group, prefix, type, source) {
   return ports;
 }
 
-export function h3Video(node, save) {
+export function h3Video(node, save, look = "aria") {
+  const reference = references[look];
+  const portrait = look + ".png";
+  const anchored = reference.anchor != null;
+  const offset = anchored ? 360 : 0;
   node(
     1,
     "LoadImage",
@@ -46,11 +49,11 @@ export function h3Video(node, save) {
     [340, 520],
     [],
     [["IMAGE"], ["MASK"]],
-    { image: "aria.png" },
-    ["aria.png", "image"],
+    { image: portrait },
+    [portrait, "image"],
   );
   node(2, "LoadVideo", "02 · NatuRust motion reference", [0, 605], [340, 510], [], [["VIDEO"]], {
-    file: "lean-guide-24.mp4",
+    file: look === "silk" ? "silk-guide-24.mp4" : "lean-guide-24.mp4",
   });
   node(
     3,
@@ -94,7 +97,13 @@ export function h3Video(node, save) {
       ...autoInputs("ref_audios", "ref_audio_", "AUDIO"),
     ],
     [["positive", "CONDITIONING"], ["LATENT"]],
-    { prompt: reference.prompt, width: 448, height: 672, length: 124, ref_image_size: "match" },
+    {
+      prompt: reference.prompt,
+      width: reference.width ?? 448,
+      height: reference.height ?? 672,
+      length: 124,
+      ref_image_size: "match",
+    },
   );
   node(8, "UNETLoader", "H3 · Reference to video", [940, -260], [455, 96], [], [["MODEL"]], {
     unet_name: "minimax_h3_ref2va_pruned_w6a8.safetensors",
@@ -110,15 +119,34 @@ export function h3Video(node, save) {
     [["MODEL"]],
     { lora_name: "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors", strength_model: 1 },
   );
+  if (anchored) {
+    node(
+      17,
+      "MiniMaxH3AddGuide",
+      reference.anchor === 0 ? "Use portrait on the first frame" : "Hold portrait at the lean",
+      [1490, 145],
+      [284, 222],
+      [
+        ["positive", "CONDITIONING", 7],
+        ["latent", "LATENT", 7, 1],
+        ["vae", "VAE", 5],
+        ["audio_vae", "VAE"],
+        ["image", "IMAGE", 1],
+        ["audio", "AUDIO"],
+      ],
+      [["positive", "CONDITIONING"]],
+      { frame_idx: reference.anchor },
+    );
+  }
   node(
     10,
     "BasicGuider",
     "Conditioning",
-    [1490, 140],
+    [1490 + offset, 140],
     [240, 80],
     [
       ["model", "MODEL", 9],
-      ["conditioning", "CONDITIONING", 7],
+      ["conditioning", "CONDITIONING", anchored ? 17 : 7],
     ],
     [["GUIDER"]],
   );
@@ -126,20 +154,20 @@ export function h3Video(node, save) {
     11,
     "BasicScheduler",
     "Turbo · 4 steps",
-    [1490, 426],
+    [1490 + offset, 426],
     [240, 134],
     [["model", "MODEL", 9]],
     [["SIGMAS"]],
     { scheduler: "simple", steps: 4, denoise: 1 },
   );
-  node(12, "KSamplerSelect", "Sampler", [1490, 292], [240, 60], [], [["SAMPLER"]], {
+  node(12, "KSamplerSelect", "Sampler", [1490 + offset, 292], [240, 60], [], [["SAMPLER"]], {
     sampler_name: "res_multistep",
   });
   node(
     13,
     "RandomNoise",
     "Fixed seed",
-    [1490, -36],
+    [1490 + offset, -36],
     [240, 88],
     [],
     [["NOISE"]],
@@ -150,7 +178,7 @@ export function h3Video(node, save) {
     14,
     "SamplerCustomAdvanced",
     "04 · Motion synthesis",
-    [1820, 160],
+    [1820 + offset, 160],
     [278, 245],
     [
       ["noise", "NOISE", 13],
@@ -168,7 +196,7 @@ export function h3Video(node, save) {
     15,
     "VAEDecode",
     "Decode H3 video",
-    [2185, 127],
+    [2185 + offset, 127],
     [225, 76],
     [
       ["samples", "LATENT", 14],
@@ -180,13 +208,13 @@ export function h3Video(node, save) {
     16,
     "ImageFromBatch",
     "Trim to 5 seconds",
-    [2185, 310],
+    [2185 + offset, 310],
     [244, 108],
     [["image", "IMAGE", 15]],
     [["IMAGE"]],
     { batch_index: 0, length: 120 },
   );
-  save(21, 16, 2500, 110, "AI-generated-H3", null);
+  save(21, 16, 2500 + offset, 110, "AI-generated-H3-" + look, null);
 }
 
 export function h3Portrait(node) {

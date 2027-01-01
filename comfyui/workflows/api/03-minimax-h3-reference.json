@@ -238,7 +238,7 @@
   "22": {
     "class_type": "SaveVideo",
     "inputs": {
-      "filename_prefix": "NatuRust/AI-generated-H3",
+      "filename_prefix": "NatuRust/AI-generated-H3-aria",
       "format": "mp4",
       "format.codec": "auto",
       "video": [
@@ -247,7 +247,7 @@
       ]
     },
     "_meta": {
-      "title": "Save AI-generated-H3 · MP4"
+      "title": "Save AI-generated-H3-aria · MP4"
     }
   }
 }

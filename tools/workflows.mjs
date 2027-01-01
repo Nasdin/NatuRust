@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
+import { framing, directions } from "../web/shots.js";
 import { h3Video, h3Portrait, modelFiles } from "./minimax-workflows.mjs";
 
 const dir = fileURLToPath(new URL("../comfyui/workflows/", import.meta.url));
@@ -16,6 +17,11 @@ const direction =
 
 function workflow(variant) {
   const generative = variant !== "track";
+  const look = variant.startsWith("ltx-") ? variant.slice(4) : "aria";
+  const shot = variant.startsWith("ltx-") ? directions[look] : null;
+  const subject = look + ".png";
+  const seed = shot?.seed ?? 42;
+  const [x, y, w, h] = shot?.mask ?? [];
   const nodes = [],
     links = [],
     api = {};
@@ -76,6 +82,7 @@ function workflow(variant) {
     api[id] = { class_type: type, inputs: values, _meta: { title } };
   }
   function film(source, x, y, clock) {
+    const { u, v, span } = generative ? framing[look] : { u: 0.5, v: 0.58, span: 565 };
     const opts = {
       fps,
       adult_avatar: true,
@@ -83,9 +90,9 @@ function workflow(variant) {
       support: "bra",
       softness: 1,
       damping: 1,
-      center_x: generative ? 0.525 : 0.5,
-      center_y: generative ? 0.595 : 0.58,
-      view_width_mm: generative ? 590 : 565,
+      center_x: u,
+      center_y: v,
+      view_width_mm: span,
       show_mesh: !generative,
       motion: "tracked",
     };
@@ -133,6 +140,9 @@ function workflow(variant) {
     );
   }
   if (variant === "h3-video") h3Video(node, save);
+  else if (variant === "h3-ruby") h3Video(node, save, "ruby");
+  else if (variant === "h3-table") h3Video(node, save, "table");
+  else if (variant === "h3-silk") h3Video(node, save, "silk");
   else if (variant === "h3-portrait") h3Portrait(node);
   else if (!generative) {
     node(1, "LoadVideo", "01 · Load the motion guide", [0, 0], [290, 480], [], [["VIDEO"]], {
@@ -164,8 +174,8 @@ function workflow(variant) {
       [316, 448],
       [],
       [["IMAGE"], ["MASK"]],
-      { image: "aria.png" },
-      ["aria.png", "image"],
+      { image: subject },
+      [subject, "image"],
     );
     node(
       2,
@@ -180,7 +190,7 @@ function workflow(variant) {
     node(3, "CLIPLoader", "T5 text encoder", [0, 228], [354, 130], [], [["CLIP"]], {
       clip_name: encoder,
       type: "ltxv",
-      device: "cpu",
+      device: shot ? "default" : "cpu",
     });
     node(
       4,
@@ -190,7 +200,7 @@ function workflow(variant) {
       [376, 236],
       [["clip", "CLIP", 3]],
       [["CONDITIONING"]],
-      { text: direction },
+      { text: shot?.prompt ?? direction },
     );
     node(
       5,
@@ -218,7 +228,7 @@ function workflow(variant) {
         ["negative", "CONDITIONING"],
         ["latent", "LATENT"],
       ],
-      { width: 320, height: 480, length: 121, batch_size: 1, strength: 1 },
+      { width: shot ? 512 : 320, height: shot ? 768 : 480, length: 121, batch_size: 1, strength: 1 },
     );
     node(
       7,
@@ -242,35 +252,101 @@ function workflow(variant) {
     node(9, "ManualSigmas", "8 distilled steps", [1060, 573], [395, 65], [], [["SIGMAS"]], {
       sigmas: "1.0, 0.9937, 0.9875, 0.9812, 0.975, 0.9094, 0.725, 0.4219, 0",
     });
+    const conditioning = [
+      ["positive", "CONDITIONING"],
+      ["negative", "CONDITIONING"],
+      ["latent", "LATENT"],
+    ];
+    const offset = shot ? 740 : 0;
+    if (shot) {
+      // Reference the same still at the end of the shot. Leave the lower
+      // moving area free so the hands and fabric can follow the wipe.
+      node(15, "SolidMask", "Keep the background", [410, 735], [224, 120], [], [["MASK"]], {
+        value: 1,
+        width: 512,
+        height: 768,
+      });
+      node(16, "SolidMask", "Allow the moving subject", [410, 925], [224, 120], [], [["MASK"]], {
+        value: 1,
+        width: w,
+        height: h,
+      });
+      node(
+        17,
+        "MaskComposite",
+        "Guide only the fixed area",
+        [765, 817],
+        [246, 165],
+        [
+          ["destination", "MASK", 15],
+          ["source", "MASK", 16],
+        ],
+        [["MASK"]],
+        { x, y, operation: "subtract" },
+      );
+      node(
+        13,
+        "LTXVAddGuide",
+        "Return to the same portrait",
+        [1510, 200],
+        [288, 244],
+        [
+          ["positive", "CONDITIONING", 7],
+          ["negative", "CONDITIONING", 7, 1],
+          ["vae", "VAE", 2, 2],
+          ["latent", "LATENT", 6, 2],
+          ["image", "IMAGE", 1],
+          ["attention_mask", "MASK", 17],
+        ],
+        conditioning,
+        { frame_idx: 120, strength: 1 },
+      );
+    }
+    const controls = shot ? 13 : 7;
     node(
       10,
       "SamplerCustom",
       "04 · Sample the clip",
-      [1515, 0],
+      [shot ? 1880 : 1515, 0],
       [300, 322],
       [
         ["model", "MODEL", 2],
-        ["positive", "CONDITIONING", 7],
-        ["negative", "CONDITIONING", 7, 1],
+        ["positive", "CONDITIONING", controls],
+        ["negative", "CONDITIONING", controls, 1],
         ["sampler", "SAMPLER", 8],
         ["sigmas", "SIGMAS", 9],
-        ["latent_image", "LATENT", 6, 2],
+        ["latent_image", "LATENT", shot ? 13 : 6, 2],
       ],
       [
         ["output", "LATENT"],
         ["denoised_output", "LATENT"],
       ],
-      { add_noise: true, noise_seed: 42, cfg: 1 },
-      [true, 42, "fixed", 1],
+      { add_noise: true, noise_seed: seed, cfg: 1 },
+      [true, seed, "fixed", 1],
     );
+    if (shot) {
+      node(
+        14,
+        "LTXVCropGuides",
+        "Remove guide before decoding",
+        [2250, 0],
+        [269, 111],
+        [
+          ["positive", "CONDITIONING", 13],
+          ["negative", "CONDITIONING", 13, 1],
+          ["latent", "LATENT", 10],
+        ],
+        conditioning,
+      );
+    }
     node(
       11,
       "VAEDecodeTiled",
       "Decode in tiles",
-      [1880, 0],
+      [1880 + offset, 0],
       [250, 196],
       [
-        ["samples", "LATENT", 10],
+        ["samples", "LATENT", shot ? 14 : 10, shot ? 2 : 0],
         ["vae", "VAE", 2, 2],
       ],
       [["IMAGE"]],
@@ -280,15 +356,15 @@ function workflow(variant) {
       12,
       "ImageFromBatch",
       "Trim to five seconds",
-      [2190, 0],
+      [2190 + offset, 0],
       [252, 106],
       [["image", "IMAGE", 11]],
       [["IMAGE"]],
       { batch_index: 0, length: 120 },
     );
-    film(12, 2520, 0, null);
-    save(21, 20, 2900, 0, "simulated", null);
-    save(23, 12, 2900, 580, "source", null);
+    film(12, 2520 + offset, 0, null);
+    save(21, 20, 2900 + offset, 0, "AI-generated-simulated", null);
+    save(23, 12, 2900 + offset, 580, "AI-generated-source", null);
   }
   const data = {
     last_node_id: Math.max(...nodes.map((n) => n.id)),
@@ -300,7 +376,7 @@ function workflow(variant) {
     extra: {
       ds: {
         scale: variant === "h3-portrait" ? 0.53 : generative ? 0.32 : 0.67,
-        offset: [56, variant === "h3-video" ? 380 : 104],
+        offset: [56, variant.startsWith("h3-") && variant !== "h3-portrait" ? 380 : 104],
       },
     },
     version: 0.4,
@@ -311,7 +387,12 @@ function workflow(variant) {
 for (const [file, flag] of [
   ["01-apply-to-video", "track"],
   ["02-portrait-to-video", "ltx"],
+  ["02b-ltx-table", "ltx-table"],
+  ["02c-ltx-silk", "ltx-silk"],
   ["03-minimax-h3-reference", "h3-video"],
+  ["03b-minimax-h3-ruby", "h3-ruby"],
+  ["03c-minimax-h3-table", "h3-table"],
+  ["03d-minimax-h3-silk", "h3-silk"],
   ["04-minimax-h3-portrait", "h3-portrait"],
 ]) {
   const [ui, api] = workflow(flag);

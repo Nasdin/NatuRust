@@ -1,5 +1,5 @@
 //! Shared animation sources for Motion Lab, Live Film, native video and ComfyUI.
-use super::MotionSource;
+use super::{MotionSource, exercise, rig_frame};
 use naturust::{AT_REST, Drive, arm_swing, drive_from_poses};
 use std::f64::consts::TAU;
 
@@ -13,16 +13,25 @@ pub enum Preset {
     Rest,
     Lean,
     Turn,
+    Wipe,
+    Walk,
+    Jump,
+    #[cfg_attr(feature = "cli", value(name = "pushup", alias = "push-up"))]
+    PushUp,
 }
 
 impl Preset {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 10] = [
         Self::Run,
         Self::Bounce,
         Self::Dance,
         Self::Rest,
         Self::Lean,
         Self::Turn,
+        Self::Wipe,
+        Self::Walk,
+        Self::Jump,
+        Self::PushUp,
     ];
 }
 
@@ -64,8 +73,7 @@ impl Clip {
                 samples: vec![(AT_REST, 0.0)],
                 dt: 1.0 / 120.0,
             },
-            Preset::Lean => Self::gesture(false),
-            Preset::Turn => Self::gesture(true),
+            _ => Self::gesture(preset),
         }
     }
 
@@ -136,27 +144,45 @@ impl Clip {
         clip
     }
 
-    fn gesture(turn: bool) -> Self {
-        let mut positions = Vec::with_capacity(600);
-        let mut rotations = Vec::with_capacity(600);
-        for frame in 0..600 {
-            let [x, y, z, pitch, yaw, roll] = gesture_pose(turn, frame);
+    fn gesture(preset: Preset) -> Self {
+        let frames = exercise::period(preset);
+        let mut positions = Vec::with_capacity(frames);
+        let mut rotations = Vec::with_capacity(frames);
+        let mut swings = Vec::with_capacity(frames);
+        for frame in 0..frames {
+            let key = rig_frame(preset, frame).expect("complete rigged clip");
+            swings.push(key.swing);
+            let [x, y, z, pitch, yaw, roll] = key.torso;
             positions.push([x, y, z]);
-            let (a, b) = pitch.sin_cos();
-            let (c, d) = yaw.sin_cos();
-            let (e, f) = roll.sin_cos();
-            // In the same YXZ order as the rendered reference rig.
-            rotations.push([
-                [d * f + c * a * e, c * a * f - d * e, c * b],
-                [b * e, b * f, -a],
-                [d * a * e - c * f, d * a * f + c * e, d * b],
-            ]);
+            rotations.push(rotation(pitch, yaw, roll));
         }
-        let drives = drive_from_poses(&positions, &rotations, 120., true)
+        let mut drives = drive_from_poses(&positions, &rotations, 120., true)
             .expect("finite periodic poses at 120 Hz");
+        // A cubic spline rounds the discontinuity in ground reaction at
+        // takeoff and landing. In this authored jump, the trunk is upright
+        // and follows an exact ballistic arc throughout free flight.
+        if preset == Preset::Jump {
+            for (drive, position) in drives.iter_mut().zip(&positions) {
+                if position[1] > 0. {
+                    *drive = [0.; 9];
+                }
+            }
+        }
         Self {
-            samples: drives.into_iter().map(|d| (d, 0.)).collect(),
+            samples: drives.into_iter().zip(swings).collect(),
             dt: 1. / 120.,
         }
     }
+}
+
+pub(super) fn rotation(pitch: f64, yaw: f64, roll: f64) -> naturust::Rotation {
+    let (a, b) = pitch.sin_cos();
+    let (c, d) = yaw.sin_cos();
+    let (e, f) = roll.sin_cos();
+    // In the same YXZ order as the rendered reference rig.
+    [
+        [d * f + c * a * e, c * a * f - d * e, c * b],
+        [b * e, b * f, -a],
+        [d * a * e - c * f, d * a * f + c * e, d * b],
+    ]
 }

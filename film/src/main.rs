@@ -84,6 +84,9 @@ struct Settings {
     /// Draw the animated mesh over the source.
     #[arg(long)]
     mesh: bool,
+    /// Inspect blue satin in the close-up using a colour-keyed grid.
+    #[arg(long, conflicts_with = "mesh")]
+    satin_grid: bool,
     /// Use a Motion Lab loop. Omit to derive the drive from the shot.
     #[arg(long, value_enum)]
     motion: Option<Preset>,
@@ -187,6 +190,9 @@ impl Settings {
                 return Err("fewer frames than track rows".into());
             }
             film.render(i, &pixels, &mut result, self.mesh)?;
+            if self.satin_grid {
+                film.satin_grid(i, &mut result)?;
+            }
             output.write_all(&result)?;
             // A raw pipe caller can stream a frame at a time.
             output.flush()?;
