@@ -37,6 +37,9 @@ pub fn drive_from_poses(
         return Err(Error::Poses);
     }
     let h = 1.0 / fps;
+    if !h.is_finite() || !(h * h).is_normal() {
+        return Err(Error::Overflow);
+    }
     let pad = if looping { 12 } else { 0 };
     let count = n + 2 * pad;
     let index = |i: usize| (i + n - pad % n) % n;

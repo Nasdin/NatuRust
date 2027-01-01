@@ -24,9 +24,8 @@ pub extern "C" fn film_start(
     span_mm: f64,
     u: f64,
     v: f64,
-    adult: bool,
+    adult: u32,
 ) -> bool {
-    STUDIO.set(None);
     let camera = Camera {
         width,
         height,
@@ -35,12 +34,15 @@ pub extern "C" fn film_start(
     let Ok(n) = camera.byte_len() else {
         return false;
     };
-    if !adult || n > 4096 * 2160 * 4 {
+    if adult != 1 || n > 4096 * 2160 * 4 {
         return false;
     }
     let Ok(tracker) = Tracker::new(camera, Pose::centered(u, v)) else {
         return false;
     };
+    // Drop the old buffers before allocating the next pair. Invalid parameters
+    // above leave the current clip and its exported pointers intact.
+    STUDIO.set(None);
     STUDIO.set(Some(Studio {
         camera,
         tracker,
@@ -53,15 +55,15 @@ pub extern "C" fn film_start(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn film_pixels(result: bool) -> *const u8 {
+pub extern "C" fn film_pixels(result: u32) -> *const u8 {
     STUDIO.with_borrow(|s| {
         let Some(s) = s else {
             return ptr::null();
         };
-        if result {
-            s.output.as_ptr()
-        } else {
-            s.input.as_ptr()
+        match result {
+            0 => s.input.as_ptr(),
+            1 => s.output.as_ptr(),
+            _ => ptr::null(),
         }
     })
 }
@@ -89,7 +91,11 @@ pub extern "C" fn film_pose(u: f64, v: f64, scale: f64, roll: f64) -> bool {
         let Some(s) = s else {
             return false;
         };
-        s.track.push(Pose { u, v, scale, roll });
+        let pose = Pose { u, v, scale, roll };
+        if !pose.is_valid() {
+            return false;
+        }
+        s.track.push(pose);
         s.film = None;
         true
     })
@@ -115,20 +121,27 @@ pub extern "C" fn film_fit(
             damping,
             ..Config::adult()
         };
-        s.film = Film::new(s.camera, &s.track, fps, volume, label, config).ok();
-        s.film.is_some()
+        let Ok(film) = Film::new(s.camera, &s.track, fps, volume, label, config) else {
+            return false;
+        };
+        s.film = Some(film);
+        true
     })
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn film_render(index: usize, overlay: bool) -> bool {
+pub extern "C" fn film_render(index: usize, overlay: u32) -> bool {
+    if overlay > 1 {
+        return false;
+    }
     STUDIO.with_borrow_mut(|s| {
         let Some(s) = s else {
             return false;
         };
-        s.film
-            .as_mut()
-            .is_some_and(|film| film.render(index, &s.input, &mut s.output, overlay).is_ok())
+        s.film.as_mut().is_some_and(|film| {
+            film.render(index, &s.input, &mut s.output, overlay == 1)
+                .is_ok()
+        })
     })
 }
 

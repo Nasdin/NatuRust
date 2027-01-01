@@ -111,9 +111,11 @@ fn convert(input: impl Read, model: &mut SwayModel) -> Result<Vec<u8>, Box<dyn E
     writeln!(out)?;
     let mut previous = None;
     let mut count = 0;
-    for record in reader.records() {
+    for (index, record) in reader.records().enumerate() {
         let record = record?;
-        let line = record.position().unwrap().line();
+        let line = record
+            .position()
+            .map_or(index as u64 + 2, csv::Position::line);
         let mut row = [0.0; 11];
         for (k, index) in indices.iter().enumerate() {
             row[k] = record[*index]
@@ -129,8 +131,9 @@ fn convert(input: impl Read, model: &mut SwayModel) -> Result<Vec<u8>, Box<dyn E
         if dt <= 0.0 {
             return Err(format!("line {line}: time must increase").into());
         }
+        let drive = std::array::from_fn(|i| row[i + 1]);
         let moved = model
-            .step(dt, row[1..10].try_into().unwrap(), row[10])
+            .step(dt, drive, row[10])
             .map_err(|e| format!("line {line}: {e}"))?;
         write!(out, "{}", time_field(t))?;
         for x in moved.as_slice() {

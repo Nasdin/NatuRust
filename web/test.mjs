@@ -237,3 +237,22 @@ test("the offline ComfyUI kit contains the exact tested module and every workflo
     }
   }
 });
+
+test("invalid WebAssembly inputs leave the current track and rendered film usable",()=>{
+  const api=new WebAssembly.Instance(module).exports;
+  assert.equal(api.configure(400,0,1,1,1),1);
+  assert.equal(api.frame(0,2),0);
+  assert.equal(api.film_start(96,128,590,.5,.58,2),0);
+  assert.equal(api.film_start(96,128,590,.5,.58,1),1);
+  for(let i=0;i<5;i++)assert.equal(api.film_pose(.5,.58+i*.003,1,0),1);
+  assert.equal(api.film_fit(24,400,1,1,1),1);
+  const tip=api.film_tip(2,0,1);
+  assert.ok(Number.isFinite(tip));
+  assert.equal(api.film_pixels(2),0);
+  assert.equal(api.film_render(2,2),0);
+  for(const p of [[NaN,.4,1,0],[.4,-1,1,0],[.4,.4,0,0],[.4,.4,1,10]]) assert.equal(api.film_pose(...p),0);
+  assert.equal(api.film_start(16,16,590,.5,.58,1),0);
+  assert.equal(api.film_fit(24,400,1,3,1),0);
+  assert.equal(api.film_tip(2,0,1),tip);
+  assert.equal(api.film_render(2,0),1);
+});

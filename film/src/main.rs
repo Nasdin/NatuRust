@@ -1,4 +1,4 @@
-//! Native filter used by the ComfyUI node. Frames are tightly packed RGBA8,
+//! Native CLI for the same filter used by ComfyUI. Frames are packed RGBA8,
 //! top row first, with one input and one output frame per rendering step.
 #![forbid(unsafe_code)]
 use clap::{Args, Parser, Subcommand};

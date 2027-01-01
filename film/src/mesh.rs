@@ -269,6 +269,19 @@ fn triangle(cam: Camera, [a, b, c]: [Vertex; 3], src: &[u8], dest: &mut [u8], ov
         return;
     }
     let inv = 1. / det;
+    // Screen-space derivatives of each grid coordinate. Measuring coverage
+    // in pixels avoids dotted lines on small clips and thick bars on 4K.
+    let spacing: [f32; 2] = if overlay {
+        from_fn(|k| {
+            let db = b.grid[k] - a.grid[k];
+            let dc = c.grid[k] - a.grid[k];
+            let dx = (cy * db - by * dc) * inv;
+            let dy = (bx * dc - cx * db) * inv;
+            1. / dx.hypot(dy).max(1e-6)
+        })
+    } else {
+        [0.; 2]
+    };
     let x0 = a.x.min(b.x).min(c.x).ceil() as usize;
     let y0 = a.y.min(b.y).min(c.y).ceil() as usize;
     let x1 = (a.x.max(b.x).max(c.x).ceil() as usize + 1).min(cam.width);
@@ -293,8 +306,8 @@ fn triangle(cam: Camera, [a, b, c]: [Vertex; 3], src: &[u8], dest: &mut [u8], ov
             if overlay {
                 let grid = |k| mix(a.grid[k], b.grid[k], c.grid[k]);
                 let edge = |n: f32| (n - n.round()).abs();
-                let distance = edge(grid(0)).min(edge(grid(1)));
-                let line = smooth((0.073 - distance) / 0.045);
+                let distance = (edge(grid(0)) * spacing[0]).min(edge(grid(1)) * spacing[1]);
+                let line = smooth(1.05 - distance);
                 opacity = mix(a.fade, b.fade, c.fade) * (0.13 + 0.77 * line);
             }
             let tint = if mix(a.grid[0], b.grid[0], c.grid[0]) < 8. {

@@ -32,7 +32,9 @@ impl Pose {
         }
     }
 
-    fn valid(self) -> bool {
+    /// A tracked pose must have a visible centre, positive bounded scale and
+    /// roll expressed in radians on the principal interval.
+    pub fn is_valid(self) -> bool {
         (0.0..=1.0).contains(&self.u)
             && (0.0..=1.0).contains(&self.v)
             && (0.25..=4.0).contains(&self.scale)
@@ -155,7 +157,7 @@ impl Film {
         config: Config,
     ) -> Result<Self, Error> {
         camera.byte_len()?;
-        if track.len() < 3 || !(5.0..=240.0).contains(&fps) || !track.iter().all(|p| p.valid()) {
+        if track.len() < 3 || !(5.0..=240.0).contains(&fps) || !track.iter().all(|p| p.is_valid()) {
             return Err(Error::Track);
         }
         let mut models = [

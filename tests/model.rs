@@ -222,3 +222,13 @@ fn loop_matches_analytic_acceleration_and_yaw_including_the_seam() {
         }
     }
 }
+
+#[test]
+fn unrepresentable_pose_intervals_fail_before_spline_evaluation() {
+    for fps in [f64::from_bits(1), f64::MIN_POSITIVE, f64::MAX] {
+        assert_eq!(
+            drive_from_poses(&[[0.; 3]; 3], &[yaw(0.); 3], fps, false),
+            Err(Error::Overflow)
+        );
+    }
+}

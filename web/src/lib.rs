@@ -215,13 +215,17 @@ pub extern "C" fn reset() {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn frame(side: usize, rest: bool) -> *const f64 {
+pub extern "C" fn frame(side: usize, rest: u32) -> *const f64 {
     PAIR.with_borrow(|pair| {
         let Some(p) = pair else { return ptr::null() };
         let Some(model) = p.models.get(side) else {
             return ptr::null();
         };
-        let points = if rest { model.rest() } else { &p.moved[side] };
+        let points = match rest {
+            0 => &p.moved[side],
+            1 => model.rest(),
+            _ => return ptr::null(),
+        };
         points.as_slice().as_ptr()
     })
 }

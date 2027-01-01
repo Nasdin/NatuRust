@@ -215,7 +215,7 @@ pub struct Tracker {
 impl Tracker {
     pub fn new(camera: Camera, origin: Pose) -> Result<Self, Error> {
         camera.byte_len()?;
-        if !origin.valid() || origin.scale != 1. || origin.roll != 0. {
+        if !origin.is_valid() || origin.scale != 1. || origin.roll != 0. {
             return Err(Error::Track);
         }
         Ok(Self {
