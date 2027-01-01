@@ -179,6 +179,32 @@ function apex(grid, angle, height) {
   };
 }
 
+// The fitted landmark patch ends below the collar. Give the upper chest
+// its own shallow profile on the neutral skin, so a change in lighting,
+// the shoulder wrap and the motion of the neck see the same contour.
+// Keep the reference points and arm sockets outside this edit.
+export function shapeCollar(position, bind) {
+  const bell = (x) => Math.exp(-x * x);
+  for (let i = 0; i < position.count; i++) {
+    const h = bind.getY(i);
+    if (h <= 1293 || h >= 1444) continue;
+    const x = bind.getX(i),
+      a = Math.abs(x - 2.5),
+      z = bind.getZ(i);
+    if (a >= 156 || z <= -19) continue;
+    const front = smooth((z + 19) / 45) * smooth((h - 1293) / 16) * smooth((1444 - h) / 24);
+    const rim = 1319 + 0.153 * a - 3.65 * Math.sin(0.045 * a);
+    const along = smooth((a - 5) / 18) * smooth((156 - a) / 42);
+    const clavicle = along * (2.95 * bell((h - rim) / 7.12) - 2.15 * bell((h - rim - 10.6) / 10.8));
+    const notch = bell(a / 16.7) * bell((h - 1322.5) / 11.4);
+    const line = a - 13 - 0.312 * (h - 1320);
+    const neck = (1.96 * bell(line / 9.7) - 0.91 * bell((line - 14.8) / 12)) * bell((h - 1379) / 57);
+    const depth = front * (clavicle - 2.25 * notch);
+    position.setY(i, position.getY(i) + 0.00061 * depth);
+    position.setZ(i, position.getZ(i) + 0.00079 * depth + 0.001 * front * neck);
+  }
+}
+
 export function surfaceFit(rest, grid) {
   const anchors = Array.from({ length: 19 }, (_, i) => xyz(rest[0], i));
   const radius = contour(anchors);

@@ -5,7 +5,9 @@ import { Vector3 } from "three";
 import { Engine } from "../engine.js";
 import { Athlete } from "../athlete.js";
 import { labSettings } from "../lab-settings.js";
-import { Paths } from "../stage.js";
+import { Paths, Lenses, place, cameraState } from "../stage.js";
+import { platform } from "../exercise.js";
+import { contactShadows } from "../contact-shadows.js";
 import { Take } from "../take.js";
 import { loadFigure } from "./figure.mjs";
 
@@ -45,6 +47,11 @@ test("all motion presets share the same mesh, skeleton, body fit and material co
   const base = actor.base.slice(),
     material = mesh.geometry.attributes.nrBind.array.slice();
   const pos = mesh.geometry.attributes.position.array;
+  const { nrAxis, nrZones, nrDiffuse } = mesh.geometry.attributes;
+  const axis = nrAxis.array.slice(),
+    zones = nrZones.array.slice();
+  assert.equal(nrDiffuse.itemSize, 4);
+  assert.ok(nrDiffuse.array.every((x, i) => i % 4 !== 3 || x === 0));
   const render = (motion) => {
     engine.wasm.reset();
     for (let n = 0; n <= 17; n++) engine.advance(motion, n);
@@ -54,6 +61,17 @@ test("all motion presets share the same mesh, skeleton, body fit and material co
     assert.deepEqual(actor.base, base);
     assert.deepEqual(mesh.geometry.attributes.nrRest.array, base);
     assert.deepEqual(mesh.geometry.attributes.nrBind.array, material);
+    assert.deepEqual(nrAxis.array, axis);
+    assert.deepEqual(nrZones.array, zones);
+    assert.ok(nrDiffuse.array.every((x) => Number.isFinite(x) && Math.abs(x) <= 1.00001));
+    assert.equal(
+      actor.uniforms.nrLid.value,
+      engine.wasm.face_cue(motion, 17 * engine.wasm.interval(motion), 0),
+    );
+    if (motion === 0) {
+      assert.ok(nrDiffuse.array.some((x, i) => i % 4 === 3 && x < -0.05));
+      assert.ok(nrDiffuse.array.some((x, i) => i % 4 === 3 && x > 0.05));
+    }
     assert.ok(pos.every(Number.isFinite));
     assert.ok(Number.isFinite(actor.body.work));
     assert.equal(actor.skirt.visible, true);
@@ -79,6 +97,198 @@ test("all motion presets share the same mesh, skeleton, body fit and material co
   actor.group.rotation.y = 1.1;
   draw(0, 17);
   assert.deepEqual(pos, jog);
+});
+
+test("manual spread drives the arm patches and the fibres stay on the same face through a blink", async (t) => {
+  const { actor, engine, draw, settings } = await rig(t);
+  const { fringe, body } = actor;
+  settings.follow = false;
+  draw(3, 0);
+  const neutral = body.row.slice();
+  settings.arms = 88;
+  engine.armPose(settings);
+  draw(3, 0);
+  assert.ok(difference(neutral.slice(6, 18), body.row.slice(6, 18)) > 0.0001);
+  // The learned pass couples adjacent patches. Numerical noise may
+  // reach the abdomen, but moving the arms must not shift the legs.
+  assert.ok(difference(neutral.slice(18), body.row.slice(18)) < 1e-12);
+  assert.equal(body.fields.size, 1);
+  settings.follow = true;
+  settings.arms = 24;
+  engine.armPose(settings);
+  const [hair] = fringe.children;
+  const roots = hair.geometry.attributes.position;
+  assert.ok(roots.count > 20000 && roots.array.every(Number.isFinite));
+  hair.geometry.computeBoundingBox();
+  assert.ok(hair.geometry.boundingBox.min.y > 1.49);
+  assert.ok(hair.geometry.boundingBox.max.y < 1.7);
+  const p = fringe.geometry.attributes.position;
+  draw(0, 0);
+  const open = p.array.slice();
+  const rootsRest = roots.array.slice();
+  const hairPose = hair.matrixWorld.clone();
+  draw(0, Math.round(1.27 / engine.wasm.interval(0)));
+  assert.ok(actor.uniforms.nrLid.value > 0.99);
+  assert.ok(p.array.every(Number.isFinite));
+  assert.ok(difference(open, p.array) > 0.005);
+  assert.ok(fringe.fibres.filter((f) => f.track).length >= 140);
+  actor.surface(true);
+  assert.equal(fringe.visible, false);
+  actor.surface(false);
+  assert.equal(fringe.visible, true);
+  draw(0, 0);
+  assert.deepEqual(p.array, open);
+  assert.deepEqual(hair.matrixWorld.elements, hairPose.elements);
+  draw(10, 140);
+  assert.ok(!hairPose.equals(hair.matrixWorld));
+  assert.deepEqual(roots.array, rootsRest);
+  assert.ok(hair.matrixWorld.equals(fringe.matrixWorld));
+});
+
+test("the face camera keeps the posed skull in shot and matches the recorded camera on all 11 motions", async (t) => {
+  const { actor, engine, draw, settings } = await rig(t);
+  const paths = new Paths(engine.wasm),
+    lenses = new Lenses();
+  const viewer = { panX: 0, panY: 0, yaw: 0.19, pitch: 0.026, zoom: 1, panInPixels: true };
+  const shoot = (motion, n, view, w, h, frame = "face") => {
+    const preset = { ...settings, motion, frame };
+    const { path } = paths.at(motion, n + 1);
+    const cam = lenses.for(preset, actor);
+    const { orientation, offset, scale, aim } = place(
+      cam,
+      null,
+      w,
+      h,
+      preset,
+      view,
+      [0, 0, 0],
+      path,
+      actor,
+    );
+    actor.group.quaternion.copy(orientation);
+    actor.group.position.copy(offset);
+    draw(motion, n);
+    aim?.();
+    if (frame !== "face") {
+      assert.equal(cam.position.x, 0);
+      assert.equal(cam.position.y, 0);
+      return;
+    }
+    const crown = new Vector3();
+    const { nrBind } = actor.mesh.geometry.attributes;
+    let top = -Infinity;
+    for (let i = 0; i < nrBind.count; i++)
+      if (nrBind.getY(i) > 1540) {
+        actor.mesh.getVertexPosition(i, crown).applyMatrix4(actor.mesh.matrixWorld).project(cam);
+        top = Math.max(top, crown.y);
+      }
+    if (!view.panY) assert.ok(top > 0.41 && top < 0.976, `Hairline reached ${top} on ${motion}/${n}`);
+    return { scale, cam: cam.position.clone(), offset };
+  };
+  for (let i = 0; i < 11; i++) {
+    const n = Math.floor(engine.wasm.clip_len(i) * 0.37);
+    const live = shoot(i, n, viewer, 850, 430);
+    const guide = shoot(i, n, cameraState({ ...viewer, scale: live.scale }), 576, 768);
+    assert.ok(live.cam.distanceTo(guide.cam) < 1e-5);
+    assert.ok(live.offset.distanceTo(guide.offset) < 1e-5);
+    const pan = { ...viewer, panX: 22, panY: -46 };
+    const moved = shoot(i, n, pan, 850, 430);
+    const replay = shoot(i, n, cameraState({ ...pan, scale: live.scale }), 576, 768);
+    assert.ok(moved.cam.distanceTo(live.cam) < 1e-5);
+    assert.ok(moved.offset.distanceTo(live.offset) > 40);
+    assert.ok(moved.cam.distanceTo(replay.cam) < 1e-5);
+    assert.ok(moved.offset.distanceTo(replay.offset) < 1e-5);
+  }
+  shoot(0, 0, viewer, 850, 430, "full");
+});
+
+test("the platform and cloth use the same moving contact samples through a push-up and a jump", async (t) => {
+  const { engine, actor, settings, draw } = await rig(t);
+  const ground = platform(),
+    paths = new Paths(engine.wasm);
+  const camera = new Lenses().orthographic;
+  const update = contactShadows(ground, actor.mesh);
+  const uniforms = (mesh) => {
+    const shader = { vertexShader: "", fragmentShader: "", uniforms: {} };
+    mesh.material.onBeforeCompile(shader, {});
+    return shader.uniforms.nrContacts.value;
+  };
+  const points = uniforms(ground.side);
+  assert.equal(points, uniforms(ground.table.cloth.children[0]));
+  assert.equal(points, uniforms(ground.table.top));
+  assert.equal(ground.side.receiveShadow, true);
+  const heights = (motion, time) => {
+    const n = Math.round(engine.wasm.clip_len(motion) * time);
+    const { path } = paths.at(motion, n + 1);
+    const state = { ...settings, motion, frame: "full" };
+    const view = { panX: 55, panY: -172, pitch: 0.55, yaw: 0.19, zoom: 3, panInPixels: true };
+    const { orientation, offset } = place(camera, ground, 744, 456, state, view, [0, 0, 0], path, actor);
+    actor.group.quaternion.copy(orientation);
+    actor.group.position.copy(offset);
+    draw(motion, n);
+    update();
+    return points.map((v) => ground.group.worldToLocal(v.clone()).y + 1193);
+  };
+  for (const t of [0, 0.25, 0.5, 0.75]) {
+    const h = heights(9, t);
+    for (let k = 0; k < 12; k += 3) assert.ok(Math.abs(Math.min(...h.slice(k, k + 3))) < 8, h.join(","));
+  }
+  const air = heights(8, 0.52);
+  assert.ok(Math.min(...air) > 120);
+  const landed = heights(8, 0.95);
+  assert.ok(Math.min(...landed) < 9);
+  ground.group.traverse((p) => {
+    p.geometry?.dispose();
+    p.material?.dispose();
+  });
+});
+
+test("Rust checks contact at the displayed shoulders, elbows and wrists across the whole rig", async (t) => {
+  const { engine, actor } = await rig(t);
+  const api = engine.wasm,
+    paths = new Paths(api);
+  const inverse = actor.chest.clone();
+  const point = new Vector3(),
+    offset = point.clone().set(3.25723, 0, -31.7255);
+  const chains = ["Left", "Right"].map((side) =>
+    ["Arm", "ForeArm", "Hand"].map((joint) => actor.mesh.skeleton.getBoneByName(side + joint)),
+  );
+  let worst = 0,
+    samples = 0;
+  assert.ok(Number.isNaN(api.arm_joint(11, 0, 1, 2, 0)));
+  assert.ok(Number.isNaN(api.arm_joint(0, 111, 1, 2, 0)));
+  assert.equal(api.arm_pose(NaN, true), 0);
+  for (const [arms, follow] of [
+    [24, true],
+    [6, true],
+    [131, false],
+  ]) {
+    engine.armPose({ arms, follow });
+    for (let motion = 0; motion < 11; motion++) {
+      const count = api.clip_len(motion);
+      for (let n = 0; n < count; n += arms === 24 ? 1 : Math.ceil(count / 7)) {
+        const { path, phase } = paths.at(motion, n + 1);
+        if (!actor.exercise.apply(follow ? motion : -1, phase, path))
+          actor.placeArms(follow ? path.arm : 0, arms);
+        actor.group.updateMatrixWorld(true);
+        inverse.multiplyMatrices(actor.spine.matrixWorld, actor.spineInverse).invert();
+        for (const [s, chain] of chains.entries())
+          for (const [j, bone] of chain.entries()) {
+            point.setFromMatrixPosition(bone.matrixWorld).applyMatrix4(inverse).add(offset);
+            for (let k = 0; k < 3; k++) {
+              const error = Math.abs(point.getComponent(k) - api.arm_joint(motion, n, s, j, k));
+              if (!(error < 0.03))
+                assert.fail(
+                  `Arm error ${error} mm at ${motion}/${n} ${bone.name} axis ${k} spread ${arms}`,
+                );
+              worst = Math.max(worst, error);
+              samples++;
+            }
+          }
+      }
+    }
+  }
+  t.diagnostic(`${samples} joint coordinates, worst difference ${worst.toFixed(5)} mm`);
 });
 
 test("body impulses, gravity changes and relaxation survive recording and interpolation", async (t) => {
@@ -237,6 +447,32 @@ function sweptML(ath) {
   return work;
 }
 
+test("all other motions conserve swept volume on the same dense mesh, including landing and release", async (t) => {
+  const { engine, actor, draw } = await rig(t);
+  const api = engine.wasm;
+  let peak = 0,
+    count = 0;
+  for (let motion = 0; motion < 10; motion++) {
+    api.reset();
+    const n = api.clip_len(motion),
+      warm = api.warmup(motion);
+    assert.equal(warm % n, 0);
+    assert.ok(warm * api.interval(motion) >= 3.6 - 1e-10);
+    for (let i = 0; i < warm; i++) engine.advance(motion, i);
+    const stride = process.env.NATURUST_SWEEP ? 1 : Math.ceil(n / 7);
+    for (let i = 0; i < n; i++) {
+      engine.advance(motion, i);
+      if (i % stride) continue;
+      draw(motion, i);
+      const error = maxAbs(sweptML(actor));
+      if (!(error < 0.001)) assert.fail(`${error} mL residual in clip ${motion} at sample ${i}`);
+      peak = Math.max(peak, error);
+      count++;
+    }
+  }
+  t.diagnostic(`${count} samples, maximum residual ${peak.toPrecision(4)} mL`);
+});
+
 for (const volume of [750, 984.55]) {
   test(
     "Satin at " + volume + " mL preserves swept volume and separates raw and refined motion",
@@ -274,6 +510,10 @@ test("NeDO can be compared on a paused frame without changing the take or solver
   assert.ok(settings.nedo);
   assert.equal(labSettings({ search: "?nedo=0&map=1" }).nedo, false);
   assert.ok(labSettings({ search: "?map=1" }).motionMap);
+  const area = labSettings({ search: "?map=area" });
+  assert.equal(area.motionMap, true);
+  assert.equal(area.metric, "area");
+  assert.equal(labSettings({ search: "?map=other" }).motionMap, false);
   for (const motion of [10, 0]) {
     engine.wasm.reset();
     for (let n = 0; n < 116; n++) engine.advance(motion, n);
@@ -285,6 +525,10 @@ test("NeDO can be compared on a paused frame without changing the take or solver
     actor.surface(true, true);
     assert.equal(actor.uniforms.nrNet.value, 2);
     assert.equal(actor.garment.grid.value, 2);
+    actor.surface(true, true, "area");
+    assert.equal(actor.uniforms.nrNet.value, 3);
+    assert.equal(actor.fringe.visible, false);
+    assert.deepEqual(pos.array, corrected);
     actor.surface(false);
     assert.equal(actor.uniforms.nrNet.value, 0);
     settings.nedo = false;

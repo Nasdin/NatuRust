@@ -396,15 +396,6 @@ body.expanded {
   flex: 1;
   min-height: 0;
 }
-.lab .viewer.expanded .satin-strip {
-  border-radius: 0;
-  padding: 5px 16px;
-  border: none;
-  border-top: 1px solid var(--line);
-}
-.expanded .satin-strip button {
-  pointer-events: none;
-}
 .live {
   font: 500 11px var(--mono);
   text-transform: uppercase;
@@ -1720,6 +1711,20 @@ dialog p {
 }
 
 /* Motion lab */
+/* A different control panel must not resize the camera while comparing
+   frames. Keep the viewer beside the controls on longer desktop panels. */
+@media (min-width: 761px) {
+  .lab .workarea {
+    --lab-height: clamp(780px, calc(100svh - 117px), 1080px);
+    height: var(--lab-height);
+    align-self: start;
+    position: sticky;
+    top: min(12px, calc(100svh - var(--lab-height) - 12px));
+  }
+  body.expanded .lab .workarea {
+    position: static;
+  }
+}
 .lab .settings {
   gap: 16px;
   padding: 20px;
@@ -1744,50 +1749,41 @@ dialog p {
 #labTabs button {
   font-size: 12px;
 }
-#motions {
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  gap: 6px;
-}
-.satin-strip {
+.motion-strip {
   display: grid;
-  grid-template-columns: auto 1fr 84px;
-  gap: 10px;
+  grid-template-columns: 55px minmax(0, 1fr) 102px;
+  gap: 12px;
   align-items: center;
-  padding-right: 9px;
-  border: 1px solid var(--line);
-  background: #101419;
-  border-radius: 9px;
+  padding: 5px clamp(12px, 2.3cqw, 22px) 0;
+  border-top: 1px solid var(--line);
 }
-.satin-strip button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 12px;
-  background: #1b1f25;
-  border-radius: 8px;
-  font-weight: 700;
-  font-size: 12px;
+.motion-strip + .transport {
+  border-top: 0;
+  padding-top: 6px;
 }
-.satin-strip button[aria-pressed="true"],
-.satin-strip button:hover {
-  background: #472a20;
-  box-shadow: inset 0 0 0 1px #fc895750;
-  color: #ff9a6f;
-}
-.satin-strip svg {
-  width: 18px;
-  height: 18px;
-}
-.satin-strip output {
-  font:
-    11px "IBM Plex Mono",
-    monospace;
+.motion-strip label {
   color: var(--soft);
-  text-align: right;
+  font:
+    650 12px Manrope,
+    sans-serif;
 }
-.satin-strip input:disabled {
+.motion-strip output {
+  color: var(--soft);
+  font: 11px var(--mono);
+  text-align: right;
+  white-space: nowrap;
+}
+.motion-strip input:disabled {
   opacity: 0.28;
+}
+@container (max-width: 420px) {
+  .motion-strip {
+    grid-template-columns: auto minmax(0, 1fr) 89px;
+    gap: 8px;
+  }
+  .motion-strip output {
+    font-size: 10px;
+  }
 }
 .stage.satin-camera {
   --studio: radial-gradient(ellipse at 56% 50%, #7395ac 0%, #4d6c85 46%, #192e42 87%);
@@ -1813,12 +1809,11 @@ dialog p {
   display: none;
 }
 #motions button {
-  grid-column: span 2;
   flex-direction: column;
   gap: 6px;
   font-size: 11px;
-  padding: 9px 1px;
-  min-height: 56px;
+  padding: 7px 1px;
+  min-height: 50px;
   letter-spacing: 0;
 }
 #motions button[aria-pressed="true"],
@@ -1841,6 +1836,13 @@ dialog p {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+#mapMetric {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#mapMetric button {
+  font-size: 12px;
+  padding: 7px 0;
 }
 .control-panel #mapHelp {
   margin: -6px 0 0;

@@ -30,6 +30,7 @@ pub const PATCH: [[usize; 3]; 23] = [
     [13, 18, 14],
     [14, 18, 15],
 ];
+#[derive(Clone)]
 pub struct Cage {
     cells: Vec<Solid>,
     center: Vec3,

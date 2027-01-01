@@ -1,17 +1,35 @@
-import { Vector3 } from "three";
+import { Matrix3, Vector3 } from "three";
+import { skinField } from "./dermis.js";
 import { relief, skinFunctions, skinColour, skinNormal, skinLight } from "./skin.js";
+
+// Both shader stages use the same varying declarations. The fitted
+// axes and colour masks stay in material space. The fourth component
+// of the posed diffuse field carries the signed area change.
+const surface = `
+  uniform float nrForm;
+  uniform float nrNet;
+  varying vec3 nrBlend;
+  varying vec4 nrZonesV;
+  varying float nrTravel;
+  varying vec4 nrSoft;
+  varying vec2 nrCut;
+  varying vec4 nrBody;
+  varying vec3 nrSurface;
+`;
 
 // The base uses a continuous torso. Clothing, the inspection grid and the
 // two anchored strips are independent layers in resting body coordinates.
 export function clothing(material, tint, lighting) {
   const uniforms = {
     ...lighting,
+    nrField: { value: skinField() },
     nrFabric: { value: tint },
     nrStyle: { value: 0 },
     nrPlane: { value: 0 },
     nrForm: { value: 0 },
     nrNet: { value: 0 },
     nrTip: { value: new Vector3() },
+    nrSkull: { value: new Matrix3() },
     nrLid: { value: 0 },
     nrLookDown: { value: 0 },
     nrLookSide: { value: 0 },
@@ -21,17 +39,42 @@ export function clothing(material, tint, lighting) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader =
-      "attribute vec3 nrRest; varying float nrTravel; uniform float nrForm; uniform float nrNet; attribute vec3 nrDiffuse; varying vec3 nrSoft; attribute vec4 nrBind; attribute vec2 nrLining; varying vec2 nrCut; varying vec4 nrBody; varying vec3 nrSurface;\n" +
+      surface +
+      `
+      attribute vec3 nrAxis;
+      attribute vec4 nrZones;
+      attribute vec3 nrRest;
+      attribute vec4 nrDiffuse;
+      attribute vec4 nrBind;
+      attribute vec2 nrLining;
+      ` +
       shader.vertexShader
         // The CPU already accumulated these directions from posed triangles.
-        .replace("#include <skinnormal_vertex>", "nrSoft=normalize(normalMatrix*nrDiffuse);")
+        .replace(
+          "#include <skinnormal_vertex>",
+          "nrSoft=vec4(normalize(normalMatrix*nrDiffuse.xyz),nrDiffuse.w);",
+        )
         .replace(
           "#include <begin_vertex>",
-          "#include <begin_vertex>\nnrTravel=1000.*length(position-nrRest); nrBody=nrBind; nrCut=nrLining; nrSurface=position*1000.;\n" +
-            relief,
+          `
+          #include <begin_vertex>
+          nrTravel=1000.*length(position-nrRest);
+          nrBody=nrBind;
+          nrCut=nrLining;
+          nrBlend=nrAxis;
+          nrZonesV=nrZones;
+          nrSurface=position*1000.;
+          ` + relief,
         );
     shader.fragmentShader =
-      "varying float nrTravel; varying vec3 nrSoft; varying vec2 nrCut; varying vec4 nrBody; varying vec3 nrSurface; uniform vec3 nrFabric; uniform float nrStyle; uniform float nrForm; uniform float nrNet; uniform vec3 nrTip; uniform float nrLid; uniform float nrSmile;\n" +
+      surface +
+      `
+      uniform vec3 nrFabric;
+      uniform float nrStyle;
+      uniform vec3 nrTip;
+      uniform float nrLid;
+      uniform float nrSmile;
+      ` +
       skinFunctions +
       shader.fragmentShader
         .replace(
@@ -46,8 +89,9 @@ export function clothing(material, tint, lighting) {
         float rib=1.+.012*sin(h*2.)+.025*cos((nrBody.x+f)*1.7);
         float coverage=0.;
         float tape = 0.;
-        float nrWetness=0., nrRoughness=.6,nrHead=0.,nrRelief=0.;
+        float nrWetness=0., nrRoughness=.6,nrHead=0.,nrRelief=0.,nrFuzz=1.;
         float occlusion=0., groove=0.;
+        vec4 nrEye=vec4(0.);
         vec3 dye = nrFabric;
         if(nrForm>.5) {
           // A fired-clay study surface, with a simplified painted head
@@ -119,7 +163,14 @@ export function clothing(material, tint, lighting) {
           float grid=max(lines.x,max(lines.y,lines.z));
           net+=vec3(.055,.27,.32)*grid*(.55+.45*sky);
           outgoingLight=mix(net,dye*(.56+.58*sky),tape);
-          if(nrNet>1.5){
+          if(nrNet>2.5){
+            // Invert (A - A0) / (A + A0) to display relative area
+            // change. A rotated, undeformed patch must remain neutral.
+            float ratio=2.*nrSoft.w/max(1.-nrSoft.w,.00001);
+            vec3 tip=ratio<0.?vec3(.014,.565,.956):vec3(.999,.216,.08);
+            vec3 area=mix(vec3(.059,.095,.175),tip,clamp(abs(ratio)/.30,0.,1.));
+            outgoingLight=area*(.62+.46*sky)+.027*grid+.089*edge;
+          }else if(nrNet>1.5){
             // Measured before skeletal rotation, in millimetres.
             float d=nrTravel;
             vec3 heat=mix(vec3(.012,.054,.112),vec3(.01,.52,.62),clamp(d/4.,0.,1.));

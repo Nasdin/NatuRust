@@ -79,7 +79,7 @@ pub extern "C" fn motion_buffer(count: usize) -> *mut f64 {
 // The periodic bone drive and the live pointer/pose drive use the same
 // local material model. Keeping these fields separate makes a rendered
 // take independent of the frame rate at which it is replayed.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(super) struct Response {
     offsets: Row,
     speed: Row,

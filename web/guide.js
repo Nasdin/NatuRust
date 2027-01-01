@@ -14,7 +14,7 @@ import { rigPath } from "./path.js";
 export { rigPath };
 
 export async function createRig(lab, settings, size = { width, height }) {
-  if (settings.look === "table" && settings.motion === 6 && !settings.take)
+  if (settings.look === "table" && settings.motion === 6 && settings.frame !== "face" && !settings.take)
     settings = { ...settings, frame: "table" };
   const avatar = await Athlete.load();
   return new FilmRig(lab, settings, size, avatar);
@@ -37,15 +37,14 @@ class FilmRig {
     this.scene.add(avatar.group, this.ground.group);
     this.renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     this.renderer.setSize(size.width, size.height, false);
-    this.light = lightStage(this.scene, this.renderer);
+    this.light = lightStage(this.scene, this.renderer, this.ground, avatar);
     this.canvas = this.renderer.domElement;
     this.canvas.setAttribute("aria-label", "Clothed motion reference");
     this.lenses = new Lenses();
     this.dt = this.engine.wasm.interval(settings.motion);
     this.index = 0;
     if (!settings.take) {
-      const n = this.engine.wasm.clip_len(settings.motion);
-      const warmup = Math.ceil(3.6 / this.dt / n) * n;
+      const warmup = this.engine.wasm.warmup(settings.motion);
       for (let i = 0; i < warmup; i++) this.engine.advance(settings.motion, i);
     }
     this.frame(0);
@@ -87,7 +86,7 @@ class FilmRig {
     }
     const { width, height } = this.size;
     const camera = this.lenses.for(settings, true);
-    const { orientation, offset } = place(
+    const { orientation, offset, aim } = place(
       camera,
       this.ground,
       width,
@@ -100,8 +99,9 @@ class FilmRig {
     );
     this.avatar.group.position.copy(offset);
     this.avatar.group.quaternion.copy(orientation);
-    this.light(settings.lightDirection, settings.elevation, offset);
     this.avatar.update(moved, settings, path, phase, gaps, panel, contact);
+    aim?.();
+    this.light(settings.lightDirection, settings.elevation, offset);
     this.avatar.surface(false);
     this.avatar.render(this.renderer, this.scene, camera);
   }

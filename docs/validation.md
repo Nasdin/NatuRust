@@ -30,7 +30,7 @@ The [source report](https://github.com/mino-minomushi/NatuPy/blob/1a670c3200bfa2
 
 The [mesh builder](../tools/build_avatar.py) removes the old top and the underlying torso region from the CC0 rig. It joins the remaining upper body and waist with 65 rings. The [browser fitter](../web/surface.js) interpolates radius by angle and height through the landmarks. The tip contour is centred on N3. Its profile, the sternum, lower folds, back and transition to the shoulders are modelling choices. The mesh between landmarks has no independent ground truth. The nine source sizes use their fitted models directly. The [750 mL animation preset](../film/src/avatar.rs) steps the 743.54 and 859.93 mL fits independently, then blends both standing positions and displacements by (750 − 743.54) / (859.93 − 743.54). It is excluded from the 52 reference comparisons. The selector controls model input. The [pressure check](deformation.md#reproduce-the-checks) measures the change in swept volume during a reach. It does not measure absolute anatomical volume.
 
-Before the optional display corrections, the [registration test](../web/test/registration.test.mjs) finds the closest point on a triangle at rest, saves its barycentric coordinates and follows that same material point through deformation and bone transforms. This catches slipping that a repeated nearest-point search could hide. For 1,520 attachments on the 36 fits and four blends, the mean rest error was 0.047 mm and the maximum was 0.289 mm. Across 4,560 sampled poses and attachments, RMS was 0.129 mm and the maximum was 1.455 mm. Those distances measure how faithfully the renderer places the supplied points. They cannot establish anatomical accuracy.
+Before the optional display corrections, the [registration test](../web/test/registration.test.mjs) finds the closest point on a triangle at rest, saves its barycentric coordinates and follows that same material point through deformation and bone transforms. This catches slipping that a repeated nearest-point search could hide. For 1,520 attachments on the 36 fits and four blends, the mean rest error was 0.047 mm and the maximum was 0.289 mm. Across 4,560 sampled poses and attachments, RMS was 0.108 mm and the maximum was 0.964 mm. Those distances measure how faithfully the renderer places the supplied points. They cannot establish anatomical accuracy.
 
 ## Joint shape and shoulder checks
 
@@ -41,9 +41,16 @@ The [shoulder test](../web/test/deform.test.mjs) examines 10,833 triangles acros
 | Motion | Samples | Mean flagged per sample before the fit change | Mean after | Peak after |
 | --- | ---: | ---: | ---: | ---: |
 | Satin | 336 | 158.09 | 56.46 | 159 |
-| Run | 111 | 64.86 | 27.23 | 115 |
+| Run | 111 | 64.86 | 21.40 | 95 |
 
 The comparison uses the [previous skin binding](https://github.com/Nasdin/NatuRust/tree/be81c46a20fd393aa965436a919f67404bf71b4d/web) and the same motion input. These thresholds catch large local distortions that a landmark test can miss. They allow some folding at the armpit. They do not detect every intersection or estimate a human tissue property.
+
+## Checks across all 11 presets
+
+- The arm test compares 86,976 coordinates at the shoulders, elbows and wrists in the Rust contact calculation and the posed skeleton. The largest difference was 0.01562 mm. The four stored tracks use steps of 1/32 mm.
+- The [swept-volume test](../web/test/deform.test.mjs) integrates normal displacement across the dense fitted surface. For 3,010 samples covering all ten presets besides Satin at 750 mL, the largest residual per side was 0.00002230 mL. For 336 Satin frames at each size, it was 0.00002060 mL at 750 mL and 0.00003801 mL at 984.55 mL. The numerical tolerance is 0.001 mL. These numbers describe a constraint on **changes** in enclosed volume. They give no independent estimate of body size.
+- The [attachment test](../web/test/registration.test.mjs) samples 400 strap stitches over the five garments. The largest distance to the posed body was 2.5 mm, including the designed 2.5 mm inset. A separate interior check casts rays from the collar through both straps at multiple phases of all 11 presets. Among 18,291 rays that met shoulder triangles, the smallest radial clearance was 0.47 mm and the median was 3.83 mm. The sample excludes the head and the two end seams.
+- The [timeline test](../web/test/lab.test.mjs) compares jumps to earlier and later samples with uninterrupted playback. It checks the tissue, arm contact, cloth and graph history. The [skin test](../web/test/skin.test.mjs) checks area under rigid motion, stretch, compression and a texture seam. The area map measures the displayed surface, including joint blending and skin deformation.
 
 ## The Satin reach
 
@@ -57,7 +64,7 @@ The garments use a 15 × 7 elastic grid in Rust. A 75-column front panel interpo
 
 ### Skin and lighting
 
-The [surface shader](../web/skin.js) uses one skin material from face to feet. Pores, fine lines, roughness and pigment are defined in the rest coordinates of the 3D mesh. The [normals](../web/normals.js) follow the posed triangles across UV seams. Facial controls change the geometry of the lids, mouth and cheeks. No projected portrait is involved. The original atlas supplies the hair colour and the painted study mode.
+The [surface shader](../web/skin.js) uses one skin material from face to feet. Pores, fine lines, roughness and pigment are defined in the rest coordinates of the 3D mesh. The [normals](../web/normals.js) follow the posed triangles across UV seams. Facial controls change the geometry of the lids, mouth and cheeks. The 3D head uses procedural details with no projected portrait. The original atlas supplies the base hair colour and the painted study mode. Fine hair follows the head, while the lashes follow the eyelid pose. Shadows at the hands and feet use the positions of the moving mesh.
 
 The [screen-space diffusion pass](../web/diffusion.js) spreads diffuse illumination at several distances, with a wider profile in red. A depth check limits bleeding between surfaces. It preserves the specular reflection at the native render resolution and skips mesh views, study materials and viewports under 240 physical pixels high. This approximates subsurface scattering using visible surfaces. Light travelling through hidden geometry is outside the model.
 

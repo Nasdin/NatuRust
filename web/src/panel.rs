@@ -5,7 +5,7 @@
 use super::PAIR;
 use naturust::{Drive, Frame, Vec3};
 use naturust_film::elastic::{Face, Hinge, add, contact, sub};
-use std::{array::from_fn, collections::BTreeMap};
+use std::{array::from_fn, collections::BTreeMap, rc::Rc};
 
 const WIDTH: usize = 15;
 const HEIGHT: usize = 7;
@@ -153,8 +153,10 @@ impl Sheet {
     }
 }
 
+#[derive(Clone)]
 pub(super) struct Panel {
-    sheet: Sheet,
+    // Checkpoints share the unchanging pattern and its bending constraints.
+    sheet: Rc<Sheet>,
     position: Field,
     velocity: Field,
     rate: [Vec3; 2],
@@ -164,7 +166,7 @@ pub(super) struct Panel {
 impl Panel {
     pub(super) fn new() -> Self {
         Self {
-            sheet: Sheet::new(),
+            sheet: Rc::new(Sheet::new()),
             position: ZERO,
             velocity: ZERO,
             rate: [[0.; 3]; 2],

@@ -2,6 +2,20 @@ import { Vector3 } from "three";
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
+// Offsets are in CSS pixels relative to the current panel's centre.
+// Preserve the point under the wheel or pinch, including a previous pan.
+export function zoomAt(view, factor, x = 0, y = 0, anchor = view) {
+  const zoom = clamp(anchor.zoom * factor, 0.57, 4);
+  const scale = zoom / anchor.zoom;
+  view.panX = x + (anchor.panX - x) * scale;
+  view.panY = y + (anchor.panY - y) * scale;
+  view.zoom = zoom;
+}
+function panelX(view, width, x) {
+  const split = view.athlete && view.settings?.mode === "split";
+  return x - width * (split ? (x < width / 2 ? 0.25 : 0.75) : 0.5);
+}
+
 // Capture each hand independently. A second finger can hold the other side.
 // Two fingers away from a contact point act as a camera gesture.
 export function attachHands(view) {
@@ -123,9 +137,9 @@ export function attachHands(view) {
       dy = y - hand.y0;
     if (pair) {
       const c = cameraGesture();
-      view.zoom = (pair.zoom * c.d) / pair.d;
-      view.panX = pair.panX + c.x - pair.x;
-      view.panY = pair.panY + c.y - pair.y;
+      zoomAt(view, c.d / pair.d, panelX(view, rect.width, pair.x), pair.y - rect.height / 2, pair);
+      view.panX += c.x - pair.x;
+      view.panY += c.y - pair.y;
     } else if (hand.kind === "contact") press(hand, e);
     else if (hand.kind === "move") {
       const offset = local(dx, dy).add(hand.translation);
@@ -150,7 +164,14 @@ export function attachHands(view) {
     (e) => {
       if (e.ctrlKey || e.metaKey) return;
       e.preventDefault();
-      view.zoom *= Math.exp(-e.deltaY * 0.001);
+      const rect = el.getBoundingClientRect();
+      if (!view.settings) return;
+      zoomAt(
+        view,
+        Math.exp(-e.deltaY * 0.001),
+        panelX(view, rect.width, e.clientX - rect.left),
+        e.clientY - rect.top - rect.height / 2,
+      );
     },
     { passive: false },
   );
@@ -159,8 +180,8 @@ export function attachHands(view) {
     else if (e.key === "ArrowRight") view.yaw += 0.1;
     else if (e.key === "ArrowUp") view.pitch -= 0.1;
     else if (e.key === "ArrowDown") view.pitch += 0.1;
-    else if (e.key === "+" || e.key === "=") view.zoom *= 1.1;
-    else if (e.key === "-") view.zoom /= 1.1;
+    else if (e.key === "+" || e.key === "=") zoomAt(view, 1.1);
+    else if (e.key === "-") zoomAt(view, 1 / 1.1);
     else if (["Home", "r", "R"].includes(e.key)) view.home();
     else if (["j", "J"].includes(e.key)) api.impulse(0);
     else if (["k", "K"].includes(e.key)) api.impulse(1);

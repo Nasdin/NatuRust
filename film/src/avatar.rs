@@ -5,6 +5,7 @@ use std::array::from_fn;
 /// The extra in-between size used by the character and film controls.
 pub const DEFAULT_VOLUME_ML: f64 = 750.;
 
+#[derive(Clone)]
 struct Upper {
     model: SwayModel,
     fraction: f64,
@@ -19,6 +20,7 @@ fn mix(a: &Frame, b: &Frame, t: f64) -> Frame {
 
 /// Both bounding fits see identical inputs, including pre-roll, tuning and reset.
 /// Blend their corresponding surface points, never their internal mode bases.
+#[derive(Clone)]
 pub struct AvatarModel {
     lower: SwayModel,
     upper: Option<Box<Upper>>,

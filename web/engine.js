@@ -45,7 +45,18 @@ export class Engine {
     return new Engine(new WebAssembly.Instance(this.module), this.module);
   }
 
-  configure({ volume, condition, softness, damping, slack, lean = 0, tilt = 0, weightless = false }) {
+  configure({
+    volume,
+    condition,
+    softness,
+    damping,
+    slack,
+    lean = 0,
+    tilt = 0,
+    weightless = false,
+    arms,
+    follow,
+  }) {
     const index = conditions.indexOf(condition);
     // The only subject in this demo is the supplied adult mannequin.
     if (!this.wasm.configure(volume, index, softness, damping, 1)) {
@@ -53,8 +64,21 @@ export class Engine {
     }
     this.panelView = this.gapView = this.frameViews = undefined;
     if (slack != null) this.setDrape(slack);
+    this.armPose({ arms, follow });
     if (lean || tilt || weightless) this.pose({ lean, tilt, weightless });
     this.rest = [this.read(0, true).slice(), this.read(1, true).slice()];
+  }
+
+  restore(slot) {
+    if (!this.wasm.restore_checkpoint(slot)) return false;
+    // Restoring replaces the allocated cloth arrays even if the WASM
+    // memory buffer itself did not grow.
+    this.panelView = this.gapView = this.frameViews = undefined;
+    return true;
+  }
+
+  armPose({ arms = 24, follow = true }) {
+    if (!this.wasm.arm_pose(arms, follow)) throw new RangeError("Invalid arm spread");
   }
 
   pose({ lean, tilt, weightless }) {

@@ -1,9 +1,10 @@
 import { loadEngine, points, animationVolumes } from "./engine.js";
-import { attachPad } from "./hands.js";
+import { attachPad, zoomAt } from "./hands.js";
 import { study } from "./pattern.js";
 import { dress, exercise, labSettings } from "./lab-settings.js";
 import { Take } from "./take.js";
-import { Viewer, drawPlot, gapStats } from "./view.js";
+import { Viewer, drawPlot } from "./view.js";
+import { Timeline, appendSample } from "./timeline.js";
 import { attachStudio } from "./studio.js";
 import { attachFilm } from "./film.js";
 
@@ -12,7 +13,7 @@ const compact = matchMedia("(max-width: 640px)");
 const state = labSettings(location, compact.matches);
 const history = [];
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-let engine, viewer, studio, film, validation, validationLoad;
+let engine, timeline, viewer, studio, film, validation, validationLoad;
 async function openValidation() {
   if (validation) {
     validation.show();
@@ -40,7 +41,7 @@ let stepIndex = 0,
   debt = 0,
   previousTime = 0;
 let previousView, releasePad, take;
-const groups = ["motion", "speed", "mode", "condition", "outfit", "tab", "tool", "fabric"];
+const groups = ["motion", "speed", "mode", "condition", "outfit", "tab", "tool", "fabric", "metric"];
 const sliders = [
   "volume",
   "softness",
@@ -120,15 +121,27 @@ function updateButtons() {
   }
   for (const name of toggles) byId(name).checked = state[name];
   byId("motionMap").disabled = state.mode === "points" || viewer?.mode === "points";
+  const mapOn = state.motionMap && !byId("motionMap").disabled;
+  byId("mapMetric").hidden = !mapOn;
+  byId("mapHelp").textContent = !mapOn
+    ? "Pause and switch NeDO off to compare the same frame. Turn on Motion map to inspect the skin."
+    : state.metric === "area"
+      ? "Blue shows compression and orange shows stretch. The scale compares local surface area with the fitted pose."
+      : "Travel shows how far each point moves from the fitted pose before the skeleton rotates.";
   for (const name of ["point", "axis"]) byId(name).value = state[name];
   const table = [6, 10].includes(state.motion) && state.follow;
-  byId("satinTime").disabled = state.motion !== 10;
+  const slider = byId("motionTime");
+  const label = document.querySelector(`[data-motion="${state.motion}"]`).textContent.trim();
+  byId("motionLabel").textContent = label;
+  slider.setAttribute("aria-label", label + " motion frame");
+  slider.disabled = engine.wasm.clip_len(state.motion) < 2;
+  slider.max = Math.max(1, Math.ceil(engine.wasm.clip_len(state.motion) / frameStride()) - 1);
+  showTime();
   byId("stage").dataset.surface = state.mode;
   byId("stage").classList.toggle(
     "satin-camera",
     state.motion === 10 && state.frame === "beauty" && state.follow && state.mode !== "points",
   );
-  if (state.motion !== 10) showTime(0);
   byId("frame").querySelector('[value="table"]').disabled = !table;
   if (!table && state.frame === "table") state.frame = "portrait";
   for (const name of ["frame", "outfit", "graph"]) byId(name).value = state[name];
@@ -173,49 +186,43 @@ function advance(dt, hold = false) {
     playbackTime += dt;
   }
   elapsed += dt;
-  history.push({ t: elapsed, gap: gapStats(engine.gaps), xyz: engine.moved.map((v) => v.slice()) });
-  while (history.length && history[0].t < elapsed - 3) history.shift();
+  appendSample(engine, history, elapsed);
 }
 
-function restart(warmup = false, index = 0) {
+function restart(index = 0) {
   previousView = null;
   viewer.cancelHands();
   releasePad?.();
-  engine.wasm.reset();
-  stepIndex = 0;
-  elapsed = 0;
   debt = 0;
-  history.length = 0;
-  const dt = engine.wasm.interval(state.motion);
-  // Fill the graph with real pre-roll samples. Display time starts at zero.
-  const n = engine.wasm.clip_len(state.motion);
-  const pre = warmup ? Math.ceil(3.6 / dt / n) * n + 1 : 1;
-  elapsed = -pre * dt;
-  // Only the last three seconds are plotted. Advance older warmup samples
-  // without copying two displacement buffers per step.
-  const skip = Math.max(0, pre + index - Math.ceil(3 / dt) - 1);
-  for (; stepIndex < skip; stepIndex++) engine.advance(state.motion, stepIndex);
-  elapsed += skip * dt;
-  for (let i = skip; i < pre + index; i++) advance(dt);
-  playbackTime = elapsed = index * dt;
+  const frame = timeline.seek(state, index, history);
+  stepIndex = frame.step;
+  playbackTime = elapsed = frame.time;
   previousTime = performance.now();
 }
 
-function showTime(frame) {
-  const slider = byId("satinTime");
+// The 24 fps Satin study has five solver steps per authored frame.
+// The other clips expose their native samples, including the short run.
+function frameStride() {
+  return state.motion === 10 ? 5 : 1;
+}
+function showTime() {
+  const slider = byId("motionTime");
+  const n = engine.wasm.clip_len(state.motion);
+  const dt = engine.wasm.interval(state.motion);
+  const frame = Math.floor((Math.max(0, stepIndex - 1) % n) / frameStride());
   slider.value = frame;
-  const stamp = (frame / 24).toFixed(1);
-  slider.setAttribute("aria-valuetext", stamp + " seconds");
+  const stamp = (frame * frameStride() * dt).toFixed(2);
+  const duration = Number((n * dt).toFixed(2));
+  slider.setAttribute("aria-valuetext", slider.disabled ? "Held pose" : stamp + " seconds");
   slider.style.setProperty("--progress", (100 * frame) / Number(slider.max) + "%");
-  byId("satinClock").value =
-    (slider.disabled ? "" : stamp + " / ") + engine.wasm.clip_len(10) / 120 + " s";
+  byId("motionClock").value = slider.disabled ? "Held pose" : stamp + " / " + duration + " s";
 }
 
 function configure(preserve = false) {
   const i = preserve ? Math.max(0, stepIndex - 1) % engine.wasm.clip_len(state.motion) : 0;
   engine.configure(state);
   viewer.setModel(state.volume);
-  restart(true, i);
+  restart(i);
 }
 
 function togglePlay() {
@@ -264,8 +271,8 @@ function draw(time) {
       return;
     }
     previousView = signature;
-    viewer.draw(state, history, stepIndex);
-    if (state.motion === 10) showTime(Math.floor(((stepIndex - 1) % engine.wasm.clip_len(10)) / 5));
+    viewer.draw(state, history, stepIndex, playbackTime);
+    showTime();
     if (take && viewer.athlete) {
       const remaining = take.capture(time, state, viewer);
       byId("recordTimer").textContent = "● REC  " + remaining.toFixed(1) + " s";
@@ -277,7 +284,7 @@ function draw(time) {
       }
     }
     drawPlot(byId("chart"), history, state.point, state.axis, state.graph === "gap");
-    const t = Math.floor(playbackTime * 100 + 1e-6);
+    const t = Math.round(playbackTime * 100);
     const pad = (x) => String(x).padStart(2, "0");
     byId("clock").textContent =
       pad(Math.floor(t / 6000)) + ":" + pad(Math.floor(t / 100) % 60) + "." + pad(t % 100);
@@ -317,8 +324,10 @@ function stopTake() {
   byId("captureTake").querySelector("span").textContent = "Record 5 s for MiniMax";
 }
 function setMotion(motion) {
+  const face = state.frame === "face";
   state.motion = motion;
   state.follow = true;
+  engine.armPose(state);
   state.lean = state.turn = state.tilt = 0;
   state.weightless = false;
   engine.pose(state);
@@ -330,10 +339,14 @@ function setMotion(motion) {
     state.frame = "full";
     state.graph = "motion";
   } else if (state.frame === "full") state.frame = "portrait";
+  if (face) state.frame = "face";
   viewer.home();
   // Rest leaves the current displacement in place so it can decay.
-  if (motion === 3) stepIndex = 0;
-  else restart(true);
+  if (motion === 3) {
+    stepIndex = 0;
+    advance(engine.wasm.interval(motion));
+    playbackTime = 0;
+  } else restart();
 }
 
 function expandViewer(expand) {
@@ -347,9 +360,6 @@ function expandViewer(expand) {
   button.title = expand ? "Restore viewer" : "Expand viewer";
   button.setAttribute("aria-label", button.title);
   button.querySelector("use").setAttribute("href", expand ? "#i-collapse" : "#i-expand");
-  const scrub = byId("satinTime").parentElement;
-  if (expand && state.motion === 10) parent.querySelector(".transport").before(scrub);
-  else byId("motionPanel").prepend(scrub);
   previousView = null;
   viewer.cancelHands();
   if (expand) byId("scene").focus({ preventScroll: true });
@@ -358,16 +368,16 @@ function expandViewer(expand) {
 
 function bindLab() {
   byId("expand").onclick = () => expandViewer(!document.body.classList.contains("expanded"));
-  const scrub = byId("satinTime");
-  scrub.max = engine.wasm.clip_len(10) / 5 - 1;
+  const scrub = byId("motionTime");
   let seek;
   scrub.oninput = () => {
     const frame = Number(scrub.value);
+    const motion = state.motion;
     playing = false;
     cancelAnimationFrame(seek);
     seek = requestAnimationFrame(() => {
-      if (state.motion !== 10) return;
-      restart(true, frame * 5);
+      if (state.motion !== motion || scrub.disabled) return;
+      restart(frame * frameStride());
       updateButtons();
     });
   };
@@ -377,8 +387,8 @@ function bindLab() {
     ["squeeze", 1],
   ])
     byId(id).onclick = () => engine.wasm.impulse(index);
-  byId("zoomIn").onclick = () => (viewer.zoom *= 1.18);
-  byId("zoomOut").onclick = () => (viewer.zoom /= 1.18);
+  byId("zoomIn").onclick = () => zoomAt(viewer, 1.18);
+  byId("zoomOut").onclick = () => zoomAt(viewer, 1 / 1.18);
   byId("captureTake").onclick = async () => {
     if (take) {
       stopTake();
@@ -411,7 +421,7 @@ function bindLab() {
       if (state.motion !== 3) setMotion(3);
       [state.lean, state.turn, state.tilt] = poses[i];
       state.weightless = i === 5;
-      if (i > 1 && i < 5) state.frame = "close";
+      if (i > 1 && i < 5 && state.frame !== "face") state.frame = "close";
       engine.pose(state);
       updateButtons();
     };
@@ -442,6 +452,7 @@ function bindLab() {
       const v = Number(e.target.value);
       state[name] = name === "volume" ? animationVolumes[v] : v;
       if (name === "volume") configure(true);
+      else if (name === "arms") engine.armPose(state);
       else if (name === "slack") engine.setDrape(v);
       else if (name === "damping" || name === "softness") engine.tune(state);
       else if (["lean", "tilt"].includes(name)) engine.pose(state);
@@ -451,6 +462,7 @@ function bindLab() {
   for (const name of toggles)
     byId(name).onchange = (e) => {
       state[name] = e.target.checked;
+      if (name === "follow") engine.armPose(state);
       if (name === "markers" && state.markers) state.graph = "motion";
       updateButtons();
     };
@@ -466,7 +478,7 @@ function bindLab() {
     updateButtons();
   };
   byId("play").onclick = togglePlay;
-  byId("restart").onclick = () => restart(state.motion === 10);
+  byId("restart").onclick = () => restart();
   byId("fit").onclick = () => viewer.home();
   byId("csv").onclick = exportCsv;
   document.addEventListener("keydown", (e) => {
@@ -540,6 +552,7 @@ async function start() {
   guide.onclose = () => walkthrough.pause();
   for (const [index, label] of points.entries()) byId("point").add(new Option(label, index));
   engine = await loadEngine("./naturust.wasm");
+  timeline = new Timeline(engine);
   viewer = new Viewer(engine, (index) => {
     state.point = index;
     byId("point").value = index;

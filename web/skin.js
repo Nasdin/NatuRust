@@ -1,4 +1,5 @@
 import { transport } from "./diffusion.js";
+import { palmFunctions } from "./palm.js";
 import { features } from "./features.js";
 
 // All skin details live in millimetres on the rest surface. A single
@@ -6,9 +7,9 @@ import { features } from "./features.js";
 export const relief = `
   // Low-amplitude relief in object space. The smaller grain is added
   // to the normal below, only at resolutions that can display it.
-  if(nrForm<.5 && nrNet<.5 && nrBind.y>1010.) {
+  if(nrForm<.5 && nrNet<.5) {
     float lift=sin(dot(nrBind.xyz,vec3(.53,.86,-.47)))*sin(dot(nrBind.xyz,vec3(.84,-.25,.51)));
-    transformed+=normalize(objectNormal)*(.000042*lift);
+    transformed+=nrAxis*(.000037*lift);
   }
 `;
 
@@ -33,35 +34,48 @@ float nrNoise(vec3 p) {
   return mix(mix(v.x,v.y,u.x),mix(v.z,v.w,u.x),u.y)-.5;
 }
 ${features}
+${palmFunctions}
 ${transport}
-// An inexpensive screen-footprint filter suppresses aliasing as the
-// camera pulls back. The physical size of each layer is independent of zoom.
-float nrHeight(vec3 p, float footprint) {
-  float fine=1.-smoothstep(.27,.92,footprint);
-  float coarse=1.-smoothstep(.64,2.4,footprint);
-  float ridge=sin(p.y*2.3+p.x*.72+sin(.81*p.z)+nrNoise(p*.14)*4.);
-  float h=(nrNoise(p*.82)*.056+.007*ridge)*coarse;
-  if(fine>0.) h+=.063*fine*nrNoise(p*2.75);
-  return h;
+// Sample the same material on every chart, with the fitted rest normal
+// choosing the projections. Hardware mipmaps integrate subpixel features.
+uniform sampler2D nrField;
+vec4 nrTexel(vec3 p,vec3 w){
+  return texture2D(nrField,p.yz)*w.x+texture2D(nrField,p.zx)*w.y+texture2D(nrField,p.xy)*w.z;
 }
-vec3 nrFinish(inout vec3 surface,vec3 diffuse,vec3 N,vec3 broadN,vec3 V,vec3 direction,vec3 energy,float wet,float r) {
-  float NL=dot(N,direction);
-  float VN=clamp(dot(N,V),0.,1.);
-  // Approximate short-range diffusion with three wavelength-dependent
-  // wrap radii, plus warm transmitted light at grazing angles.
-  vec3 nl=mix(vec3(NL),vec3(dot(broadN,direction)),vec3(.94,.62,.36));
-  vec3 radius=vec3(.46,.252,.177);
-  vec3 wrap=clamp((nl+radius)/(1.+radius),0.,1.);
-  vec3 scattering=diffuse*wrap;
+// Isotropic GGX with correlated Smith visibility. The area-light variance
+// softens the reflected source, retaining its total energy. Incident light
+// already includes 1/pi so the distribution below omits the same factor.
+float nrGGX(float nh,float nv,float nl,float variance) {
+  float d=nh*nh*(variance-1.)+1.;
+  float gv=nl*sqrt(nv*nv*(1.-variance)+variance);
+  float gl=nv*sqrt(nl*nl*(1.-variance)+variance);
+  return variance*.5/max(.000001,d*d*(gv+gl));
+}
+vec3 nrFinish(inout vec3 surface,vec3 diffuse,vec3 N,vec3 broadN,vec3 V,vec3 direction,vec3 energy,
+    float wet,float r,float lightSize) {
+  float cosine=dot(N,direction);
+  float nl=max(cosine,0.);
+  float nv=clamp(dot(N,V),.018,1.);
   vec3 H=normalize(direction+V);
-  float NH=clamp(dot(N,H),0.,1.);
-  float edge=pow(1.-VN,3.);
-  float broad=.092*pow(NH,mix(56.,19.,r));
-  float glint=(.159+.54*wet)*pow(NH,mix(230.,68.,r));
-  vec3 spec=vec3(broad+glint)*(.82+.95*edge)*smoothstep(-.1,.24,NL);
-  vec3 back=diffuse*vec3(.29,.065,.043)*edge*max(-NL,0.);
-  surface+=spec*energy;
-  return (scattering+back)*energy;
+  float nh=clamp(dot(N,H),0.,1.);
+  float vh=clamp(dot(V,H),0.,1.);
+  float edge=pow(1.-nv,3.);
+  float width=r*r;
+  float alpha=width*width;
+  float broad=nrGGX(nh,nv,nl,alpha+lightSize);
+  float coat=nrGGX(nh,nv,nl,max(.002,.26*alpha)+lightSize*.53);
+  float reflectance=.027+.012*wet;
+  float fresnel=reflectance+(1.-reflectance)*pow(1.-vh,5.);
+  float shine=fresnel*nl*mix(broad,coat,.13+.41*wet);
+  float sheen=edge*(.028+.029*nrZonesV.z)*smoothstep(-.52,.25,cosine);
+  surface+=energy*(shine+sheen);
+  // Broad fields carry the red component further across the terminator.
+  vec3 n=mix(vec3(cosine),vec3(dot(broadN,direction)),vec3(.94,.66,.46));
+  vec3 radius=vec3(.31,.167,.092);
+  vec3 wrap=clamp((n+radius)/(1.+radius),0.,1.);
+  float through=pow(max(0.,dot(-direction,V)),3.)*max(0.,-cosine);
+  vec3 back=vec3(.45,.108,.046)*(edge*.48+nrZonesV.w)*through;
+  return diffuse*(wrap+back)*energy;
 }
 `;
 
@@ -77,13 +91,56 @@ export const skinColour = `
   float seam=nrBell((h-waist+28.)/1.25)+nrBell((h-leg-10.)/1.3);
   vec3 knit=vec3(.021,.027,.043)*(1.-.36*seam+.18*smoothstep(waist-28.,waist-26.,h));
   diffuseColor.rgb=mix(diffuseColor.rgb,knit,shorts);
-  float fine=1.-smoothstep(1.3,3.6,max(length(dFdx(p)),length(dFdy(p))));
-  float grain=nrNoise(p*.66);
-  float freckles=smoothstep(.292,.433,grain)*smoothstep(.111,.35,nrNoise(p*.19));
-  float tone=nrNoise(p*.044)*.043+nrNoise(p*.171)*.034+fine*grain*.038;
-  float blood=nrNoise(p*.023)+.41*nrNoise(p*.099);
-  vec3 complexion=vec3(.713,.445,.385)+vec3(tone,tone*.884,tone*.823)+vec3(.032,-.018,-.019)*blood;
-  complexion*=1.-vec3(.209,.34,.38)*fine*freckles;
+  float fp=max(length(dFdx(p)),length(dFdy(p)));
+  float fine=1.-smoothstep(.72,2.6,fp);
+  vec3 axes=nrBlend*nrBlend;
+  axes*=axes;
+  axes/=max(dot(axes,vec3(1.)),.0001);
+  float scatter=nrNoise(p*.036);
+  float blood=nrNoise(p*.017+19.)+.51*nrNoise(p*.105);
+  vec3 uvw=p*.0217+vec3(.15*scatter,.14*blood,.11*scatter);
+  vec4 pore=nrTexel(uvw,axes);
+  vec4 macula=nrTexel(p.zxy*.00632+vec3(.829,.37,.65),axes.zxy);
+  float exposed=nrZonesV.x,warm=nrZonesV.y,dry=nrZonesV.z;
+  float tone=.082*scatter+.064*nrNoise(p*.143)+.034*fine*nrNoise(p*.66);
+  float melanin=.166*(macula.g-.337)+(.321+.48*exposed)*(pore.g-.34);
+  float blush=warm+.24*(macula.b-.31)+.2*(pore.b-.31)+.55*blood;
+  vec3 complexion=vec3(.706,.438,.354);
+  complexion+=vec3(.029,.016,.01)*(1.-exposed);
+  complexion+=vec3(1.,.86,.76)*tone+vec3(.048,-.058,-.041)*blush;
+  complexion*=1.-vec3(.47,.79,.92)*(.153*exposed+melanin);
+  float spot=smoothstep(.395,.486,nrNoise(p*.32))*smoothstep(.14,.34,scatter);
+  complexion*=1.-vec3(.19,.33,.36)*spot*fine;
+  // Broad low-contrast vessels under the skin of the inner arm, neck,
+  // clavicle and ankle. Break up the paths in the unposed frame, not UVs.
+  float track=3.7*scatter+7.5*blood+1.4*sin(.066*h+p.x*.027);
+  float vein=nrBell((a-368.+.61*(h-912.)+track)/2.11)*arm*nrBell((h-983.)/113.);
+  vein+=.61*nrBell((a-54.+.27*(h-1312.)+track)/2.7)*nrBell((h-1289.)/85.)*trunk;
+  vein+=.63*nrBell((a-153.+.075*(h-130.)+track)/2.36)*nrBell((h-99.)/94.);
+  complexion*=1.-vec3(.061,.018,.006)*vein;
+  float furrow=sin(p.y*1.04+.39*p.x+.27*p.z+3.4*nrNoise(p*.096));
+  float relief=.194*(pore.r-.49)+.111*(macula.r-.49)+.052*nrNoise(p*.71)*fine+.132*vein;
+  relief+=.013*furrow*fine;
+  nrRoughness=clamp(.465+.17*dry+.11*(.49-pore.a)+.156*(.49-macula.a)+.087*scatter,.39,.74);
+  // Compression deepens transverse creases. The wavelength stays in
+  // resting millimetres. Tension smooths the same microrelief.
+  float pressure=smoothstep(.025,.275,-nrSoft.w);
+  float taut=smoothstep(.023,.29,nrSoft.w);
+  float insideArm=arm*smoothstep(-28.,9.,f);
+  float elbow=h-1097.-.44*(a-249.)-1.7*scatter;
+  float wrist=h-916.-.73*(a-380.)-1.25*scatter;
+  float knee=h-495.-.08*(a-111.)-1.63*scatter;
+  float elbowLine=nrBell(elbow/2.22)+.48*nrBell((elbow-6.35)/1.52);
+  float wristLine=nrBell(wrist/1.39)+.56*nrBell((wrist+4.5)/1.09);
+  float kneeLine=nrBell(knee/3.2)+.39*nrBell((knee-8.9)/2.1);
+  float foldLine=insideArm*(elbowLine+.51*wristLine)+kneeLine*(1.-smoothstep(-39.,-7.,f));
+  foldLine*=.17+.83*pressure;
+  float valleys=nrBell((abs(furrow)-.24)/.37)*fine;
+  relief*=1.+.51*pressure-.52*taut;
+  relief-=(.33+.64*fine)*foldLine+pressure*.091*valleys;
+  complexion*=1.-vec3(.126,.168,.165)*foldLine;
+  complexion+=vec3(.034,.029,.022)*taut-vec3(.012,.027,.023)*pressure;
+  nrRoughness+=.05*pressure-.045*taut;
   float navel=nrBell((h-1014.)/6.8)*nrBell(p.x/5.3)*smoothstep(78.,108.,f);
   complexion*=1.-.45*navel;
   nrRelief=-2.7*navel;
@@ -96,37 +153,43 @@ export const skinColour = `
   float depth=1.-smoothstep(117.,204.,nrSurface.z);
   float recess=depth*trunk*smoothstep(54.,96.,f)*(1.-smoothstep(1175.,1247.,h));
   occlusion=recess*nrBell(centre/29.)*(satin?.78:.31);
-  float collar=h-1306.-.143*a-5.2*sin((a-64.)*.032);
-  float bone=(nrBell((collar-4.)/6.4)-nrBell((collar+7.)/10.5))*smoothstep(11.,39.,a)*(1.-smoothstep(104.,147.,a));
-  nrRelief+=1.78*bone*smoothstep(-16.,26.,f);
+  float hollow=nrBell((h-1325.)/10.8)*nrBell((p.x-2.5)/18.)*smoothstep(-14.,28.,f);
+  complexion*=1.-.107*hollow;
+  float throatLine=h-1379.+.0018*a*a+1.35*scatter;
+  float rings=nrBell((throatLine-7.)/1.68)+.67*nrBell((throatLine+12.)/1.18);
+  nrRelief-=.187*rings*nrBell(a/46.)*smoothstep(-18.,16.,f);
   float throat=nrBell(a/86.)*smoothstep(1295.,1376.,h)*smoothstep(-18.,42.,f);
   float shadow=satin?.22*(1.-smoothstep(1144.,1238.,h))*smoothstep(32.,88.,f)*trunk:0.;
-  complexion*=(1.-.61*groove)*(1.-occlusion)*(1.-shadow)-.052*throat+.106*bone*smoothstep(-16.,26.,f);
+  complexion*=(1.-.61*groove)*(1.-occlusion)*(1.-shadow)-.058*throat;
   float fold=nrBell((a-133.)/28.)*nrBell((h-1210.)/50.)*smoothstep(12.,48.,f);
   float upper=nrBell((h-1253.)/45.)*nrBell((a-72.)/63.)*trunk;
   float axilla=nrBell((a-142.)/34.)*nrBell((h-1290.)/42.)*smoothstep(-16.,41.,f);
-  complexion*=1.-.14*fold+.045*upper-.19*axilla;
-  complexion+=vec3(.029,-.008,.004)*nrBell((h-1274.)/93.)*trunk;
+  complexion*=1.-.14*fold+.045*upper-.129*axilla;
+  complexion+=vec3(.016,-.005,.002)*nrBell((h-1274.)/93.)*trunk;
+  if(arm>.7 && h<929.)nrHand(p,complexion,nrWetness,nrRelief);
+  if(h<148.)nrFoot(p,complexion,nrWetness,nrRelief);
   vec3 pigment=complexion;
-  if(h>1425.) {
+  if(h>1400.) {
     float faceSkin;
-    pigment=nrFeatures(p,complexion,diffuseColor.rgb,faceSkin,nrWetness,nrRelief);
+    pigment=nrFeatures(p,complexion,diffuseColor.rgb,faceSkin,nrWetness,nrRelief,nrEye);
     skin=faceSkin;
     nrHead=1.;
   }
   diffuseColor.rgb=mix(diffuseColor.rgb,pigment,max(skin,nrHead));
   diffuseColor.rgb=mix(diffuseColor.rgb,cloth,coverage);
   skin*=1.-coverage;
-  nrRoughness=clamp(.45+.26*nrNoise(p*.24)+.28*nrNoise(p*.081)-.34*nrWetness,.13,.84);
+  nrRelief+=relief*(.75+.48*dry)*(1.-.94*nrWetness);
+  nrFuzz=1.+.53*(pore.a-.54)*(1.-nrWetness)*fine;
+  nrRoughness=clamp(nrRoughness-.236*nrWetness,.225,.78);
+  nrRoughness=mix(nrRoughness,max(.51,nrRoughness),smoothstep(.48,2.2,fp)*.56);
 `;
 
 export const skinNormal = `
-  vec3 broadNormal=normalize(nrSoft)*(gl_FrontFacing ? 1. : -1.);
-  normal=normalize(mix(baseNormal,broadNormal,.78));
+  vec3 broadNormal=normalize(nrSoft.xyz)*(gl_FrontFacing ? 1. : -1.);
+  normal=normalize(mix(baseNormal,broadNormal,.41));
   if(nrForm<.5 && nrNet<.5) {
     vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
-    float fp=max(length(dFdx(nrBody.xyz)),length(dFdy(nrBody.xyz)));
-    float bh=nrHeight(nrBody.xyz,fp)+nrRelief;
+    float bh=nrRelief;
     vec3 rx=cross(dy,normal),ry=cross(normal,dx);
     float det=dot(dx,rx);
     vec3 grad=sign(det)*(dFdx(bh)*rx+dFdy(bh)*ry);
@@ -136,12 +199,14 @@ export const skinNormal = `
 export const skinLight = `
   #if NUM_DIR_LIGHTS >= 3
   if(nrForm<.5 && nrNet<.5 && skin>.001){
-    vec3 view=normalize(vViewPosition);
+    vec3 view=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
     float wet=nrWetness;
     vec3 pigment=sqrt(max(diffuseColor.rgb,0.));
     vec3 color=pigment;
     vec3 surface=vec3(0.);
-    vec3 light=color*vec3(.224,.232,.275);
+    float up=dot(broadNormal,viewMatrix[1].xyz)*.5+.5;
+    vec3 ambient=mix(vec3(.15,.116,.112),vec3(.237,.268,.319),up);
+    vec3 light=color*ambient;
     vec3 keyFilter=vec3(1.);
     #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
       DirectionalLightShadow key=directionalLightShadows[0];
@@ -151,11 +216,11 @@ export const skinLight = `
       keyFilter+=vec3(.18,.08,.05)*(1.-keyFilter);
     #endif
     light+=nrFinish(surface,color,normal,broadNormal,view,directionalLights[0].direction,
-      directionalLights[0].color*.34*keyFilter,wet,nrRoughness);
+      directionalLights[0].color*.349*keyFilter,wet,nrRoughness,.011);
     light+=nrFinish(surface,color,normal,broadNormal,view,directionalLights[1].direction,
-      directionalLights[1].color*.156,wet,nrRoughness);
+      directionalLights[1].color*.165,wet,nrRoughness,.017);
     light+=nrFinish(surface,color,normal,broadNormal,view,directionalLights[2].direction,
-      directionalLights[2].color*.37,wet,nrRoughness);
+      directionalLights[2].color*.33,wet,nrRoughness,.029);
     if(nrPass==1.) {
       // Other opaque surfaces have alpha one. An empty background has
       // far-plane depth, so neither contributes to the diffusion profile.
@@ -166,18 +231,38 @@ export const skinLight = `
       float amount=smoothstep(.06,.4,pigment.r)*(1.-smoothstep(.35,.91,wet));
       light=mix(light,nrDiffuseLight(light,vViewPosition.z,broadNormal),amount);
     }
-    light=(light*pigment+surface*(1.-clamp(.83*groove+occlusion,0.,.97)))*1.067;
+    // Roughen glancing highlights with the skin's fine grain. Suppress
+    // reflected light in the deepest folds.
+    light=(light*pigment+surface*nrFuzz*(1.-clamp(.83*groove+occlusion,0.,.97)))*1.045;
+    if(nrEye.w>.001){
+      vec3 ray=reflect(-view,nrEye.xyz);
+      float keyLight=max(dot(ray,directionalLights[0].direction),0.);
+      float windowLight=max(dot(ray,directionalLights[2].direction),0.);
+      vec3 reflections=keyFilter*directionalLights[0].color*(.475*pow(keyLight,139.)+.049*pow(keyLight,24.));
+      reflections+=directionalLights[2].color*.481*pow(windowLight,114.);
+      vec3 sclera=diffuseColor.rgb*(vec3(.225,.24,.26)+keyFilter*directionalLights[0].color*.267*max(.16,dot(broadNormal,directionalLights[0].direction)));
+      light=mix(light,sclera+reflections,nrEye.w);
+    }
     light*=1.-.51*occlusion;
-    light/=1.+.13*max(light-.55,0.);
+    light/=1.+.29*max(light-.52,0.);
     outgoingLight=mix(outgoingLight,light,skin);
   }
   if(nrForm<.5 && nrNet<.5 && nrHead>0.){
     float lock=nrHead*(1.-skin)*(1.-smoothstep(.032,.145,diffuseColor.r));
-    float glancing=pow(1.-max(dot(normal,normalize(vViewPosition)),0.),3.);
+    vec3 gaze=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
+    float glancing=pow(1.-clamp(dot(normal,gaze),0.,1.),3.);
     float rim=max(dot(normal,directionalLights[1].direction),0.);
-    vec3 hair=vec3(.003,.008,.018)+diffuseColor.rgb*vec3(.65,.76,.96);
-    hair+=vec3(.031,.05,.082)*rim*(.25+glancing);
-    outgoingLight=mix(outgoingLight,hair,lock*.81);
+    float broad=dot(broadNormal,directionalLights[0].direction);
+    vec3 hair=diffuseColor.rgb*(.59+.45*max(.0,broad));
+    float theta=atan(nrBody.x-3.,h-1544.+.26*nrBody.z);
+    float comb=nrNoise(vec3(theta*78.+.031*nrBody.z,h*.029,nrBody.z*.044));
+    vec3 tangent=normalize(mat3(viewMatrix)*nrSkull*vec3(.44*sin(theta),.62*cos(theta),-1.));
+    vec3 halfway=normalize(gaze+directionalLights[0].direction);
+    float strand=nrBell((dot(halfway,tangent)+.23+.089*comb)/.205);
+    hair+=vec3(.011,.010,.011)*strand*(.54+.85*comb)*smoothstep(-.14,.65,broad);
+    hair+=vec3(.033,.039,.058)*rim*(.34+glancing)*(1.+comb*.65);
+    hair+=vec3(.032,.029,.025)*nrBell((broad-.85)/.134)*(.5+comb);
+    outgoingLight=mix(outgoingLight,hair,lock*.92);
   }
   #endif
 `;

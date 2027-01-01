@@ -53,7 +53,7 @@ The site serves its own copy of [Three.js](https://github.com/mrdoob/three.js) a
 
 ## Motion Lab figure
 
-The head, limbs, skeleton, walk and run cycles derive from [Woman Base Mesh by Grab3D](https://grab3d.com/models/characters/woman-base-character/), dedicated to the public domain under [CC0 1.0](https://grab3d.com/license/). NatuRust replaces the central torso with a 65-ring surface, fits it to the NatuPy landmarks, and adds garment meshes, materials, motion bindings and pose controls.
+The head, limbs, skeleton, walk and run cycles derive from [Woman Base Mesh by Grab3D](https://grab3d.com/models/characters/woman-base-character/), dedicated to the public domain under [CC0 1.0](https://grab3d.com/license/). NatuRust replaces the central torso with a 65-ring surface, fits it to the NatuPy landmarks, and adds garment meshes, materials, motion bindings and pose controls. The four compact [arm tracks](film/data/arms/) are derived from this CC0 rig and its animations with [the track packer](tools/pack_arms.mjs). The procedural hair and skin details are generated at runtime.
 
 ## AI-generated media
 

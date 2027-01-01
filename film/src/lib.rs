@@ -219,14 +219,11 @@ fn sampled_motion(
     fps: f64,
     models: &mut [AvatarModel; 2],
     samples: &[(Drive, f64)],
-    reaches: &[[Reach; 2]],
+    clip: Option<&Clip>,
     dt: f64,
     speed: f64,
 ) -> Result<Vec<[Frame; 2]>, Error> {
     if samples.is_empty() || !(0.001..=0.2).contains(&dt) || !(0.25..=1.).contains(&speed) {
-        return Err(Error::Signal);
-    }
-    if !reaches.is_empty() && reaches.len() != samples.len() {
         return Err(Error::Signal);
     }
     let mut tissue = Tissue::default();
@@ -236,16 +233,15 @@ fn sampled_motion(
             models[0].step(dt, drive, arm)?,
             models[1].step(dt, drive, arm)?,
         ];
-        if let Some(reach) = reaches.get(i) {
-            tissue.apply(dt, drive, reach, models, &mut body);
+        if let Some(reach) = clip.and_then(|c| c.reach(i)) {
+            tissue.apply(dt, drive, &reach, models, &mut body);
         }
         Ok(body)
     };
     // Match the 3D guide's pre-roll and sample phase, including slow motion.
-    for _ in 0..3 {
-        for i in 0..samples.len() {
-            step(i)?;
-        }
+    let warmup = clip.map_or(3 * samples.len(), Clip::warmup);
+    for i in 0..warmup {
+        step(i % samples.len())?;
     }
     let mut moved = Vec::with_capacity(count);
     let mut next = 0;
@@ -327,14 +323,14 @@ impl Film {
         let moved = match source {
             MotionSource::Tracked => tracked_motion(camera, &poses, fps, &mut models)?,
             MotionSource::Loop { samples, dt, speed } => {
-                sampled_motion(track.len(), fps, &mut models, samples, &[], dt, speed)?
+                sampled_motion(track.len(), fps, &mut models, samples, None, dt, speed)?
             }
             MotionSource::Performance { clip, speed } => sampled_motion(
                 track.len(),
                 fps,
                 &mut models,
                 &clip.samples,
-                &clip.reaches,
+                Some(clip),
                 clip.dt,
                 speed,
             )?,

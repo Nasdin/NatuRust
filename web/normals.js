@@ -1,7 +1,7 @@
 // The torso, face and limbs all deform. Transporting the rest normal by
 // a single joint misses a changing fold at an elbow or a moving eyelid.
 // Work on welded, posed triangles so UV chart splits do not split the light.
-import { DynamicDrawUsage, Float32BufferAttribute, Matrix4 } from "three";
+import { DynamicDrawUsage, Float32BufferAttribute, Int8BufferAttribute, Matrix4 } from "three";
 
 export function posedNormals(mesh) {
   const { geometry, skeleton } = mesh;
@@ -27,10 +27,28 @@ export function posedNormals(mesh) {
   const coords = new Float32Array(3 * slots.length);
   const n = new Float32Array(coords.length);
   const spread = new Float32Array(n.length);
-  const soft = new Float32BufferAttribute(3 * position.count, 3).setUsage(DynamicDrawUsage);
+  const soft = new Float32BufferAttribute(4 * position.count, 4).setUsage(DynamicDrawUsage);
+  // Sum incident triangle areas on the welded surface. The fourth channel
+  // is a bounded relative change (A-A0)/(A+A0), invariant to rigid motion.
+  const area = new Float32Array(slots.length);
+  const fitted = new Float32Array(slots.length);
   geometry.setAttribute("nrDiffuse", soft);
+  // The triplanar material axes only change when the fit changes, never
+  // with camera or joint rotation. Weld them by the same keys as the light.
+  const axis = new Int8BufferAttribute(position.count * 3, 3, true);
+  geometry.setAttribute("nrAxis", axis);
   const matrices = new Float64Array(skeleton.bones.length * 16);
   const matrix = new Matrix4();
+  // The GLB stores rest positions in metres under a centimetre armature.
+  // Measure the linear conversion once in the bind pose, before any clip
+  // can squash or stretch a joint. Both triangle areas must use one unit.
+  const bindTransform = mesh.matrixWorld
+    .clone()
+    .invert()
+    .multiply(skeleton.bones[0].matrixWorld)
+    .multiply(skeleton.boneInverses[0])
+    .multiply(mesh.bindMatrix);
+  const restUnits = 1 / Math.cbrt(Math.abs(bindTransform.determinant()));
   function pose() {
     for (let i = 0; i < skeleton.bones.length; i++) {
       matrix
@@ -56,15 +74,21 @@ export function posedNormals(mesh) {
         b += w * (matrices[o + 1] * x + matrices[o + 5] * y + matrices[o + 9] * z + matrices[o + 13]);
         c += w * (matrices[o + 2] * x + matrices[o + 6] * y + matrices[o + 10] * z + matrices[o + 14]);
       }
-      coords[3 * t] = a;
-      coords[3 * t + 1] = b;
-      coords[3 * t + 2] = c;
+      coords[3 * t] = a * restUnits;
+      coords[3 * t + 1] = b * restUnits;
+      coords[3 * t + 2] = c * restUnits;
     }
   }
 
-  return () => {
-    pose();
+  return (rest = false) => {
+    if (rest) {
+      for (let i = 0; i < slots.length; i++) {
+        const src = 3 * slots[i];
+        for (let j = 0; j < 3; j++) coords[3 * i + j] = p[src + j];
+      }
+    } else pose();
     n.fill(0);
+    area.fill(0);
     for (let i = 0; i < facets.length; i += 3) {
       const a = facets[i],
         b = facets[i + 1],
@@ -78,13 +102,16 @@ export function posedNormals(mesh) {
       const x = uy * vz - uz * vy,
         y = uz * vx - ux * vz,
         z = ux * vy - uy * vx;
+      const twice = Math.sqrt(x * x + y * y + z * z);
       for (let j = i; j < i + 3; j++) {
         const t = facets[j];
+        area[t / 3] += twice;
         n[t] += x;
         n[t + 1] += y;
         n[t + 2] += z;
       }
     }
+    if (rest) fitted.set(area);
     // Diffuse irradiance varies more slowly than the surface reflection.
     // Integrate across adjacent triangles, never across a gap between arms
     // or folds. Use the sharp and broad fields separately in the shader.
@@ -110,9 +137,14 @@ export function posedNormals(mesh) {
         c = spread[t + 2];
       const sharp = 1 / Math.max(1e-14, Math.sqrt(x * x + y * y + z * z));
       const broad = 1 / Math.max(1e-14, Math.sqrt(a * a + b * b + c * c));
-      soft.setXYZ(i, a * broad, b * broad, c * broad);
+      if (rest) axis.setXYZ(i, a * broad, b * broad, c * broad);
+      const now = area[t / 3],
+        neutral = fitted[t / 3];
+      const stretch = (now - neutral) / Math.max(1e-10, now + neutral);
+      soft.setXYZW(i, a * broad, b * broad, c * broad, stretch);
       normal.setXYZ(i, x * sharp, y * sharp, z * sharp);
     }
+    if (rest) axis.needsUpdate = true;
     soft.needsUpdate = normal.needsUpdate = true;
   };
 }

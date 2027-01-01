@@ -33,6 +33,31 @@ fn compression(reach: &Reach, rest: &Frame, raw: &Frame) -> f64 {
     amount
 }
 
+// Extremely soft fits can carry a fast landing beyond the upper anchor
+// or back through the rib cage. Limit the *combined* motion, including
+// the source trajectory, before the contact solve. Scale the entire cage
+// together. A separate clamp on each marker would shear adjacent cells.
+fn limit_travel(rest: &Frame, moved: &mut Frame) {
+    let height = (rest.0[0][1] - rest.0[14][1]).abs().max(0.035);
+    let depth = rest.0[14][2].abs().max(0.04);
+    let demand = moved
+        .0
+        .iter()
+        .map(|&[_, y, z]| (y / (0.82 * height)).powi(2) + (z.min(0.) / (0.43 * depth)).powi(2))
+        .fold(0., f64::max)
+        .sqrt();
+    // The slope is one at the start of the transition. Preserve small,
+    // unconstrained gestures exactly, then approach the travel limit.
+    const START: f64 = 0.72;
+    if demand > START {
+        let width = 1. - START;
+        let gain = (START + width * ((demand - START) / width).tanh()) / demand;
+        for value in moved.0.iter_mut().flatten() {
+            *value *= gain;
+        }
+    }
+}
+
 #[derive(Clone, Copy, Default)]
 struct Mode {
     value: Vec3,
@@ -54,13 +79,13 @@ impl Mode {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Side {
     mass: Mode,
     skin: Mode,
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Tissue {
     sides: [Side; 2],
     cells: Option<Box<[Cage; 2]>>,
@@ -73,7 +98,7 @@ impl Tissue {
         self.plane
     }
 
-    /// Resolve secondary deformation on the rigged reach only. The sampled
+    /// Resolve secondary deformation for any articulated arm pose. The sampled
     /// core response and the standing fit remain independent of this layer.
     pub fn apply(
         &mut self,
@@ -144,6 +169,7 @@ impl Tissue {
                     * 0.001;
             }
             cells[side].solve(rest, moved, state.mass.value, cfg.softness);
+            limit_travel(rest, moved);
         }
         // Both medial surfaces can travel sideways on a reach. Independently
         // clamping to the sternum opens a gap on the unloaded side. Bound the
@@ -234,6 +260,38 @@ mod tests {
         assert!(plane.abs() < 1e-7);
         for side in settled {
             assert!(side.as_slice().iter().all(|v| v.abs() < 1e-7));
+        }
+    }
+
+    #[test]
+    fn all_presets_share_the_cage_and_stay_within_the_fit_at_high_impacts() {
+        for preset in Preset::ALL {
+            let clip = Clip::new(preset);
+            for volume in [100., 750., 984.55] {
+                let mut pair = models(volume, "none");
+                let mut tissue = Tissue::default();
+                let mut different = false;
+                let mut neutral = true;
+                for (i, &(drive, arm)) in clip.samples.iter().enumerate() {
+                    let mut frame = from_fn(|s| pair[s].step(clip.dt, drive, arm).unwrap());
+                    let raw = frame;
+                    tissue.apply(clip.dt, drive, &clip.reach(i).unwrap(), &pair, &mut frame);
+                    for (side, values) in frame.iter().enumerate() {
+                        let rest = &pair[side].rest().0;
+                        let height = (rest[0][1] - rest[14][1]).abs();
+                        for (j, &[x, y, z]) in values.0.iter().enumerate() {
+                            assert!(x.is_finite() && y.is_finite() && z.is_finite());
+                            assert!(y.abs() <= height * 0.82 + 1e-10);
+                            assert!(z >= -rest[14][2] * 0.43 - 1e-10);
+                            different |= (y - raw[side].0[j][1]).abs() > 1e-6;
+                            neutral &= x.abs() + y.abs() + z.abs() < 1e-10;
+                        }
+                    }
+                }
+                assert_eq!(different, preset != Preset::Rest, "{preset:?}, {volume}");
+                assert_eq!(neutral, preset == Preset::Rest, "{preset:?}, {volume}");
+                assert!(clip.reach(clip.samples.len()).is_none());
+            }
         }
     }
 

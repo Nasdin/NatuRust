@@ -9,6 +9,7 @@ import { Engine, defaultFit } from "../engine.js";
 import { loadFigure } from "./figure.mjs";
 import { Paths } from "../stage.js";
 import { Take } from "../take.js";
+import { Timeline } from "../timeline.js";
 import { customizeKit } from "../kit.js";
 import { directions, references } from "../shots.js";
 
@@ -173,6 +174,119 @@ test("pose rotates gravity, drape reacts, and a weightless pose is orientation-i
   assert.equal(d.wasm.body_pose(3, 0), 0);
   assert.equal(d.wasm.drape(-1), 0);
   assert.equal(d.wasm.weightless(2), 0);
+});
+
+test("forward and reverse scrubs preserve exact tissue, arm, cloth and plot state after gestures and refits", () => {
+  const e = lab(),
+    w = e.wasm,
+    timeline = new Timeline(e);
+  const history = [];
+  const settings = { ...defaults, motion: 10 };
+  assert.equal(w.restore_checkpoint(0), 0);
+  assert.equal(w.save_checkpoint(64), 0);
+  assert.equal(w.save_checkpoint(2), 0);
+  assert.throws(() => timeline.seek(settings, w.clip_len(10), history), /frame/);
+  const snapshot = (engine) => ({
+    moved: engine.moved.map((x) => x.slice()),
+    panel: engine.panel.slice(),
+    gaps: engine.gaps.slice(),
+    contact: engine.contact,
+  });
+  for (const motion of [10, 0, 6, 3]) {
+    settings.motion = motion;
+    const count = w.clip_len(motion),
+      dt = w.interval(motion);
+    const check = [count - 1, Math.floor(count * 0.445), 0, Math.floor(count * 0.8)];
+    const straight = lab(settings),
+      expected = new Map(),
+      pre = w.warmup(motion);
+    for (let i = 0; i < pre + count; i++) {
+      straight.advance(motion, i);
+      if (check.includes(i - pre)) expected.set(i - pre, snapshot(straight));
+    }
+    for (const target of check) {
+      const pose = timeline.seek(settings, target, history);
+      assert.deepEqual(pose, { step: pre + target + 1, time: target * dt });
+      assert.deepEqual(snapshot(e), expected.get(target));
+      assert.deepEqual(history.at(-1).xyz, e.moved);
+      assert.ok(Math.abs(history[0].t - (pose.time - 3)) < dt + 1e-8);
+      assert.ok(timeline.rows.length <= 64);
+      assert.equal(w.impulse(0), 1);
+      run(e, 12, motion);
+    }
+    e.configure(settings);
+    assert.equal(w.restore_checkpoint(0), 0);
+    timeline.seek(settings, 0, history);
+    assert.deepEqual(snapshot(e), expected.get(0));
+  }
+  settings.motion = 10;
+  timeline.seek(settings, 397, history);
+  const first = snapshot(e);
+  settings.softness = 1.18;
+  settings.slack = 0.13;
+  e.tune(settings);
+  e.setDrape(settings.slack);
+  timeline.seek(settings, 397, history);
+  assert.notDeepEqual(first.panel, e.panel);
+  const second = lab(settings);
+  run(second, w.warmup(10) + 398, 10);
+  assert.deepEqual(snapshot(e), snapshot(second));
+  const oldAdvance = e.advance.bind(e);
+  let steps = 0;
+  e.advance = (...args) => {
+    steps++;
+    oldAdvance(...args);
+  };
+  timeline.seek({ ...settings, metric: "area", speed: 0.25 }, 380, history);
+  assert.ok(steps < 27);
+});
+
+test("changing arm spread wakes the held contact rig without advancing the clip", () => {
+  const e = lab(),
+    w = e.wasm;
+  const paths = new Paths(w);
+  run(e, 35, 0);
+  assert.equal(w.interacting(), 0);
+  e.armPose({ arms: 11, follow: false });
+  assert.equal(w.interacting(), 1);
+  const dt = w.interval(3);
+  for (let i = 0; i < 420; i++) e.hold(dt);
+  assert.equal(w.interacting(), 0);
+  e.armPose({ arms: 24, follow: true });
+  assert.equal(w.interacting(), 1);
+  const path = paths.at(0, 35).path;
+  e.hold(dt, path);
+  assert.ok(e.moved.every((side) => side.every(Number.isFinite)));
+  assert.equal(w.arm_pose(146, true), 0);
+});
+
+test("expression cues keep live, paused and recorded timing independent of the warmup and gait loop", () => {
+  const engine = lab(),
+    w = engine.wasm,
+    paths = new Paths(w);
+  for (let motion = 0; motion < 11; motion++) {
+    const dt = w.interval(motion);
+    const i = Math.round(1.27 / dt);
+    const live = paths.at(motion, w.warmup(motion) + i + 1, i * dt);
+    const guide = paths.at(motion, i + 1);
+    assert.deepEqual(live, guide);
+    assert.deepEqual(live, paths.at(motion, w.warmup(motion) + i + 1, i * dt));
+    if (motion === 10) assert.equal(guide.path.eyelid, w.sweep_pose(i, 9));
+    else if (motion === 3) assert.equal(guide.path.eyelid, 0);
+    else assert.ok(guide.path.eyelid > 0.99);
+  }
+  const settings = { ...defaults, motion: 0 };
+  const take = new Take(0, settings);
+  const viewer = { engine, scale: 1, yaw: 0, pitch: 0, panX: 0, panY: 0, zoom: 1 };
+  viewer.pose = paths.at(0, 211, 1.245);
+  take.capture(0, settings, viewer);
+  const start = viewer.pose.path.eyelid;
+  viewer.pose = paths.at(0, 217, 1.281);
+  take.capture(36, settings, viewer);
+  const end = viewer.pose.path.eyelid;
+  assert.notEqual(start, end);
+  assert.equal(take.at(0.018).step.path.eyelid, (start + end) * 0.5);
+  assert.ok(paths.at(0, 211 + w.clip_len(0), 1.245 + 2 / 3).path.eyelid < 0.1);
 });
 
 test("body gestures excite the fitted readouts while squeeze displaces both sides locally", () => {
@@ -452,7 +566,14 @@ test("the moving contact plane survives a recording, a deep grip and release", a
     const t = take.at(0.5);
     actor.update(t.moved, t.settings, t.step.path, t.step.phase, t.gaps, t.panel, t.contact);
     assert.deepEqual(position.array, held);
+    // Changing to Rest releases the arm load. The same two modes keep
+    // their momentum and settle, without teleporting the seam to zero.
+    const prior = e.contact.plane;
     e.advance(3, 0);
+    assert.ok(Math.abs(e.contact.plane - prior) < 0.003);
+    run(e, 1080);
+    assert.ok(Math.abs(e.contact.plane) < 1e-5);
+    e.wasm.reset();
     assert.equal(e.contact.plane, 0);
   }
   actor.dispose();

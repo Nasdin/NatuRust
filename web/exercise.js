@@ -153,7 +153,7 @@ class Limb {
 
 // The hand mesh has no finger joints. Rotate the whole palm so the
 // forefinger points forward and the palm faces the supporting surface.
-function palmDown(sign) {
+export function palmDown(sign) {
   const normal = vec(-sign, -0.23, -0.12).normalize();
   const level = q().setFromUnitVectors(normal, vec(0, -1, 0));
   const axis = vec(sign * 0.21, -1, 0.16).applyQuaternion(level);
@@ -341,6 +341,7 @@ export function platform() {
     new MeshStandardMaterial({ color: 0x34424d, roughness: 0.85 }),
   );
   side.scale.setScalar(1000);
+  side.receiveShadow = true;
   side.position.y = rootY - 13;
   group.add(side);
   const shadow = new Mesh(
@@ -352,7 +353,7 @@ export function platform() {
       vertexShader:
         "varying vec2 v; void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
       fragmentShader:
-        "uniform float strength; varying vec2 v; void main(){gl_FragColor=vec4(0.,.008,.019,.66*strength*pow(max(0.,1.-dot(v,v)),2.));}",
+        "uniform float strength; varying vec2 v; void main(){gl_FragColor=vec4(0.,.008,.019,.38*strength*pow(max(0.,1.-dot(v,v)),2.));}",
     }),
   );
   shadow.rotation.x = -Math.PI / 2;

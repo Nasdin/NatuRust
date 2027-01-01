@@ -2,20 +2,49 @@
 // and mouth deformations in portrait.js. No image is projected onto the face.
 // Only the scalp uses the hair colour in the character's original UV atlas.
 export const features = `
-vec3 nrFeatures(vec3 p, vec3 pigment, vec3 atlas, out float area, out float wet, out float relief) {
+uniform mat3 nrSkull;
+vec3 nrFeatures(vec3 p, vec3 pigment, vec3 atlas, out float area, out float wet, out float relief, out vec4 eye) {
   float x=p.x-3., a=abs(x), h=p.y;
   float front=smoothstep(39.,86.,p.z);
   float mask=front * (1.-smoothstep(59.,78.,a));
-  float hair=smoothstep(1530.,1590.,h)*(1.-smoothstep(.072,.28,atlas.r));
-  hair=max(hair,smoothstep(1480.,1547.,h)*(1.-smoothstep(-34.,6.,p.z)));
-  hair=max(hair,smoothstep(1470.,1525.,h)*smoothstep(52.,73.,a)*(1.-smoothstep(.061,.165,atlas.r)));
+  float dark=1.-smoothstep(.13,.34,atlas.r);
+  float hair=smoothstep(1530.,1582.,h)*dark;
+  float wispy=nrNoise(p*vec3(.84,.095,.33));
+  float napeEdge=h-1423.-.0156*a*a+3.45*wispy;
+  float nape=(1.-smoothstep(-42.,-16.,p.z))*smoothstep(-7.,4.,napeEdge);
+  hair=max(hair,nape*(.24+.76*dark));
+  hair=max(hair,smoothstep(-1.,11.,napeEdge)*(1.-smoothstep(-52.,-26.,p.z)));
+  hair=max(hair,smoothstep(1450.,1506.,h)*(1.-smoothstep(-42.,-17.,p.z)));
+  float side=smoothstep(51.,67.,a)*smoothstep(1470.,1515.,h);
+  hair=max(hair,side*dark);
+  // Two sculpted locks run in front of the ears. Their ends fall below
+  // the main hairline, into skin-coloured charts in the source atlas.
+  float curl=abs(p.z-18.-.04*(h-1502.)-1.6*wispy);
+  float lock=smoothstep(61.,68.,a)*(1.-smoothstep(3.,8.8,curl));
+  hair=max(hair,lock*smoothstep(x<0.?1475.:1487.,x<0.?1481.:1498.,h));
   float baby=nrNoise(p*vec3(.52,.11,.41));
   float root=h-1634.+.0057*a*a+2.1*baby;
   hair=max(hair,smoothstep(-14.,4.,root)*front);
+  float earX=a-(x<0.?0.:4.);
+  float auricle=smoothstep(60.,67.,earX)*smoothstep(-30.,-18.,p.z)*(1.-smoothstep(8.,13.,p.z));
+  auricle*=1.-smoothstep(1534.,1553.,h+1.3*wispy);
+  hair*=1.-auricle;
   area=1.-hair;
-  vec3 fibre=atlas*vec3(.14,.19,.26)+vec3(.004,.006,.012);
+  // Bundles sweep back towards the bun. Vary the spacing along each
+  // strand and filter the narrower lines when they become subpixel.
+  float streak=atan(x,h-1544.+.26*p.z)*81.+.041*p.z+.58*nrNoise(p*.055);
+  float comb=nrNoise(vec3(streak*.83,p.z*.026,h*.021));
+  float detail=1.-smoothstep(.15,1.3,fwidth(streak));
+  float fibreNoise=nrNoise(vec3(streak*3.79,p.z*.041,h*.028));
+  // Keep axial detail at the nape, where the direction of the part reverses.
+  float roots=mix(nrNoise(vec3(x*.48,h*.035,p.z*.058)),comb+.83*fibreNoise*detail,
+     smoothstep(1490.,1545.,h));
+  vec3 fibre=min(atlas,vec3(.11,.092,.078))*vec3(.163,.161,.155)+vec3(.005,.004,.007);
+  fibre*=1.+.636*roots;
   float temple=nrBell((a-76.)/14.)*nrBell((h-1517.)/29.);
   pigment+=vec3(.039,-.06,-.04)*temple;
+  float concha=nrBell((h-1517.)/12.6)*nrBell((p.z+8.)/7.8)*auricle;
+  pigment*=1.-vec3(.26,.41,.39)*concha;
   vec3 color=pigment;
   color*=1.-.23*nrBell((root+9.)/12.)-.055*nrBell((a-65.)/12.);
   float flush=nrBell((h-1513.)/19.)*nrBell((a-43.)/23.);
@@ -27,73 +56,100 @@ vec3 nrFeatures(vec3 p, vec3 pigment, vec3 atlas, out float area, out float wet,
   color*=1.-.16*philtrum-.073*nrBell((a-15.)/4.3)*nrBell((h-1510.)/18.1);
   color+=vec3(.046,.041,.038)*nrBell((a-6.1)/1.83)*nrBell((h-1485.)/6.);
   color*=1.-.18*nrBell((a-14.)/2.9)*nrBell((h-1498.)/7.);
-  // Measured on the rest surface, in mm. The moving lid occludes the
-  // cornea and eyelashes travel with the lid as the actor looks down.
-  float q=(a-32.)/17.3;
+  // Shape both lid margins independently. The opening masks a curved
+  // cornea, which has its own optical normal in the moving head frame.
+  float q=(a-32.)/16.75;
   float arch=max(0.,1.-q*q);
-  float v=h-1536.-q*.63;
-  float lid=smoothstep(.23,.918,nrLid);
-  float lower=-(4.55+.39*nrLookDown)*arch;
-  float upper=mix((5.64-4.44*nrLookDown)*arch,lower+.42*sin(q*3.14159),lid);
-  float rim=1.-smoothstep(.81,1.07,abs(q));
-  float pixel=max(.36,.55*fwidth(v));
+  float v=h-1536.4-q*1.47-.21*sign(x);
+  float lid=smoothstep(.16,.941,nrLid);
+  float lower=-(4.05+.47*nrLookDown)*arch*(1.+.12*q);
+  float upper=mix((5.21-4.28*nrLookDown)*arch*(1.-.19*q),lower+.32*sin(q*3.14159),lid);
+  float rim=1.-smoothstep(.86,1.04,abs(q));
+  float pixel=max(.34,.57*fwidth(v));
   float opening=smoothstep(lower-pixel,lower+pixel,v)*(1.-smoothstep(upper-pixel,upper+pixel,v));
-  opening*=rim*(1.-smoothstep(.83,.995,lid));
-  vec2 iris=vec2((q+.052-sign(x)*nrLookSide)*17.3,v+.06+3.36*nrLookDown);
+  opening*=rim*(1.-smoothstep(.79,.986,lid));
+  vec2 iris=vec2((q+.068-sign(x)*nrLookSide)*16.75,v-.77+3.54*nrLookDown);
+  iris*=.963;
   float r=length(iris);
-  vec3 irisDye=mix(vec3(.087,.038,.023),vec3(.014,.009,.012),smoothstep(3.1,5.65,r));
-  irisDye*=.85+.31*nrNoise(vec3(iris/max(1.,r)*17.,17.));
-  irisDye=mix(vec3(.005,.004,.008),irisDye,smoothstep(2.31,3.,r));
-  vec3 globe=mix(irisDye,vec3(.69,.52,.485)*(.29+.55*arch)*(1.-.35*nrLookDown),smoothstep(5.97,6.77,r));
-  globe*=.46+.54*smoothstep(0.,4.1,upper-v);
-  globe+=vec3(.57,.65,.7)*nrBell(length(iris-vec2(-1.8*sign(x),2.15))/.69);
-  globe+=vec3(.14,.18,.24)*nrBell(length(iris-vec2(2.63*sign(x),2.3))/1.1);
+  vec2 uv=iris/max(.01,r);
+  float ray=nrNoise(vec3(uv*14.1,r*.52))+.45*nrNoise(vec3(uv*31.,r*.89));
+  vec3 tea=vec3(.119,.061,.028)*(.74+.92*ray+.54*nrBell((r-3.4)/.73));
+  tea*=1.-.46*smoothstep(-.61,.51,uv.y);
+  vec3 irisDye=mix(tea,vec3(.012,.008,.009),smoothstep(3.87,5.89,r));
+  irisDye=mix(vec3(.004,.003,.005),irisDye,smoothstep(2.23,2.75,r+.111*ray));
+  vec3 sclera=mix(vec3(.654,.475,.424),vec3(.742,.697,.681),arch);
+  float water=nrBell((v-lower+.25)/.47)*rim*(1.-lid);
+  float inner=nrBell((q+.872)/.19)*nrBell(v/1.48);
+  float vessel=nrBell((v-1.7*nrNoise(vec3(q*6.,sign(x),0.)))/.49)*smoothstep(.51,.92,abs(q));
+  sclera*=1.-vec3(.049,.23,.2)*vessel;
+  vec3 globe=mix(irisDye,sclera*(.42+.57*arch),smoothstep(5.75-pixel*.56,6.12+pixel*.56,r));
+  globe=mix(globe,vec3(.53,.186,.146),.75*inner);
+  globe*=.36+.64*smoothstep(.19,4.31,upper-v);
+  globe*=.9+.1*smoothstep(.2,1.42,v-lower);
+  vec2 radial=vec2(iris.x*sign(x),iris.y)/10.12;
+  vec3 axis=vec3(radial,sqrt(max(.07,1.-dot(radial,radial))));
+  axis.xy+=vec2(.13*nrLookSide,-.28*nrLookDown);
+  eye=vec4(normalize(mat3(viewMatrix)*nrSkull*axis),opening*mask);
   float orbital=nrBell(q*.74)*nrBell((v-1.7)/12.2);
-  float crease=nrBell((v-upper-3.9)/1.15)*rim;
-  color*=1.-vec3(.23,.397,.407)*orbital-.096*crease-.14*rim*nrBell((v-lower+1.)/1.35);
-  color*=1.-.36*rim*nrBell((v-upper-.6)/2.53);
-  float lidFold=nrBell((v-upper-5.3)/4.61)*rim*lid;
-  color+=vec3(.09,.045,.033)*lidFold;
-  color+=vec3(.037,.021,.019)*rim*nrBell((v-lower+3.2)/1.65);
+  float crease=nrBell((v-upper-3.4-1.1*arch)/.84)*rim;
+  float socket=nrBell((v-7.-3.*arch)/5.)*nrBell(q);
+  float lowerLine=nrBell((v-lower+1.76)/1.17)*rim;
+  float trough=nrBell((v-lower+6.8)/2.4)*nrBell((q+.32)/.71);
+  color*=1.-vec3(.154,.29,.265)*orbital-.164*crease-.19*lowerLine-.135*socket-.084*trough;
+  color*=1.-.28*rim*nrBell((v-upper-.6)/1.98);
+  float lidFold=nrBell((v-upper-3.1)/3.5)*rim*lid;
+  color+=vec3(.104,.074,.066)*lidFold;
+  color+=vec3(.061,.046,.04)*rim*nrBell((v-lower+3.88)/1.64);
   color=mix(color,globe,opening);
-  float flick=smoothstep(.72,1.28,q);
-  float edge=v-upper-1.3*flick;
-  float fringe=smoothstep(-1.13,-.57,q)*(1.-smoothstep(.94,1.31,q));
-  float line=(.87+.39*q+lid*.29+.13*nrLookDown)*fringe;
+  color+=vec3(.19,.105,.084)*water;
+  float flick=smoothstep(.64,1.23,q);
+  float edge=v-upper-1.26*flick;
+  float fringe=smoothstep(-1.16,-.68,q)*(1.-smoothstep(.91,1.27,q));
+  float line=(.677+.241*q+lid*.14+.12*nrLookDown)*fringe;
   float lashes=(1.-smoothstep(line-pixel*.47,line+pixel,abs(edge)))*fringe;
-  float strands=nrBell((edge+.76+1.46*lid)/2.71)*fringe*smoothstep(-.86,.38,q);
-  lashes+=strands*(.55+.27*sin(121.*q-2.16*edge+sin(q*63.))+.49*nrNoise(p*.96));
-  color=mix(color,vec3(.025,.014,.019),clamp(lashes,0.,.96));
-  float brow=1557.9+2.15*sin((a-22.)*.087)-max(0.,a-44.)*.27+.39*sign(x);
-  float pluck=smoothstep(8.,22.,a)*(1.-smoothstep(45.,61.,a));
-  float wisps=nrNoise(vec3(a*.91-h*.39,h*.28,p.z*.14));
-  float shape=nrBell((h-brow+wisps*.8)/(2.71+1.51*pluck-.58*smoothstep(32.,54.,a)));
-  color=mix(color,vec3(.066,.038,.042),shape*pluck*(.89+.22*wisps));
-
-  float width=1.-smoothstep(11.,23.25,a);
+  float strands=nrBell((edge+.35+1.25*lid)/2.43)*fringe*smoothstep(-.91,.23,q);
+  float visible=1.-smoothstep(.49,1.36,pixel);
+  float hairlets=sin(121.*q+edge*(lid-.5)*3.3+sin(q*63.)+nrNoise(p*.39));
+  lashes+=strands*(.5+visible*(.31*hairlets+.42*nrNoise(p*.96)));
+  lashes+=.25*lowerLine*smoothstep(-.73,.84,q);
+  color=mix(color,vec3(.023,.012,.014),clamp(lashes,0.,.94));
+  float brow=1556.3+3.11*sin((a-22.)*.081)-max(0.,a-46.)*.303+.46*sign(x);
+  float pluck=smoothstep(9.,22.,a)*(1.-smoothstep(45.,61.,a));
+  float slope=.37+.76*smoothstep(16.,36.,a);
+  float wisps=nrNoise(vec3(a*1.85-(h-brow)*slope,h*.47,p.z*.26));
+  float shape=nrBell((h-brow+wisps*.96)/(2.15+2.06*pluck-1.61*smoothstep(32.,54.,a)));
+  float filaments=nrBell((h-brow)/5.03)*smoothstep(.07,.36,wisps)*visible;
+  color=mix(color,vec3(.054,.029,.026),clamp(pluck*(shape*(.904+wisps*.26)+.179*filaments),0.,.974));
+  float width=pow(max(.0,1.-pow(a/22.2,2.)),.92);
   float bow=nrBell((a-5.3)/3.65);
-  float curve=1467.9+.38*bow-.54*nrBell((a-12.)/5.);
+  float curve=1467.6+.54*bow-.58*nrBell((a-12.)/5.)+.27*sign(x)*smoothstep(0.,23.,a);
   float lipY=h-curve;
+  float fold=nrBell((a-21.7+.31*(h-1479.)+1.6*nrNoise(p*.084))/1.97)*nrBell((h-1482.)/17.);
+  float cheekLine=nrBell((q-1.13)/.35)*nrBell((v+1.+5.*(q-1.)+nrNoise(p*.37))/.63);
+  float fineLines=fold*(.45+.55*nrSmile)+cheekLine*(.24+.67*nrSmile);
+  color*=1.-vec3(.075,.109,.116)*fineLines;
   float part=smoothstep(.035,.78,nrMouth);
   float gap=3.79*part*nrBell(a/12.);
-  float top=(6.7+1.75*bow)*width;
-  float bottom=-9.88*width;
+  float top=(6.24+2.03*bow)*width;
+  float bottom=-9.35*width;
   float lipstick=smoothstep(bottom-1.4,bottom+1.25,lipY)*(1.-smoothstep(top-1.2,top+1.4,lipY));
   lipstick*=1.-smoothstep(17.8,24.6,a);
   float middle=nrBell((lipY+gap*.35)/(.92+gap))*(1.-smoothstep(12.,22.7,a));
-  vec3 lips=mix(vec3(.547,.141,.177),vec3(.759,.247,.283),smoothstep(-.2,4.2,-lipY));
-  lips*=.93+.13*nrNoise(p*vec3(.91,.24,.65));
+  vec3 lips=mix(vec3(.447,.098,.112),vec3(.733,.191,.196),smoothstep(-1.,4.2,-lipY));
+  float furrows=nrNoise(vec3(p.x*1.17-.02*x*lipY,lipY*.19,p.z*.34));
+  lips*=.94+.146*furrows-.17*smoothstep(13.,22.,a);
   color=mix(color,lips,.95*lipstick);
   color+=vec3(.17,.094,.097)*nrBell((lipY+5.7)/1.26)*nrBell((x+2.)/8.2)*lipstick;
   color=mix(color,vec3(.094,.014,.036),middle*(.64+.32*part));
   float teeth=nrBell((lipY-.85)/.89)*nrBell(a/10.2)*smoothstep(.4,.93,part);
   color=mix(color,vec3(.57,.404,.343),teeth*.82);
   color*=1.-.115*nrBell((lipY+10.)/3.15)*nrBell(a/15.);
-  wet=mask*clamp(1.12*opening+.83*lipstick*(1.-middle)+.51*nose+.24*nrBell(a/24.)*nrBell((h-1562.)/36.),0.,1.);
+  wet=mask*clamp(1.12*opening+.68*water+.65*lipstick*(1.-middle)+.31*nose+.14*nrBell(a/24.)*nrBell((h-1562.)/36.),0.,1.);
   // Small relief, in mm. Meso-scale skin texture is shared with the neck,
   // arms and torso. These folds add only the local lid and vermilion detail.
   relief=mask*(.76*rim*nrBell((v-upper-1.69)/3.25)-.29*crease+.83*opening*nrBell(r/5.7)+
-    .72*lipstick-.51*middle-.27*nostril+.56*nrBell((lipY+4.)/3.)*nrBell(a/10.)+.38*rim*nrBell((v-lower+1.65)/2.1));
+    (.68+.205*furrows)*lipstick-.56*middle-.31*nostril+.56*nrBell((lipY+4.)/3.)*nrBell(a/10.)+.23*rim*nrBell((v-lower+3.25)/2.1)-.14*lowerLine-.18*trough);
+  relief-=.52*concha+.22*fineLines*mask;
   return mix(mix(pigment,color,mask),fibre,hair);
 }
 `;

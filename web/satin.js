@@ -175,8 +175,13 @@ export class Cowl {
       const rib = Math.abs(angle - 0.0018 * dx);
       const drop = Math.exp(-((rib / 0.132) ** 2));
       const rim = collar * inside * slack;
+      // The rolled edge is on the bias. Tension pulls its sides up to
+      // the straps, while only the middle can fall far from the body.
+      const biasCut = smooth((rib - 0.046) / 0.32) * (1 - smooth((u - 0.44) / 0.35));
+      const seat = collar * biasCut;
       const y =
         height +
+        20 * seat +
         (oldY - height) * (1 - 0.6 * free) +
         (8 * (1 - v) + dy * 0.92) * free -
         rim * (4 + 4 * sag) * drop;
@@ -194,7 +199,7 @@ export class Cowl {
       const crest = mix(body.left, body.right, smooth(0.5 + theta * 1.5));
       const waist = smooth((v - 0.14) / 0.86);
       const bridge = mix(crest + 1 - 0.5 * Math.max(0, y - 1210), 136, waist) / Math.max(0.74, cos[k]);
-      const hold = smooth((0.51 - u) / 0.38) * slack;
+      const hold = smooth((0.51 - u) / 0.38) * slack * (1 - 0.84 * seat);
       const envelope = Math.max(contact[k], mix(contact[k], bridge, hold));
       const lift = (gaps?.[Math.floor(k / stride)] ?? 2) - 2;
       // Broad folds run across the neckline. Below the contact patch the
@@ -226,7 +231,9 @@ export class Cowl {
       r[k] = Math.max(
         contact[k],
         envelope +
-          fade * (folds + dz * 0.33 * loose + lift * 0.16 * (1 - v) ** 3 + rim * drop * (13 + 7 * sag)),
+          fade *
+            (folds + dz * 0.33 * loose + lift * 0.16 * (1 - v) ** 3 + rim * drop * (9 + 5 * sag)) *
+            (1 - 0.65 * seat),
       );
       positions[index + 1] = mix(oldY, y, fade) / 1000;
     }

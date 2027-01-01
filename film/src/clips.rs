@@ -65,7 +65,7 @@ pub fn gesture_pose(turn: bool, frame: usize) -> [f64; 6] {
 
 impl Clip {
     pub fn new(preset: Preset) -> Self {
-        match preset {
+        let mut clip = match preset {
             Preset::Run => Self::from_csv(
                 include_str!("../../validation/run_unseen.csv"),
                 (2.0 / 3.0) / 111.0,
@@ -78,21 +78,47 @@ impl Clip {
                 dt: 1.0 / 120.0,
             },
             _ => Self::gesture(preset),
+        };
+        let poses: Option<&[u8]> = match preset {
+            Preset::Run => Some(include_bytes!("../data/arms/run.i16")),
+            Preset::Walk => Some(include_bytes!("../data/arms/walk.i16")),
+            Preset::Wipe => Some(include_bytes!("../data/arms/wipe.i16")),
+            Preset::PushUp => Some(include_bytes!("../data/arms/pushup.i16")),
+            _ => None,
+        };
+        if let Some(data) = poses {
+            clip.reaches = crate::Reach::unpack(data, clip.samples.len());
         }
+        clip
     }
 
-    pub fn reach(&self, index: usize) -> Option<[crate::Reach; 2]> {
-        self.reaches.get(index).copied()
+    /// Arm segments in the moving thorax frame. IK and motion capture
+    /// override the spread slider wherever the skeleton controls the hands.
+    pub fn arms(&self, index: usize, spread: f64) -> Option<[crate::Reach; 2]> {
+        let (_, swing) = *self.samples.get(index)?;
+        Some(
+            self.reaches
+                .get(index)
+                .copied()
+                .unwrap_or_else(|| crate::Reach::spread(spread, swing)),
+        )
     }
+    pub fn reach(&self, index: usize) -> Option<[crate::Reach; 2]> {
+        self.arms(index, 24.)
+    }
+
+    /// Complete cycles up to at least 3.6 s, always ending at phase zero.
+    pub fn warmup(&self) -> usize {
+        let count = self.samples.len();
+        if count == 0 || !self.dt.is_finite() || self.dt <= 0. {
+            return 0;
+        }
+        let cycles = (3.6 / self.dt / count as f64).ceil() as usize;
+        cycles.saturating_mul(count)
+    }
+
     pub fn source(&self, speed: f64) -> MotionSource<'_> {
-        if !self.reaches.is_empty() {
-            return MotionSource::Performance { clip: self, speed };
-        }
-        MotionSource::Loop {
-            samples: &self.samples,
-            dt: self.dt,
-            speed,
-        }
+        MotionSource::Performance { clip: self, speed }
     }
 
     fn from_csv(text: &str, dt: f64) -> Self {

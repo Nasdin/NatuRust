@@ -166,6 +166,7 @@
                 <select id="frame" aria-label="Camera framing">
                   <option value="beauty">Close-up</option>
                   <option value="portrait">Portrait</option>
+                  <option value="face">Face</option>
                   <option value="table">Table view</option>
                   <option value="close">Torso</option>
                   <option value="full">Full body</option>
@@ -202,6 +203,11 @@
             </div>
           </div>
           <div id="figureError" class="alert" role="alert" hidden></div>
+          <div class="motion-strip">
+            <label for="motionTime" id="motionLabel">Satin</label>
+            <input type="range" id="motionTime" min="0" max="335" step="1" value="0" />
+            <output id="motionClock" for="motionTime">0.00 / 14 s</output>
+          </div>
           <div class="transport">
             <button id="play" class="circle" title="Play or pause (Space)" aria-label="Pause">
               <svg><use href="#i-pause" /></svg>
@@ -268,22 +274,10 @@
           ><button data-tab="touch" aria-controls="touchPanel">Touch</button>
         </div>
         <div class="control-panel" id="motionPanel">
-          <div class="satin-strip">
+          <div id="motions" class="choices motion-choices" role="group" aria-label="Motion">
             <button data-motion="10" aria-pressed="true">
               <svg><use href="#i-satin" /></svg>Satin
             </button>
-            <input
-              aria-label="Satin motion frame"
-              type="range"
-              id="satinTime"
-              min="0"
-              max="335"
-              step="1"
-              value="0"
-            />
-            <output id="satinClock" for="satinTime">0.0 / 14 s</output>
-          </div>
-          <div id="motions" class="choices motion-choices" role="group" aria-label="Motion">
             <button data-motion="6">
               <svg><use href="#i-wipe" /></svg>Wipe</button
             ><button data-motion="4">
@@ -294,16 +288,16 @@
               <svg><use href="#i-dance" /></svg>Dance</button
             ><button data-motion="1">
               <svg><use href="#i-bounce" /></svg>Bounce</button
-            ><button data-motion="0">
-              <svg><use href="#i-run" /></svg>Run</button
+            ><button data-motion="3">
+              <svg><use href="#i-rest" /></svg>Rest</button
             ><button data-motion="7">
               <svg><use href="#i-walk" /></svg>Walk</button
+            ><button data-motion="0">
+              <svg><use href="#i-run" /></svg>Run</button
             ><button data-motion="8">
               <svg><use href="#i-jump" /></svg>Jump</button
             ><button data-motion="9">
-              <svg><use href="#i-push" /></svg>Push-up</button
-            ><button data-motion="3">
-              <svg><use href="#i-rest" /></svg>Rest
+              <svg><use href="#i-push" /></svg>Push-up
             </button>
           </div>
           <label class="toggle"
@@ -335,9 +329,12 @@
               >Motion map<input type="checkbox" id="motionMap" aria-describedby="mapHelp" /><span></span
             ></label>
           </div>
+          <div id="mapMetric" class="choices" role="group" aria-label="Skin measurement" hidden>
+            <button data-metric="travel" aria-pressed="true">Travel · mm</button>
+            <button data-metric="area" aria-pressed="false">Area · %</button>
+          </div>
           <p id="mapHelp">
-            Pause and switch NeDO off to compare the same frame. The map shows how far the skin moves
-            from the fitted pose.
+            Pause and switch NeDO off to compare the same frame. Turn on Motion map to inspect the skin.
           </p>
         </div>
         <div class="control-panel" id="posePanel" hidden>
@@ -1035,25 +1032,30 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
       <h3>Explore the simulation</h3>
       <p>
         In Touch, press and drag either side. Hold both with two fingers to squeeze. Drag the body to
-        shake it or drag the background to orbit. Pinch or scroll to zoom. Use Shift-drag to pan. Expand
-        the viewer for more room and press Escape to return. With the canvas focused, use the arrow keys,
-        + and −, J for shake, K for squeeze and Space to pause.
+        shake it or drag the background to orbit. Pinch or scroll to zoom up to 4×. Shift-drag to pan.
+        Expand the viewer for more room and press Escape to return. With the canvas focused, use the
+        arrow keys, + and −, J for shake, K for squeeze and Space to pause.
       </p>
       <p>
-        Use the Satin timeline to pause at any of 336 frames. Choose Table view to see both hands. Split
-        shows the same motion on the garment mesh and the dressed figure. Trim gap reports the median
-        simulated edge offset at 15 centre and 60 side samples. Switch the plot to Displacement to follow
-        a point. N3 is the tip. CSV saves up to three seconds of history.
+        Scrub any moving preset to hold a pose. Rest holds a single pose. In Satin, use Table view to
+        follow both hands through 336 frames. Split shows the same motion on the garment mesh and the
+        dressed figure. Trim gap reports the median simulated edge offset at 15 centre and 60 side
+        samples. Switch the plot to Displacement to follow a point. N3 is the tip. CSV saves up to three
+        seconds of history.
       </p>
       <p>
         Start with Support set to None and Softness at 1.50. Try Run or Jump in the same outfit.
         Selecting Satin restores the dress. Mannequin shows the bare clay study. Tape adds two coloured
-        crosses at the N3 landmarks. Both use the same fitted surface.
+        crosses at the N3 landmarks. Both use the same fitted surface. Every motion drives the same body,
+        soft tissue and garment. Choose Face to follow the head across motions. Open Studio lighting to
+        inspect the skin from head to toe.
       </p>
       <p>
-        In Fit, turn on Motion map. The colours show surface movement in millimetres before the skeleton
-        rotates. In Split, the right side keeps the dressed figure. NeDO toggles the learned correction
-        on top of the mechanical solver. The chart and CSV keep the underlying solver values.
+        In Fit, enable Motion map. Travel measures movement in millimetres before the skeleton rotates.
+        Area compares the posed skin with the fitted surface. Blue shows compression and orange shows
+        stretch. The colours reach full intensity at a 30% change. Split keeps the character on the
+        right. NeDO toggles the learned correction on top of the mechanical solver. The chart and CSV
+        keep the underlying solver values.
       </p>
       <h3>Make a video</h3>
       <p>

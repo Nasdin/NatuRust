@@ -30,6 +30,7 @@ const files = new Map([
   ["index.html", "index.html"],
   ["../assets/icon.svg", "icon.svg"],
   ["../assets/walkthrough.mp4", "walkthrough.mp4"],
+  ["../assets/skin.mp4", "skin.mp4"],
   ["../assets/walkthrough.vtt", "walkthrough.vtt"],
   ["../assets/walkthrough.jpg", "walkthrough.jpg"],
   ["media/athlete.glb", "athlete.glb"],

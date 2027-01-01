@@ -45,7 +45,7 @@ struct Grip {
     released: bool,
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(super) struct Interaction {
     body: Spring,
     target: Option<Vec3>,
@@ -68,7 +68,7 @@ fn gravity_change(pitch: f64, roll: f64) -> Vec3 {
     ]
 }
 impl Interaction {
-    fn wake(&mut self) {
+    pub(super) fn wake(&mut self) {
         self.awake = IDLE_AFTER;
     }
 

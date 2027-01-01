@@ -14,8 +14,12 @@ import {
   DynamicDrawUsage,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { skinZones } from "./dermis.js";
 import { Diffusion } from "./diffusion.js";
 import { clothing } from "./material.js";
+import { palmFrame } from "./palm.js";
+import { contactShadows } from "./contact-shadows.js";
+import { Fringe } from "./fringe.js";
 import { Portrait } from "./portrait.js";
 import { styles, study } from "./pattern.js";
 import { Skirt } from "./skirt.js";
@@ -28,7 +32,7 @@ import { BodyMotion } from "./body.js";
 import { Exercise } from "./exercise.js";
 import { asset } from "./assets.js";
 import { posedNormals } from "./normals.js";
-import { surfaceFit, SkinMotion } from "./surface.js";
+import { shapeCollar, surfaceFit, SkinMotion } from "./surface.js";
 
 const y0 = 1193,
   z0 = 35;
@@ -36,9 +40,20 @@ const axisZ = new Vector3(0, 0, 1);
 const axisX = new Vector3(1, 0, 0);
 const toRad = Math.PI / 180;
 
-export function lightStage(scene, renderer) {
+export function lightStage(scene, renderer, ground, actor) {
+  const contacts = contactShadows(ground, actor.mesh);
+  // Do not save a video or display an apparently working viewer if the
+  // GPU rejected the skin shader and only drew the clothing.
+  renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
+    console.error(
+      gl.getProgramInfoLog(program),
+      gl.getShaderInfoLog(vertex),
+      gl.getShaderInfoLog(fragment),
+    );
+    throw new Error("The 3D material could not load. Reload the page or try a browser with WebGL 2.");
+  };
   const key = new DirectionalLight(0xfff2e9, 2.46);
-  // A 1.3 m softbox field follows the character, even during an orbit.
+  // Keep shadow detail in close-ups. The full shot must include the feet.
   // Split view shares a single depth pass across both viewports.
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
@@ -64,7 +79,17 @@ export function lightStage(scene, renderer) {
   const fill = new DirectionalLight(0xe0eaff, 0.76);
   fill.position.set(230, 56, 195);
   scene.add(new HemisphereLight(0xfff8ef, 0xaba6bb, 1.86), key, rim, fill);
-  return (azimuth, elevation, focus) => {
+  const focus = new Vector3();
+  return (azimuth, elevation, chest) => {
+    contacts();
+    const full = ground.group.visible && ground.side.visible;
+    const zoom = full ? 0.555 : 1;
+    if (key.shadow.camera.zoom !== zoom) {
+      key.shadow.camera.zoom = zoom;
+      key.shadow.camera.updateProjectionMatrix();
+    }
+    if (full) focus.set(0, -457, 0).applyQuaternion(ground.group.quaternion).add(ground.group.position);
+    else focus.copy(chest);
     const az = azimuth * toRad,
       el = elevation * toRad;
     key.target.position.copy(focus);
@@ -115,6 +140,11 @@ export class Athlete {
       .multiply(mesh.bindMatrix)
       .multiply(new Matrix4().makeScale(0.001, 0.001, 0.001).setPosition(0, y0 / 1000, z0 / 1000));
     this.chest = new Matrix4();
+    this.head = mesh.skeleton.getBoneByName("Head");
+    this.headBind = mesh.skeleton.boneInverses[mesh.skeleton.bones.indexOf(this.head)]
+      .clone()
+      .multiply(mesh.bindMatrix);
+    this.headPose = new Matrix4();
     const { position, skinWeight, skinIndex } = geometry.attributes;
     this.joints = skinIndex.array.slice();
     this.weights = skinWeight.array.slice();
@@ -130,8 +160,10 @@ export class Athlete {
       coordinates.push(1000 * position.getX(i), 1000 * position.getY(i), 1000 * position.getZ(i), w);
     }
     geometry.setAttribute("nrBind", new Float32BufferAttribute(coordinates, 4));
+    geometry.setAttribute("nrZones", skinZones(geometry.attributes.nrBind));
     geometry.setAttribute("nrLining", new Float32BufferAttribute(position.count * 2, 2));
     this.portrait = new Portrait(position.array);
+    this.fringe = new Fringe(mesh);
     this.armSurface = new ArmContact(mesh, this.trunk);
     this.original = position.array.slice();
     // The facial sculpt changes positions after the texture coordinates
@@ -140,7 +172,10 @@ export class Athlete {
     this.refreshNormals = posedNormals(mesh);
     this.tint = new Color("#167f86");
     this.diffusion = new Diffusion();
-    this.uniforms = clothing(mesh.material, this.tint, this.diffusion.uniforms);
+    this.uniforms = clothing(mesh.material, this.tint, {
+      ...this.diffusion.uniforms,
+      ...palmFrame(mesh),
+    });
     this.skirt = new Skirt(this.mesh, this.trunk, this.tint);
     this.skirt.castShadow = this.skirt.receiveShadow = true;
     this.group.add(this.skirt);
@@ -209,7 +244,9 @@ export class Athlete {
       for (let j = offset; j < offset + 4; j++) skinWeight.array[j] *= 1 - alpha;
       skinWeight.array[slot] += alpha;
     }
+    shapeCollar(pos, nrBind);
     this.base = pos.array.slice();
+    this.refreshNormals(true);
     this.shapeJoints = jointShape(this.mesh);
     const neutral = this.mesh.geometry.attributes.nrRest;
     neutral.array.set(this.base);
@@ -221,9 +258,10 @@ export class Athlete {
     pos.needsUpdate = true;
   }
 
-  surface(net, map = false) {
-    const layer = map ? 2 : net ? 1 : 0;
+  surface(net, map = false, metric = "travel") {
+    const layer = map ? (metric === "area" ? 3 : 2) : net ? 1 : 0;
     this.uniforms.nrNet.value = layer;
+    this.fringe.visible = !layer && !this.uniforms.nrForm.value;
     if (this.garment) {
       this.garment.grid.value = layer;
       this.garment.straps.surface(!!layer);
@@ -238,6 +276,7 @@ export class Athlete {
 
   dispose() {
     this.diffusion.dispose();
+    this.uniforms.nrField.value.dispose();
     this.garment?.dispose();
     this.group.removeFromParent();
     this.group.traverse((obj) => {
@@ -261,7 +300,7 @@ export class Athlete {
       this.mesh.geometry.attributes.position,
       this.base,
       moved,
-      pressing || motion === 10,
+      pressing || !!this.body,
       plane,
     );
     this.uniforms.nrPlane.value = 1000 * plane;
@@ -269,9 +308,7 @@ export class Athlete {
       this.mesh.geometry.attributes.position.array,
       this.base,
       this.uniforms,
-      follow ? motion : 3,
-      pose,
-      phase,
+      follow ? pose : {},
     );
     if (row) this.body.apply(positions, row);
     this.tint.set(fabric);
@@ -292,13 +329,22 @@ export class Athlete {
     // Both the shoulder wrap and the waist seam need this frame's bones.
     this.group.updateMatrixWorld(true);
     this.chest.multiplyMatrices(this.spine.matrixWorld, this.spineInverse);
-    const contact = follow && motion === 10 ? this.armSurface.update(this.chest) : null;
+    this.headPose.multiplyMatrices(this.head.matrixWorld, this.headBind);
+    if (clothed)
+      this.fringe.update(
+        this.mesh,
+        this.headPose,
+        this.uniforms.nrLid.value,
+        this.uniforms.nrLookDown.value,
+      );
+    this.uniforms.nrSkull.value.setFromMatrix4(this.headPose.extractRotation(this.headPose));
+    const contact = this.body ? this.armSurface.update(this.chest) : null;
     if (contact) {
       const attrs = this.mesh.geometry.attributes;
       for (const k of this.motion.vertices)
         if (this.trunk[k / 3] > 0.6) contact.constrain(attrs, k / 3, 7);
     }
-    if (motion === 10) this.pressure.solve(this.mesh.geometry.attributes.position.array);
+    if (this.body) this.pressure.solve(positions);
     this.refreshNormals();
     if (this.garment) {
       this.garment.mesh.visible = clothed;

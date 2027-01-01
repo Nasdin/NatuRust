@@ -99,15 +99,14 @@ impl Refinement {
             input: [[0.; 3]; INPUT],
         }
     }
-    fn refine(&mut self, rest: [&Frame; 2], satin: bool, drape: f64) -> f64 {
+    fn refine(&mut self, rest: [&Frame; 2], drape: f64) -> f64 {
         let mut samples = [Sample::default(); NODES];
         for (i, node) in samples[..REGIONS].iter_mut().enumerate() {
             node.gradient = self.regions[i].force(self.input[i]);
         }
         for (side, model) in rest.into_iter().enumerate() {
             let start = REGIONS + 19 * side;
-            // A normal fitted animation keeps a stiff attachment to
-            // NatuPy. Satin permits additional travel under arm contact.
+            // The same material and correction budget apply at every pose.
             let strain = Cage::new(model).residual(model, &self.input[start..start + 19]);
             for (i, &load) in strain.iter().enumerate() {
                 let n = &mut samples[start + i];
@@ -142,11 +141,7 @@ impl Refinement {
             let (stiffness, limit): (f64, f64) = if i < REGIONS {
                 (64., 0.0013)
             } else if i < SHEET {
-                if satin {
-                    (128., 0.002)
-                } else {
-                    (240., 0.00075)
-                }
+                (128., 0.002)
             } else {
                 (42., 0.003)
             };
@@ -181,7 +176,7 @@ pub extern "C" fn refine_buffer() -> *mut f64 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn refine(satin: bool, drape: f64) -> f64 {
+pub extern "C" fn refine(drape: f64) -> f64 {
     if !(0.0..=1.).contains(&drape) {
         return f64::NAN;
     }
@@ -196,7 +191,7 @@ pub extern "C" fn refine(satin: bool, drape: f64) -> f64 {
             {
                 return f64::NAN;
             }
-            s.refine([p.models[0].rest(), p.models[1].rest()], satin, drape)
+            s.refine([p.models[0].rest(), p.models[1].rest()], drape)
         })
     })
 }
@@ -227,7 +222,7 @@ mod tests {
         solver.input[REGIONS + 19 + 13] = [0.005, 0.003, 0.009];
         solver.input[SHEET + 7] = [0.002, 0.004, 0.014];
         let input = solver.input;
-        let reduction = solver.refine(rest, true, 1.);
+        let reduction = solver.refine(rest, 1.);
         assert!(reduction.is_finite() && reduction > 0.);
         let updated = solver.input;
         let mut maxima = [0_f64; 3];
@@ -253,20 +248,20 @@ mod tests {
         }
         // Repeated calls with the same shape have no display-rate history.
         solver.input = input;
-        assert_eq!(solver.refine(rest, true, 1.), reduction);
+        assert_eq!(solver.refine(rest, 1.), reduction);
         assert_eq!(solver.input, updated);
         solver.input = input;
-        solver.refine(rest, false, 0.);
+        solver.refine(rest, 0.);
         assert_eq!(&solver.input[SHEET..], &input[SHEET..]);
     }
     #[test]
     fn input_must_be_finite_and_bounded() {
         assert!(super::super::configure(750., 0, 1.5, 1., 1));
-        assert!(refine(true, 1.001).is_nan());
-        assert!(refine(true, f64::NAN).is_nan());
+        assert!(refine(1.001).is_nan());
+        assert!(refine(f64::NAN).is_nan());
         SOLVE.with_borrow_mut(|s| s.input[2][0] = f64::INFINITY);
-        assert!(refine(true, 1.).is_nan());
+        assert!(refine(1.).is_nan());
         SOLVE.with_borrow_mut(|s| s.input[2][0] = 0.);
-        assert!(refine(true, 1.).is_finite());
+        assert!(refine(1.).is_finite());
     }
 }

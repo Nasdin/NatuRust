@@ -2,7 +2,7 @@
 
 # NatuRust – NeDO
 
-**One character, from the skeleton to the folds of a satin dress.** Move the model, change the fit and watch the soft tissue and fabric respond at different speeds. Record five seconds of motion for a video model. The simulation runs in your browser.
+**One character, 11 poses and movements.** Scrub a landing, turn the camera and watch the skin stretch over the knee. Switch to a table wipe and follow the lag between the arm, soft tissue and satin. The simulation runs in your browser and can record five seconds of motion for a video model.
 
 [**Open Motion Lab**](https://nasdin.github.io/NatuRust/) · [**Watch the 78-second walkthrough**](https://nasdin.github.io/NatuRust/walkthrough.mp4) · [AI close-up](https://nasdin.github.io/NatuRust/?shot=silk&view=split#film) · [Video Studio](https://nasdin.github.io/NatuRust/#studio) · [ComfyUI kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip)
 
@@ -18,15 +18,16 @@ The recording is also in **Guide** inside the app. Jump to [the motion map](http
 2. Switch to **Torso**. Drag either side, hold both sides with two fingers, or press **Squeeze**. Try **Shake**, then **Rest**. Change the size per side and switch **Support** to compare the response.
 3. Try [Run](https://nasdin.github.io/NatuRust/?motion=run#lab), [Jump](https://nasdin.github.io/NatuRust/?motion=jump#lab) or [Push-up](https://nasdin.github.io/NatuRust/?motion=pushup#lab). **Pose** adjusts the torso. **Fit** controls softness, damping and drape. **CSV** downloads up to three seconds of point and gap history.
 
-| [Change size, drag and release](https://nasdin.github.io/NatuRust/?motion=rest&outfit=bra&frame=close&view=solid#lab) | [Watch the same body run, jump and do a push-up](https://nasdin.github.io/NatuRust/?motion=run&outfit=sports&view=split&map=1#lab) |
+| [Change size, drag and release](https://nasdin.github.io/NatuRust/?motion=rest&outfit=bra&frame=close&view=solid#lab) | [Watch the same body run, jump and do a push-up](https://nasdin.github.io/NatuRust/?motion=run&outfit=sports&view=split&map=area#lab) |
 | --- | --- |
-| [![Screen recording of the size control and a point being pressed and released](assets/touch.gif)](https://nasdin.github.io/NatuRust/?motion=rest&outfit=bra&frame=close&view=solid#lab) | [![Displacement map beside the dressed character in three exercises](assets/motion-map.gif)](https://nasdin.github.io/NatuRust/?motion=run&outfit=sports&view=split&map=1#lab) |
+| [![Screen recording of the size control and a point being pressed and released](assets/touch.gif)](https://nasdin.github.io/NatuRust/?motion=rest&outfit=bra&frame=close&view=solid#lab) | [![Skin compression and stretch beside the same character running, jumping and doing push-ups](assets/motion-map.gif)](https://nasdin.github.io/NatuRust/?motion=run&outfit=sports&view=split&map=area#lab) |
 
 | Control | What it does |
 | --- | --- |
 | Touch | Press and drag a surface point. Release to let it rebound. Drag the torso to move the whole body. |
-| Move · Orbit | Choose the drag action. Shift-drag to pan. Scroll or pinch to zoom. Reset the camera with Home. |
-| [Motion map](https://nasdin.github.io/NatuRust/?motion=satin&view=split&map=1#lab) | In **Fit**, turn on **Motion map**. Pause and switch **NeDO** off and on to isolate the learned correction. Blue through red shows skin displacement in millimetres before the bones rotate. |
+| Move · Orbit | Choose the drag action. Shift-drag to pan. Scroll or pinch to zoom up to 4× around a detail. Reset the camera with Home. |
+| [Travel in mm](https://nasdin.github.io/NatuRust/?motion=satin&view=split&map=1#lab) | In **Fit**, enable **Motion map**. Travel measures displacement from the fitted pose before skeletal rotation. Pause and switch NeDO off and on to compare the same frame. |
+| [Area change in %](https://nasdin.github.io/NatuRust/?motion=jump&view=split&outfit=sports&map=area#lab) | Blue shows where the skin compresses. Orange shows where it stretches. The scale saturates at ±30%. Look at the front and back of a bent knee. |
 | Outfit | Choose a loose satin dress, plunge bra, sports bra, bikini or fitted top. Each has its own neckline and straps. Keep the same outfit through a workout. Selecting Satin restores the dress. |
 | [Tape](https://nasdin.github.io/NatuRust/?outfit=tape&view=split&frame=close&motion=lean#lab) · [Mannequin](https://nasdin.github.io/NatuRust/?outfit=form&view=solid&frame=close&motion=rest#lab) | Inspect the fitted surface as a bare clay study. Tape places two small, coloured crosses at the N3 landmarks. It adds no lift or restraint. |
 | Keyboard | Focus the view. Use the arrow keys to orbit, + and − to zoom, J to shake, K to squeeze and Space to pause. |
@@ -35,9 +36,15 @@ Motion Lab opens on **Satin** with the satin dress. Motion Lab, Live Film and th
 
 **Satin** is a 14-second table wipe. The [visual reference](https://x.com/YishenBuilds/status/2138623095468589199) plays its last four seconds at half speed. The lab restores that section to real time. Scrub 336 frames at 24 fps while the solver runs at 120 Hz. All movement and shading come from the 3D character, numerical pose controls and live lighting.
 
-Try **Table** to see the working hand and the braced hand. Switch to **Close-up** to see how the motion travels through the upper arms, soft tissue and satin. Open **Studio lighting** and move the light to inspect the same skin material on the face, shoulders and limbs. [How the rig, clothing and skin work](docs/deformation.md) · [Shoulder and joint measurements](docs/validation.md#joint-shape-and-shoulder-checks)
+### The same avatar in every motion
 
-One skeleton and one mesh carry every pose. Try [Run in satin](https://nasdin.github.io/NatuRust/?motion=run&outfit=dress&view=split#lab) to see how the skirt clears a lifted knee, or [Jump with the map](https://nasdin.github.io/NatuRust/?motion=jump&map=1&view=split#lab) to see the limbs and torso settle after landing.
+Run, Bounce, Dance, Rest, Lean, Turn, Wipe, Walk, Jump, Push-up and Satin use one fitted skin, skeleton and Rust motion system. Scrub any moving preset. Rest holds the pose for touch tests. The same contact, tissue and cloth layers run in Motion Lab and in the clean 3D guide. [Run in satin](https://nasdin.github.io/NatuRust/?motion=run&outfit=dress&view=split#lab) to see the hem move over a lifted knee.
+
+[![A screen recording of the Face camera orbiting a walking character as the studio light changes](assets/skin.gif)](https://nasdin.github.io/NatuRust/skin.mp4)
+
+Try [Face camera on Walk](https://nasdin.github.io/NatuRust/?motion=walk&outfit=top&frame=face&view=solid#lab), then switch to Jump or Satin. The camera keeps the head in frame. Open **Studio lighting** and turn the light across the shoulders. Skin grain follows the fitted surface down to the hands and feet. Bending changes the creases and highlights. The renderer spreads diffuse light under the skin while keeping the eyes, hair and fabric sharp. This is a real-time CG character. Live Film works on the pixels of a supplied clip, and Validation tests the original motion predictor.
+
+[How the rig, skin and cloth work](docs/deformation.md) · [Shoulder and joint measurements](docs/validation.md#joint-shape-and-shoulder-checks)
 
 The solver has nine fitted sizes from 100 to 984.55 mL per side and four support conditions. The additional 750 mL animation setting interpolates the positions from the 743.54 and 859.93 mL fits. The original fit is based on finite element simulations of one body. NatuRust builds its own surface through the 19 published landmarks and their mirror points. [See how we test the fit](docs/validation.md#what-is-on-the-screen). The shape between those points, the skeleton, touch and the garment are animation extensions.
 

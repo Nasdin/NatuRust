@@ -464,7 +464,7 @@ test("film presets match the exact 3D guide samples and do not depend on seek or
     const dt = api.interval(motion);
     assert.ok(api.configure(400, 1, 1, 1, 1));
     assert.ok(api.film_fit_motion(24, 400, 1, 1, 1, motion, speed));
-    for (let j = 0; j < 3 * api.clip_len(motion); j++) assert.ok(api.play(motion, j));
+    for (let j = 0; j < api.warmup(motion); j++) assert.ok(api.play(motion, j));
     let index = 0;
     for (let i = 0; i < 36; i++) {
       const target = Math.floor(((i / 24) * speed) / dt);

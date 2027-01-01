@@ -6,6 +6,7 @@ use naturust::{Drive, Frame};
 
 pub const SAMPLES: usize = 75;
 
+#[derive(Clone)]
 pub(super) struct Neckline {
     pub(super) panel: Panel,
     slack: f64,

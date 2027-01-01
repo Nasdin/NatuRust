@@ -3,9 +3,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { Ray, Triangle, Vector3 } from "three";
+import { Line3, Ray, Triangle, Vector3 } from "three";
 import { Athlete } from "../athlete.js";
 import { Engine, conditions, animationVolumes, points } from "../engine.js";
+import { styles } from "../pattern.js";
 import { Paths } from "../stage.js";
 import { loadFigure } from "./figure.mjs";
 
@@ -412,6 +413,182 @@ function checkReach(a, path) {
     assert.ok(foot.distanceTo(leg.end.clone().add(new Vector3(0, 0, 84))) < 0.01, "Ankle drift");
   }
 }
+
+test("the full width of every strap remains sewn to the posed front and back", async (t) => {
+  const a = await actor(engine.wasm);
+  t.after(() => a.dispose());
+  const fit = {
+    ...settings,
+    ...unit,
+    softness: 1.5,
+    volume: 750,
+    condition: "none",
+    arms: 24,
+    slack: 1,
+  };
+  engine.configure(fit);
+  a.fit(engine.rest, fit.volume);
+  a.group.rotation.set(-0.23, 0.54, 0.1);
+  a.group.position.set(8, -40, 55);
+  let worst = 0,
+    samples = 0;
+  const seam = new Line3(),
+    needle = new Vector3(),
+    foot = new Vector3();
+  for (const motion of [3, 0, 9, 10]) {
+    const index = Math.floor(0.32 * engine.wasm.clip_len(motion));
+    engine.wasm.reset();
+    for (let n = 0; n <= index; n++) engine.advance(motion, n);
+    const { path, phase } = paths.at(motion, index + 1);
+    for (const outfit of styles) {
+      a.update(
+        engine.moved,
+        { ...fit, motion, outfit },
+        path,
+        phase,
+        engine.gaps,
+        engine.panel,
+        engine.contact,
+      );
+      a.group.updateMatrixWorld(true);
+      const { mesh, straps } = a.garment;
+      for (const { front, back, base } of straps.ribbons) {
+        for (const [anchor, start] of [
+          [front, base],
+          [back, base + 180],
+        ]) {
+          for (let j = 0; j < 5; j++) {
+            skinned(straps.mesh, start + j, needle);
+            let min = Infinity;
+            for (let k = -10; k < 10; k++) {
+              if (anchor + k * straps.stride < 0) continue;
+              skinned(mesh, anchor + k * straps.stride, seam.start);
+              skinned(mesh, anchor + (k + 1) * straps.stride, seam.end);
+              seam.closestPointToPoint(needle, true, foot);
+              min = Math.min(min, foot.distanceTo(needle));
+            }
+            assert.ok(
+              min < 2.51,
+              `${outfit}, motion ${motion}, stitch ${start + j} is ${min} mm from seam`,
+            );
+            worst = Math.max(worst, min);
+            samples++;
+          }
+        }
+      }
+    }
+  }
+  t.diagnostic(`${samples} stitches, largest distance ${worst.toFixed(4)} mm including 2.5 mm inset`);
+});
+
+// Ray-test the span as well as the seam. A ribbon with two perfect
+// attachments can still float above or intersect a moving shoulder.
+test("the five strap cuts follow the posed shoulders between their seams", async (t) => {
+  const a = await actor(engine.wasm);
+  t.after(() => a.dispose());
+  const fit = {
+    ...settings,
+    softness: 1.5,
+    damping: 1,
+    volume: 750,
+    arms: 24,
+    condition: "none",
+    slack: 1,
+  };
+  engine.configure(fit);
+  a.fit(engine.rest, fit.volume);
+  const {
+    index,
+    attributes: { nrBind },
+  } = a.mesh.geometry;
+  const vertices = new Array(nrBind.count);
+  for (let i = 0; i < nrBind.count; i++) {
+    const h = nrBind.getY(i);
+    // Exclude the chin and ears above the collar. In a low bend the
+    // same ray can leave the shoulder and then hit the tilted head.
+    if (h > 1160 && h < 1412) vertices[i] = new Vector3();
+  }
+  const triangles = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const p = vertices[index.getX(i)],
+      q = vertices[index.getX(i + 1)],
+      r = vertices[index.getX(i + 2)];
+    if (p && q && r) triangles.push(new Triangle(p, q, r));
+  }
+  const ray = new Ray(),
+    point = new Vector3(),
+    hit = new Vector3();
+  const gaps = [];
+  let attempted = 0;
+  for (let motion = 0; motion < 11; motion++) {
+    const n = engine.wasm.clip_len(motion),
+      pre = engine.wasm.warmup(motion);
+    engine.wasm.reset();
+    for (let j = 0; j < pre; j++) engine.advance(motion, j);
+    let tick = 0;
+    const phases = process.env.NATURUST_SWEEP && n > 1 ? [0.03, 0.19, 0.34, 0.48, 0.71, 0.92] : [0.27];
+    for (const f of phases) {
+      const k = Math.floor(f * n);
+      for (; tick <= k; tick++) engine.advance(motion, tick);
+      const { path, phase } = paths.at(motion, k + 1);
+      for (const outfit of styles) {
+        a.update(
+          engine.moved,
+          { ...fit, motion, outfit },
+          path,
+          phase,
+          engine.gaps,
+          engine.panel,
+          engine.contact,
+        );
+        a.group.updateMatrixWorld(true);
+        const inv = a.chest.clone().invert();
+        // Bin triangles in thorax coordinates. Each ray stays at constant X.
+        const bins = new Map();
+        const bin = (x) => Math.floor(x / 8);
+        vertices.forEach((v, i) => skinned(a.mesh, i, v).applyMatrix4(inv).add(origin));
+        for (const tri of triangles) {
+          const { a: p, b: q, c: r } = tri;
+          const right = bin(Math.max(p.x, q.x, r.x));
+          for (let j = bin(Math.min(p.x, q.x, r.x)); j <= right; j++) {
+            if (!bins.has(j)) bins.set(j, []);
+            bins.get(j).push(tri);
+          }
+        }
+        const { mesh, ribbons } = a.garment.straps;
+        for (const { base } of ribbons)
+          for (let row = 9; row <= 27; row += 2)
+            for (const side of [0, 2, 4]) {
+              skinned(mesh, base + 5 * row + side, point)
+                .applyMatrix4(inv)
+                .add(origin);
+              ray.origin.set(point.x, 1300, 0);
+              ray.direction.subVectors(point, ray.origin).normalize();
+              let radius = -Infinity;
+              attempted++;
+              for (const tri of bins.get(bin(point.x)) || []) {
+                if (ray.intersectTriangle(tri.a, tri.b, tri.c, false, hit))
+                  radius = Math.max(radius, hit.distanceTo(ray.origin));
+              }
+              if (!Number.isFinite(radius)) continue;
+              const gap = point.distanceTo(ray.origin) - radius;
+              assert.ok(
+                gap > 0,
+                `${outfit} penetrated the shoulder by ${-gap} mm at ${motion}/${k}, row ${row}`,
+              );
+              gaps.push(gap);
+            }
+      }
+    }
+  }
+  gaps.sort((a, b) => a - b);
+  const median = gaps[Math.floor(gaps.length / 2)];
+  assert.ok(gaps.length > 0.96 * attempted, `${gaps.length} of ${attempted} rays hit the shoulder`);
+  assert.ok(median < 4.9, `Median gap ${median} mm`);
+  t.diagnostic(
+    `${gaps.length} shoulder rays, minimum ${gaps[0].toFixed(2)} mm, median ${median.toFixed(2)} mm`,
+  );
+});
 
 test("Satin has a continuous waist and anchored straps throughout the reach", async () => {
   const a = await actor(engine.wasm);

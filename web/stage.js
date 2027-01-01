@@ -48,11 +48,23 @@ export class Paths {
     this.api = api;
     this.clips = new Map();
   }
-  at(motion, step) {
+  at(motion, step, seconds) {
     if (!this.clips.has(motion)) this.clips.set(motion, rigPath(this.api, motion));
     const loop = this.clips.get(motion);
     const i = Math.max(0, step - 1) % loop.length;
-    return { path: loop[i], phase: i / loop.length };
+    // The skeleton loops every stride. Expression time excludes solver
+    // warmup and can continue over multiple strides, even when recording.
+    const time = seconds ?? Math.max(0, step - 1) * this.api.interval(motion);
+    const cue = (k) => this.api.face_cue(motion, time, k);
+    const path = {
+      ...loop[i],
+      eyelid: cue(0),
+      jaw: cue(1),
+      smile: cue(2),
+      lookDown: cue(3),
+      lookSide: cue(4),
+    };
+    return { path, phase: i / loop.length };
   }
 }
 
@@ -72,7 +84,8 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
   const push = follow && motion === 9 && actor;
   const jump = follow && motion === 8 && actor;
   const full = actor && frame === "full",
-    portrait = actor && frame === "portrait";
+    portrait = actor && frame === "portrait",
+    face = actor && frame === "face";
   const wiping = follow && (motion === 6 || motion === 10) && actor;
   const satin = camera.isPerspectiveCamera;
   const counter = wiping && frame === "table";
@@ -87,15 +100,17 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
         : jump
           ? [1150, 2240]
           : [1120, 2050]
-      : counter
-        ? [835, 1195]
-        : portrait
-          ? [618, 965]
-          : satin
-            ? [404, 728]
-            : closeup
-              ? [486, 720]
-              : [560, 502];
+      : face
+        ? [428, 507]
+        : counter
+          ? [835, 1195]
+          : portrait
+            ? [618, 965]
+            : satin
+              ? [404, 728]
+              : closeup
+                ? [486, 720]
+                : [560, 502];
   const scale = Math.min(w / width, h / height) * view.zoom;
   if (satin) {
     const distance = 470;
@@ -108,15 +123,30 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
     camera.right = -camera.left;
     camera.top = h / (2 * scale);
     camera.bottom = -camera.top;
-    camera.position.z = 2850;
+    camera.position.set(0, 0, 2850);
   }
   camera.far = 5200;
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   const angle = new Quaternion().setFromEuler(
     new Euler(
-      view.pitch + (push ? 0.19 : counter ? 0.25 : full ? 0.11 : satin ? 0.139 : closeup ? 0.17 : 0),
-      view.yaw + (push ? 1.14 : 0),
+      view.pitch +
+        (face
+          ? push
+            ? -0.92
+            : 0
+          : push
+            ? 0.19
+            : counter
+              ? 0.25
+              : full
+                ? 0.11
+                : satin
+                  ? 0.139
+                  : closeup
+                    ? 0.17
+                    : 0),
+      view.yaw + (push ? (face ? 0.41 : 1.14) : 0),
       0,
       "XYZ",
     ),
@@ -169,5 +199,26 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
     ground.shadow.scale.set(push ? 412 : 365, push ? 1150 : 275, 1);
     ground.shadow.material.uniforms.strength.value = jump ? Math.max(0.2, 1 - path.lift / 200) : 1;
   }
-  return { scale, orientation, offset };
+  // The skull moves relative to the thorax. Sample its actual transform
+  // after posing, so a guide and a live orbit frame the same expression.
+  // Keep manual pan and body gestures independent of the camera target.
+  const aim = face
+    ? () => {
+        const head = vec(0.003, 1.54, 0.008)
+          .applyMatrix4(actor.headBind)
+          .applyMatrix4(actor.head.matrixWorld);
+        const gesture = vec(...body).applyQuaternion(orientation);
+        camera.position.x = head.x - view.panX / perMM - gesture.x;
+        // Project the far crown as well. Leave room for the bun as the head
+        // bows, easing through the point where it rises above the hairline.
+        const bun = vec(0.003, 1.663, -0.139)
+          .applyMatrix4(actor.headBind)
+          .applyMatrix4(actor.head.matrixWorld);
+        const excess = bun.y - head.y - 146;
+        const rise = 0.5 * (excess + Math.hypot(excess, 12));
+        camera.position.y = head.y - 76 + rise + view.panY / perMM - gesture.y;
+        camera.updateMatrixWorld();
+      }
+    : null;
+  return { scale, orientation, offset, aim };
 }

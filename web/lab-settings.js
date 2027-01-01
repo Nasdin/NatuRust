@@ -21,6 +21,7 @@ export function labSettings({ search = "", hash = "" } = {}, compact = false) {
     markers: false,
     nedo: true,
     motionMap: false,
+    metric: "travel",
     trails: false,
     graph: "gap",
     frame: "beauty",
@@ -28,8 +29,8 @@ export function labSettings({ search = "", hash = "" } = {}, compact = false) {
     outfit: "dress",
     fabric: "#95afcd",
     arms: 24,
-    lightDirection: -18,
-    elevation: 20,
+    lightDirection: -32,
+    elevation: 29,
     follow: true,
     pressure: 24,
     sensitivity: 1,
@@ -59,11 +60,12 @@ export function labSettings({ search = "", hash = "" } = {}, compact = false) {
     if (styles.includes(outfit) || study(outfit)) dress(state, outfit);
     const frame = query.get("frame");
     if (
-      ["beauty", "portrait", "close", "full"].includes(frame) ||
+      ["beauty", "portrait", "face", "close", "full"].includes(frame) ||
       (frame === "table" && [6, 10].includes(state.motion))
     )
       state.frame = frame;
-    state.motionMap = query.get("map") === "1";
+    state.motionMap = ["1", "area"].includes(query.get("map"));
+    if (query.get("map") === "area") state.metric = "area";
     state.nedo = query.get("nedo") !== "0";
     const mode = query.get("view");
     if (["solid", "mesh", "split", "points"].includes(mode)) state.mode = mode;

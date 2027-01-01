@@ -77,7 +77,7 @@ export class BodyMotion {
     this.ptr = api.refine_buffer();
     this.panel = new Float64Array(315);
   }
-  cycle(motion) {
+  cycle(motion, arms) {
     const { api, actor, paths, bones } = this;
     const n = api.clip_len(motion),
       duration = n * api.interval(motion);
@@ -97,7 +97,7 @@ export class BodyMotion {
         group.rotation.set(path.pitch, path.yaw, path.roll, "YXZ");
         group.position.set(path.x, path.y, path.z);
       }
-      if (!actor.exercise.apply(motion, phase, path)) actor.placeArms(path.arm, 24);
+      if (!actor.exercise.apply(motion, phase, path)) actor.placeArms(path.arm, arms);
       group.updateMatrixWorld(true);
       samples.push(
         bones.map(({ bone, local, bind }) => {
@@ -134,13 +134,16 @@ export class BodyMotion {
     }
     if (!api.motion_solve(dt)) throw new Error("Could not integrate the rig.");
     const field = new Float64Array(api.memory.buffer, address, count * stride).slice();
-    this.fields.set(motion, field);
+    // Only retain the latest arm spread for each motion. A slider drag
+    // must not cache a separate whole-body cycle for every degree.
+    this.fields.set(motion, { arms, field });
     return field;
   }
 
-  sample({ motion, follow, softness = 1.5 }, phase, response) {
+  sample({ motion, follow, softness = 1.5, arms = 24 }, phase, response) {
     const key = follow ? motion : 3;
-    const field = this.fields.get(key) || this.cycle(key);
+    const cached = this.fields.get(key);
+    const field = cached?.arms === arms ? cached.field : this.cycle(key, arms);
     const n = field.length / stride;
     const p = phase * n;
     const f = p - Math.floor(p);
@@ -178,7 +181,7 @@ export class BodyMotion {
     if (sheet) {
       for (let k = 0; k < panel.length; k++) x[stride + 114 + k] = panel[k] * 0.001;
     } else x.fill(0, stride + 114);
-    const work = api.refine(settings.motion === 10, sheet ? (settings.slack ?? 1) : 0);
+    const work = api.refine(sheet ? (settings.slack ?? 1) : 0);
     if (!Number.isFinite(work)) throw new Error("Invalid deformation input.");
     this.work = work;
     row.set(x.subarray(0, stride));

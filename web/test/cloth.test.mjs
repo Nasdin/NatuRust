@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { Box3, Euler, Vector3 } from "three";
 import { labSettings } from "../lab-settings.js";
+import { zoomAt } from "../hands.js";
 import { platform } from "../exercise.js";
 import { panelStrain } from "../satin.js";
 import { cameraState, Lenses, Paths, place } from "../stage.js";
@@ -95,4 +96,28 @@ test("panning a live camera and replaying a take keep the table and avatar toget
       assert.ok(live[key].distanceTo(take[key]) < 1e-7);
     }
   }
+});
+test("pinch and wheel zoom preserve the chosen point, including at 4x in a recording", () => {
+  const camera = new Lenses().orthographic;
+  const viewer = { panX: 13, panY: -81, zoom: 1, pitch: 0.03, yaw: 0.1, panInPixels: true };
+  const settings = { ...labSettings(), motion: 7, frame: "full" };
+  const { path } = paths.at(7, 14);
+  const draw = (v, w = 820, h = 440) => place(camera, null, w, h, settings, v, [0, 0, 0], path, true);
+  const x = -14,
+    y = 76;
+  const local = () =>
+    new Vector3((x - viewer.panX) / draw(viewer).scale, (y - viewer.panY) / draw(viewer).scale, 0);
+  const anchor = { ...viewer },
+    point = local();
+  for (const factor of [0.1, 1, 1.6, 2.4, 24]) {
+    zoomAt(viewer, factor, x, y, anchor);
+    assert.ok(local().distanceTo(point) < 1e-7);
+  }
+  assert.equal(viewer.zoom, 4);
+  assert.ok(viewer.panY < -450);
+  const live = draw(viewer);
+  const take = draw(cameraState({ ...viewer, scale: live.scale }), 576, 768);
+  assert.ok(live.offset.distanceTo(take.offset) < 1e-7);
+  zoomAt(viewer, 0.25, x, y);
+  assert.ok(local().distanceTo(point) < 1e-7);
 });

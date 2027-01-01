@@ -1,7 +1,14 @@
 // Short-range skin transport in view space. The first pass writes only
 // diffuse skin light to the marked pixels. Shading in the final pass keeps
 // specular reflections, lashes, makeup and fabric sharp at native resolution.
-import { DepthTexture, NearestFilter, Vector4, WebGLRenderTarget } from "three";
+import {
+  DepthTexture,
+  HalfFloatType,
+  NearestFilter,
+  UnsignedByteType,
+  Vector4,
+  WebGLRenderTarget,
+} from "three";
 
 export class Diffusion {
   uniforms = {
@@ -25,6 +32,9 @@ export class Diffusion {
       h = Math.max(1, Math.ceil(viewport.w * scale));
     if (!this.target) {
       this.target = new WebGLRenderTarget(w, h, {
+        // Preserve light above unit intensity until the surface reflection
+        // and exposure are applied. Retain the byte target on modest GPUs.
+        type: renderer.extensions.has("EXT_color_buffer_float") ? HalfFloatType : UnsignedByteType,
         depthTexture: new DepthTexture(w, h),
         minFilter: NearestFilter,
         magFilter: NearestFilter,

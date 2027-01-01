@@ -1,4 +1,4 @@
-//! Retarget the worktop path to the skinned avatar, in bind-space mm.
+//! Retarget motion to the skinned avatar, in bind-space mm.
 //! The solver and the renderer use the same arm segments for contact.
 //! The avatar has shorter arms than the generic WipeFrame skeleton.
 use crate::WipeFrame;
@@ -31,6 +31,72 @@ fn local_wrist(pose: &WipeFrame, side: usize) -> Vec3 {
 }
 
 impl Reach {
+    // See tools/pack_arms.mjs. These CC0 skeleton samples are relative to
+    // the moving thorax. Each signed coordinate uses units of 1/32 mm.
+    pub(super) fn unpack(data: &[u8], count: usize) -> Vec<[Self; 2]> {
+        assert_eq!(data.len(), count * 36);
+        data.as_chunks::<36>()
+            .0
+            .iter()
+            .map(|sample| {
+                from_fn(|side| {
+                    let joint = |j: usize| {
+                        from_fn(|k| {
+                            let i = side * 18 + j * 6 + k * 2;
+                            f64::from(i16::from_le_bytes([sample[i], sample[i + 1]])) / 32.
+                        })
+                    };
+                    Self {
+                        turn: 0.,
+                        rise: 0.,
+                        shoulder: joint(0),
+                        elbow: joint(1),
+                        wrist: joint(2),
+                    }
+                })
+            })
+            .collect()
+    }
+
+    /// The adjustable arm rig. Rotate the bind chain about its shoulder
+    /// in the same order as the two axes in Athlete.placeArms.
+    pub fn spread(degrees: f64, swing: f64) -> [Self; 2] {
+        from_fn(|side| {
+            let sign = 1. - 2. * side as f64;
+            let (shoulder, elbow, wrist) = if side == 0 {
+                (
+                    [177.223113, 114.54144, -94.523158],
+                    [253.340713, -95.680584, -98.487073],
+                    [383.817889, -276.903413, -42.937656],
+                )
+            } else {
+                (
+                    [-167.087481, 118.165473, -94.569444],
+                    [-261.321452, -99.291418, -94.721703],
+                    [-388.175619, -284.146569, -34.166086],
+                )
+            };
+            let (s, c) = (sign * (degrees - 27.).to_radians()).sin_cos();
+            let (a, b) = (-sign * swing * 0.39).sin_cos();
+            let rotate = |p: Vec3| {
+                let [x, y, z] = crate::elastic::sub(p, shoulder);
+                let up = s * x + c * y;
+                [
+                    shoulder[0] + c * x - s * y,
+                    shoulder[1] + b * up - a * z,
+                    shoulder[2] + a * up + b * z,
+                ]
+            };
+            Self {
+                turn: 0.,
+                rise: 0.,
+                shoulder,
+                elbow: rotate(elbow),
+                wrist: rotate(wrist),
+            }
+        })
+    }
+
     pub(super) fn solve(pose: &WipeFrame, side: usize) -> Self {
         let wrist = local_wrist(pose, side);
         // Clavicle pivot, offset to humeral head, upper and lower segment

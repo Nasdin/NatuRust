@@ -54,27 +54,17 @@ export class Portrait {
     }
   }
 
-  pose(out, base, uniforms, motion, path, phase) {
-    const satin = motion === 10;
-    const beat = (at, width) => bell((phase * 5 - at) / width);
-    const blink = [4, 5, 6].includes(motion) ? Math.max(beat(1.27, 0.091), beat(4.36, 0.091)) : 0;
-    const close = satin ? path.eyelid : Math.max(blink, motion === 6 ? 0.59 * beat(2.3, 1.9) : 0);
-    const smile = satin ? path.smile : 0.36;
-    const open = satin ? path.jaw : 0;
+  pose(out, base, uniforms, path) {
+    const { eyelid: close = 0, jaw: open = 0, smile = 0.36, lookDown = 0, lookSide = 0 } = path;
     uniforms.nrLid.value = close;
     uniforms.nrMouth.value = open;
     uniforms.nrSmile.value = smile;
-    // The upper lid rises with the gaze. Track the working hand in
-    // world space, independent of the orbit camera and light direction.
-    uniforms.nrLookDown.value = satin
-      ? 0.62 + 0.38 * smooth(path.headPitch / 0.42)
-      : motion === 6
-        ? 1
-        : 0;
+    uniforms.nrLookDown.value = lookDown;
+    // Follow the working hand on the two table gestures. Gaze stays in
+    // the head frame through camera changes, pauses and recorded takes.
     const hand = path.hands?.[0];
-    uniforms.nrLookSide.value = hand
-      ? Math.max(-0.24, Math.min(0.24, 0.00136 * (hand[0] - path.x) - 0.28 * (path.headYaw || 0)))
-      : 0;
+    const target = hand ? 0.00136 * (hand[0] - path.x) - 0.28 * (path.headYaw || 0) : lookSide;
+    uniforms.nrLookSide.value = Math.max(-0.24, Math.min(0.24, target));
     for (const [k, corner, lip, lid, cheek, brow] of this.controls) {
       out[k + 1] =
         base[k + 1] +

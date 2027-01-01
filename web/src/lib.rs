@@ -1,7 +1,8 @@
 //! Rust/WASM entry points for the browser rig. The host may write to
 //! film upload, motion and refinement scratch buffers. All remaining
-//! views are read-only and valid until reconfiguration or memory growth.
+//! views are read-only and valid until reconfiguration, checkpoint restore or memory growth.
 mod body;
+mod expression;
 mod film;
 mod interaction;
 mod neckline;
@@ -11,25 +12,39 @@ use naturust::{CONDITIONS, Config, Drive, Frame, Side};
 use naturust_film::{AvatarModel, Clip, Preset, Reach, Tissue, WipeFrame, rig_frame};
 use std::{cell::RefCell, ptr};
 
+#[derive(Clone)]
 struct Pair {
     models: [AvatarModel; 2],
     moved: [Frame; 2],
     interaction: interaction::Interaction,
     body: body::Response,
     tissue: Tissue,
-    reach: Option<[Reach; 2]>,
+    cue: Option<(usize, usize)>,
+    spread: f64,
+    follow: bool,
     neckline: Option<Box<neckline::Neckline>>,
 }
 
 impl Pair {
-    fn set_reach(&mut self, reach: Option<[Reach; 2]>) {
-        if self.reach.is_some() && reach.is_none() {
-            self.tissue = Tissue::default();
+    fn arms(&self, clip: &Clip, index: usize) -> Option<[Reach; 2]> {
+        if index >= clip.samples.len() {
+            return None;
         }
-        self.reach = reach;
+        if self.follow {
+            clip.arms(index, self.spread)
+        } else {
+            Some(Reach::spread(self.spread, 0.))
+        }
     }
 
-    fn step(&mut self, dt: f64, mut drive: Drive, arm: f64, hold: [f64; 2]) -> bool {
+    fn step(
+        &mut self,
+        dt: f64,
+        mut drive: Drive,
+        arm: f64,
+        hold: [f64; 2],
+        reach: Option<[Reach; 2]>,
+    ) -> bool {
         if !(0.0..=60.0).contains(&dt) || dt == 0. {
             return false;
         }
@@ -45,7 +60,7 @@ impl Pair {
                 }
             }
         }
-        if let Some(reach) = &self.reach {
+        if let Some(reach) = &reach {
             self.tissue
                 .apply(dt, drive, reach, &self.models, &mut self.moved);
         }
@@ -65,7 +80,7 @@ impl Pair {
         self.interaction.reset();
         self.body = body::Response::default();
         self.tissue = Tissue::default();
-        self.reach = None;
+        self.cue = None;
         if let Some(rim) = &mut self.neckline {
             rim.reset();
         }
@@ -74,6 +89,7 @@ impl Pair {
 
 thread_local! {
     static PAIR: RefCell<Option<Pair>> = const { RefCell::new(None) };
+    static CHECKPOINTS: RefCell<Vec<Pair>> = const { RefCell::new(Vec::new()) };
     static CLIPS: [Clip; Preset::ALL.len()] = Preset::ALL.map(Clip::new);
 }
 
@@ -159,13 +175,16 @@ pub extern "C" fn configure(
     let (Ok(left), Ok(right)) = (make(Side::Left), make(Side::Right)) else {
         return false;
     };
+    CHECKPOINTS.with_borrow_mut(Vec::clear);
     PAIR.set(Some(Pair {
         models: [left, right],
         moved: [Frame::default(); 2],
         interaction: interaction::Interaction::default(),
         body: body::Response::default(),
         tissue: Tissue::default(),
-        reach: None,
+        cue: None,
+        spread: 24.,
+        follow: true,
         neckline: None,
     }));
     true
@@ -189,6 +208,38 @@ pub extern "C" fn reset() {
             p.reset();
         }
     });
+}
+
+/// At most 64 checkpoints for one clip and fit. An append-only index
+/// gives the host an inexpensive way to discard a previous clip at slot
+/// zero. The browser saves only deterministic playback, never gestures.
+#[unsafe(no_mangle)]
+pub extern "C" fn save_checkpoint(slot: usize) -> bool {
+    CHECKPOINTS.with_borrow_mut(|cache| {
+        if slot >= 64 || slot > cache.len() {
+            return false;
+        }
+        PAIR.with_borrow(|active| {
+            let Some(pair) = active else {
+                return false;
+            };
+            cache.truncate(slot);
+            cache.push(pair.clone());
+            true
+        })
+    })
+}
+
+/// Resume all integrators, including velocities, arm loads and cloth.
+#[unsafe(no_mangle)]
+pub extern "C" fn restore_checkpoint(slot: usize) -> bool {
+    CHECKPOINTS.with_borrow(|cache| {
+        let Some(pair) = cache.get(slot) else {
+            return false;
+        };
+        PAIR.set(Some(pair.clone()));
+        true
+    })
 }
 
 #[unsafe(no_mangle)]
@@ -218,14 +269,65 @@ pub extern "C" fn play(clip: usize, index: usize) -> bool {
         let Some(c) = clips.get(clip) else {
             return false;
         };
-        let (drive, arm) = c.samples[index % c.samples.len()];
+        let i = index % c.samples.len();
+        let (drive, arm) = c.samples[i];
         PAIR.with_borrow_mut(|pair| {
             pair.as_mut().is_some_and(|p| {
-                p.set_reach(c.reach(index % c.samples.len()));
-                p.step(c.dt, drive, arm, [0.; 2])
+                p.cue = Some((clip, i));
+                p.step(c.dt, drive, arm, [0.; 2], p.arms(c, i))
             })
         })
     })
+}
+
+/// Match the displayed skeleton when the host overrides its arm spread
+/// or holds it in the bind pose. The drive itself remains sample-accurate.
+#[unsafe(no_mangle)]
+pub extern "C" fn arm_pose(spread: f64, follow: bool) -> bool {
+    if !(6.0..=145.).contains(&spread) {
+        return false;
+    }
+    PAIR.with_borrow_mut(|pair| {
+        pair.as_mut().is_some_and(|p| {
+            // A paused limb edit has no playback ticks of its own. Allow
+            // contact to settle at the new pose without advancing the clip.
+            if p.cue.is_some() && (p.spread != spread || p.follow != follow) {
+                p.interaction.wake();
+            }
+            p.spread = spread;
+            p.follow = follow;
+            true
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn warmup(clip: usize) -> usize {
+    CLIPS.with(|clips| clips.get(clip).map_or(0, Clip::warmup))
+}
+
+/// Read one joint of the active contact rig, in thorax millimetres. The
+/// caller can check its retargeted skeleton without advancing the simulation.
+#[unsafe(no_mangle)]
+pub extern "C" fn arm_joint(
+    clip: usize,
+    index: usize,
+    side: usize,
+    joint: usize,
+    axis: usize,
+) -> f64 {
+    if side >= 2 || joint >= 3 || axis >= 3 {
+        return f64::NAN;
+    }
+    let reach = CLIPS.with(|clips| {
+        let c = clips.get(clip)?;
+        PAIR.with_borrow(|pair| pair.as_ref()?.arms(c, index))
+    });
+    let Some(arms) = reach else {
+        return f64::NAN;
+    };
+    let r = arms[side];
+    [r.shoulder, r.elbow, r.wrist][joint][axis]
 }
 
 /// Contact offset in metres, also used when playing back a recorded take.
@@ -242,8 +344,13 @@ pub extern "C" fn hold(dt: f64, pitch: f64, roll: f64, arm: f64) -> bool {
         return false;
     }
     PAIR.with_borrow_mut(|pair| {
-        pair.as_mut()
-            .is_some_and(|p| p.step(dt, naturust::AT_REST, arm, [pitch, roll]))
+        pair.as_mut().is_some_and(|p| {
+            let reach = match p.cue {
+                Some((clip, i)) => CLIPS.with(|clips| p.arms(&clips[clip], i)),
+                None => Some(Reach::spread(p.spread, arm)),
+            };
+            p.step(dt, naturust::AT_REST, arm, [pitch, roll], reach)
+        })
     })
 }
 
@@ -265,8 +372,10 @@ pub extern "C" fn step(
     let drive = [fx, fy, fz, wx, wy, wz, ax, ay, az];
     PAIR.with_borrow_mut(|pair| {
         pair.as_mut().is_some_and(|p| {
-            p.set_reach(None);
-            p.step(dt, drive, arm, [0.; 2])
+            // A held manual pose can have contact without a clip cue.
+            p.cue = None;
+            p.tissue = Tissue::default();
+            p.step(dt, drive, arm, [0.; 2], None)
         })
     })
 }

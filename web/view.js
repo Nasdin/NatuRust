@@ -36,8 +36,11 @@ export function fitCanvas(canvas) {
   return { ctx, width, height };
 }
 
-// Match the three linear ranges in the surface material.
-function drawScale(ctx, panel, h) {
+// Each stop matches a change of slope in the surface material.
+function drawScale(ctx, panel, h, metric) {
+  const area = metric === "area";
+  const labels = area ? ["−30", "0", "+30"] : ["0", "4", "12", "32+"];
+  const stops = area ? ["#20c6fa", "#455774", "#ff8050"] : ["#203c58", "#1bbdcf", "#ffda69", "#ff583e"];
   const narrow = panel < 380;
   const x = narrow ? 8 : 14,
     width = narrow ? 46 : 164,
@@ -51,20 +54,21 @@ function drawScale(ctx, panel, h) {
   ctx.font = "500 10px Plex, monospace";
   ctx.textAlign = "left";
   ctx.fillStyle = "#e4f1fa";
-  ctx.fillText(narrow ? "mm" : "SKIN OFFSET · mm", x + 12, y + 14);
+  const title = area ? (narrow ? "%" : "SKIN AREA · %") : narrow ? "mm" : "SKIN OFFSET · mm";
+  ctx.fillText(title, x + 12, y + 14);
   const startX = x + (narrow ? 9 : 13),
     startY = y + 22;
   const dx = narrow ? 0 : width - 30,
     dy = narrow ? height - 36 : 0;
   const band = ctx.createLinearGradient(startX, startY, startX + dx, startY + dy);
-  for (const [i, color] of ["#203c58", "#1bbdcf", "#ffda69", "#ff583e"].entries())
-    band.addColorStop(i / 3, color);
+  for (const [i, color] of stops.entries()) band.addColorStop(i / (stops.length - 1), color);
   ctx.fillStyle = band;
   ctx.fillRect(startX, startY, dx || 4, dy || 4);
   ctx.fillStyle = "#d1deea";
   if (!narrow) ctx.textAlign = "center";
-  for (const [i, mm] of ["0", "4", "12", "32+"].entries()) {
-    ctx.fillText(mm, startX + (narrow ? 11 : (i * dx) / 3), startY + (narrow ? (i * dy) / 3 + 4 : 18));
+  for (const [i, label] of labels.entries()) {
+    const f = i / (labels.length - 1);
+    ctx.fillText(label, startX + (narrow ? 11 : f * dx), startY + (narrow ? f * dy + 4 : 18));
   }
   ctx.restore();
 }
@@ -123,7 +127,7 @@ export class Viewer {
       this.athlete = figure;
       this.ground = platform();
       this.scene.add(figure.group, this.ground.group);
-      this.lightStage = lightStage(this.scene, this.renderer);
+      this.lightStage = lightStage(this.scene, this.renderer, this.ground, figure);
       this.revision++;
       this.onReady?.();
     } catch (err) {
@@ -146,7 +150,7 @@ export class Viewer {
     this.hits = [];
   }
 
-  draw(settings, history, step) {
+  draw(settings, history, step, playbackTime) {
     this.settings = settings;
     const { mode, markers, trails, point, outfit } = settings;
     const { ctx, width: w, height: h } = fitCanvas(this.overlay);
@@ -158,15 +162,18 @@ export class Viewer {
     const camera = this.lenses.for(settings, dressed);
     const split = !!(dressed && mode === "split");
     const panel = split ? w / 2 : w;
-    this.zoom = Math.min(3, Math.max(0.57, this.zoom));
     this.pitch = Math.min(1.44, Math.max(-1.44, this.pitch));
-    this.panX = Math.max(-panel * 0.48, Math.min(panel * 0.48, this.panX));
-    this.panY = Math.max(-h * 0.48, Math.min(h * 0.48, this.panY));
+    // At 1x keep the origin in view. When inspecting a full-body shot,
+    // allow the top and bottom edges of the original frame into the centre.
+    const limitY = 0.48 * h * Math.max(1, this.zoom);
+    const limitX = 0.48 * Math.max(panel, Math.min(panel, h * 1.6) * this.zoom);
+    this.panX = Math.max(-limitX, Math.min(limitX, this.panX));
+    this.panY = Math.max(-limitY, Math.min(limitY, this.panY));
     const api = this.engine.wasm;
-    const { path, phase } = this.paths.at(settings.motion, step);
+    const { path, phase } = this.paths.at(settings.motion, step, playbackTime);
     const body = readBody(api);
     this.translation.fromArray(body);
-    const { scale, orientation, offset } = place(
+    const { scale, orientation, offset, aim } = place(
       camera,
       this.ground,
       panel,
@@ -195,7 +202,6 @@ export class Viewer {
         actor.group.quaternion.copy(this.orientation);
         actor.group.position.copy(offset);
         if (dressed) {
-          this.lightStage(settings.lightDirection, settings.elevation, offset);
           dressed.update(
             this.engine.moved,
             settings,
@@ -205,6 +211,8 @@ export class Viewer {
             this.engine.panel,
             this.engine.contact,
           );
+          aim?.();
+          this.lightStage(settings.lightDirection, settings.elevation, offset);
         } else {
           this.avatar.wire(mode !== "solid", outfit, settings.fabric);
           this.avatar.update(this.engine.moved);
@@ -213,7 +221,11 @@ export class Viewer {
       renderer.setScissorTest(split);
       for (let i = 0; i < (split ? 2 : 1); ++i) {
         if (dressed)
-          dressed.surface(mode === "mesh" || (split && i === 0), settings.motionMap && i === 0);
+          dressed.surface(
+            mode === "mesh" || (split && i === 0),
+            settings.motionMap && i === 0,
+            settings.metric,
+          );
         renderer.setViewport(i * panel, 0, panel, h);
         if (split) renderer.setScissor(i * panel, 0, panel, h);
         if (dressed) dressed.render(renderer, this.scene, camera);
@@ -256,7 +268,7 @@ export class Viewer {
         ctx.fillText(label, x, h - 19);
       }
     }
-    if (dressed && settings.motionMap) drawScale(ctx, panel, h);
+    if (dressed && settings.motionMap) drawScale(ctx, panel, h, settings.metric);
     for (const hand of this.touches.values()) {
       if (hand.kind !== "contact") continue;
       let [x, y] = projected[hand.side][hand.point];
@@ -353,17 +365,6 @@ export class Viewer {
   }
 }
 
-export function gapStats(samples) {
-  const sides = [],
-    center = [];
-  for (let i = 0; i < samples.length; i++) (Math.abs(i - 37) <= 7 ? center : sides).push(samples[i]);
-  const median = (items) => {
-    items.sort((a, b) => a - b);
-    const k = Math.floor(items.length / 2);
-    return items.length % 2 ? items[k] : (items[k - 1] + items[k]) / 2;
-  };
-  return [median(center), median(sides)];
-}
 export function drawPlot(canvas, history, point, axis, gaps = false) {
   const { ctx, width, height } = fitCanvas(canvas);
   if (width === 0 || height === 0) return;
