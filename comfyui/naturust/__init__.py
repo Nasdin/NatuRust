@@ -77,6 +77,10 @@ class NatuRustFilm:
         if images.ndim != 4 or images.shape[-1] != 3 or images.shape[0] < 3:
             raise ValueError("Connect a batch of at least three RGB video frames.")
         count, height, width, _ = images.shape
+        # API graphs can encode FLOAT widgets as JSON integers. Wasmtime
+        # requires Python floats for f64 even for exact values like 24 fps.
+        camera = float(view_width_mm), float(center_x), float(center_y)
+        args = float(fps), float(volume_ml), SUPPORT.index(support), float(softness), float(damping)
         engine, module = _module()
         import wasmtime
 
@@ -84,7 +88,7 @@ class NatuRustFilm:
         with wasmtime.Store(engine) as store:
             api = wasmtime.Instance(store, module, []).exports(store)
             mem = api["memory"]
-            if not api["film_start"](store, width, height, view_width_mm, center_x, center_y, 1):
+            if not api["film_start"](store, width, height, *camera, 1):
                 raise ValueError("Use a video at least 64 px per side, up to 4096 × 2160 pixels.")
             src = api["film_pixels"](store, 0)
             dest = api["film_pixels"](store, 1)
@@ -103,7 +107,6 @@ class NatuRustFilm:
                     raise RuntimeError("Tracking failed. Check the source clip.")
                 progress.update(1)
 
-            args = fps, float(volume_ml), SUPPORT.index(support), softness, damping
             if motion == "tracked":
                 fitted = api["film_fit"](store, *args)
             else:

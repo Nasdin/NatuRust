@@ -83,6 +83,7 @@ async function include(path, source) {
   kit[path] = [data, { mtime: new Date(2000, 0, 1), level: /\.(png|mp4)$/.test(path) ? 0 : 6 }];
 }
 await include("README.md", "../comfyui/README.md");
+await include("check_kit.py", "../comfyui/check_kit.py");
 await include("LICENSE", "../LICENSE");
 await include("NeDO-LICENSE.txt", "../film/data/NeDO-LICENSE.txt");
 await include("THIRD_PARTY_NOTICES.md", "../THIRD_PARTY_NOTICES.md");

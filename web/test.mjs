@@ -317,6 +317,7 @@ test("the offline ComfyUI kit contains the exact tested module and every workflo
   const { unzipSync } = await import("fflate");
   const zip = unzipSync(await readFile(new URL("../dist/naturust-comfyui.zip", import.meta.url)));
   assert.ok(bytes.equals(zip["custom_nodes/naturust/naturust.wasm"]));
+  assert.ok(zip["check_kit.py"].length > 0);
   const paths = Object.keys(zip);
   assert.ok(!paths.some((p) => p.includes("..") || p.endsWith(".safetensors") || p.startsWith("/")));
   for (const path of paths.filter((p) => p.startsWith("workflows/api/"))) {
