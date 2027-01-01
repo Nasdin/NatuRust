@@ -11,6 +11,7 @@
 | [Terrace alternate](AI-generated-terrace-alternate.mp4) | [terrace.png](../web/media/terrace.png) | 512 × 768 | 37149 | Frame 120, strength 1. Subtract 420 × 672 at (0, 96) |
 | [Aria alternate](AI-generated-aria-alternate.mp4) | [aria.png](../web/media/aria.png) | 512 × 768 | 42 | Frame 120, strength 1. Subtract 420 × 672 at (0, 96) |
 | [Ruby alternate](AI-generated-ruby-alternate.mp4) | [ruby.png](../web/media/ruby.png) | 512 × 768 | 37149 | Frame 120, strength 1. Subtract 353 × 614 at (77, 0) |
+| [Silk](AI-generated-silk.mp4) | [silk.png](https://github.com/Nasdin/NatuRust/blob/11dc0a24965839bb11112b32d13910257a87d032/web/media/silk.png) | 512 × 768 | 873 | Frame 120, strength 1. Subtract 420 × 672 at (0, 96) |
 
 ## How the clips were made
 
@@ -49,6 +50,17 @@ With her arms relaxed by her sides, she sways her shoulders gently to the left a
 ### Ruby alternate
 
 A 35-year-old woman in an opaque ruby-red satin evening dress slowly bows her head and shoulders over the table in a playful laugh. Looking down, she leans in a little farther. Then she looks up with a warm, knowing smile, straightens her back and relaxes, both hands still on the table. Her dark hair is pinned up, her ivory earrings sway gently. The room has warm golden light. The tripod camera stays completely still, showing the top of her head at all times.
+
+### Silk
+
+Her right forearm sweeps across the bottom of the frame from left to right and back again. The 35-year-old woman wipes a table with a cloth just below the frame. She is leaning over the table and looking down as she reaches across it, her right shoulder dipping with the movement. As she draws her arm back she looks up into the camera with a gentle smile. Her opaque silver-blue satin evening dress stays in place. Close overhead shot, steady camera, soft studio light.
+
+In this five-second close-up, the tabletop stays below the frame. The forearm sweeps across the lower edge, where the hand and cloth briefly appear with some motion blur. The original portrait supplied the first frame and the masked guide at frame 120. The source MP4 comes from node 24, before garment simulation. Tiled VAE decoding used 256-pixel tiles with 64 pixels of overlap and a temporal size of 32 with 8 frames of overlap.
+
+| File | SHA-256 |
+| --- | --- |
+| [silk.png](https://github.com/Nasdin/NatuRust/blob/11dc0a24965839bb11112b32d13910257a87d032/web/media/silk.png) | `aca231b823f9681884b2ecd371e5bacb05a41d8547f9f75172ce82406ba6d86b` |
+| [AI-generated-silk.mp4](AI-generated-silk.mp4) | `d799e758a9ccea480712de2470a3d083bd53e7783fc3ce9602d0a1d7dc067963` |
 
 ## Separate motion reference
 
