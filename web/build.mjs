@@ -34,11 +34,18 @@ const files = new Map([
   ["../assets/motions.vtt", "motions.vtt"],
   ["../assets/motions.jpg", "motions.jpg"],
   ["../assets/skin.mp4", "skin.mp4"],
+  ["../assets/photo-take.mp4", "photo-take.mp4"],
   ["../assets/skin.vtt", "skin.vtt"],
   ["../assets/skin.jpg", "skin.jpg"],
   ["../assets/walkthrough.vtt", "walkthrough.vtt"],
   ["../assets/walkthrough.jpg", "walkthrough.jpg"],
   ["media/athlete.glb", "athlete.glb"],
+  ["media/jersey.png", "jersey.png"],
+  ["media/pose-lite.task", "pose-lite.task"],
+  ...["vision_wasm_internal.js", "vision_wasm_internal.wasm"].map((name) => [
+    "node_modules/@mediapipe/tasks-vision/wasm/" + name,
+    name,
+  ]),
   ["media/table.png", "table.png"],
   ["media/silk.png", "silk.png"],
   ["../LICENSE", "LICENSE.txt"],
@@ -55,6 +62,11 @@ const files = new Map([
 for (const { src, track, result } of Object.values(clips)) {
   for (const path of [src, track, result]) files.set("media/" + path.slice(2), path.slice(2));
 }
+const modelHash = createHash("sha256")
+  .update(await readFile("media/pose-lite.task"))
+  .digest("hex");
+if (modelHash !== "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a")
+  throw new Error("Unexpected Pose Landmarker Lite model. See THIRD_PARTY_NOTICES.md");
 for (const [src, dest] of files) await copyFile(src, join(out, dest));
 let licenses = "";
 for (const pkg of [
@@ -66,7 +78,22 @@ for (const pkg of [
 ]) {
   licenses += pkg + "\n" + (await readFile("node_modules/" + pkg + "/LICENSE", "utf8")) + "\n";
 }
+licenses +=
+  "@mediapipe/tasks-vision and Pose Landmarker Lite\n" +
+  (await readFile("../film/data/NeDO-LICENSE.txt", "utf8"));
 await writeFile(join(out, "WEB-LICENSES.txt"), licenses);
+
+// The classic worker loads the MediaPipe WASM glue via importScripts.
+// None of the detector runtime is a dependency of the default 3D viewer.
+await build({
+  entryPoints: ["photo-worker.js"],
+  outfile: join(out, "photo-worker.js"),
+  minify: true,
+  bundle: true,
+  format: "iife",
+  target: "es2022",
+  legalComments: "inline",
+});
 const result = await build({
   metafile: true,
   entryPoints: ["app.js", "style.css"],
@@ -166,6 +193,7 @@ await writeFile(join(out, "replay.zip"), zipSync(replayFiles, { mtime: new Date(
 const hash = createHash("sha256");
 const published = [
   ...files.values(),
+  "photo-worker.js",
   "naturust-comfyui.zip",
   "replay.zip",
   ...Object.keys(result.metafile.outputs).map((p) => p.split(/[\\/]/).pop()),

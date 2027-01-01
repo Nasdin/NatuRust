@@ -12,7 +12,7 @@ export function zoomAt(view, factor, x = 0, y = 0, anchor = view) {
   view.zoom = zoom;
 }
 function panelX(view, width, x) {
-  const split = view.athlete && view.settings?.mode === "split";
+  const split = view.photo ? view.photo.split : view.athlete && view.settings?.mode === "split";
   return x - width * (split ? (x < width / 2 ? 0.25 : 0.75) : 0.5);
 }
 
@@ -25,8 +25,13 @@ export function attachHands(view) {
   view.touches = touches;
   let pair;
   const local = (x, y) =>
-    new Vector3(x / view.scale, -y / view.scale, 0).applyQuaternion(view.orientation.clone().invert());
+    view.photo
+      ? view.photo.local(x, y)
+      : new Vector3(x / view.scale, -y / view.scale, 0).applyQuaternion(
+          view.orientation.clone().invert(),
+        );
   const hitAt = (x, y) => {
+    if (view.photo) return view.photo.hitAt(x, y);
     const radius = clamp(60 * view.scale, 25, 100);
     let best,
       score = Infinity;
@@ -59,7 +64,9 @@ export function attachHands(view) {
     if (pair) {
       pair = null;
       for (const contact of touches.values()) {
-        contact.kind = "orbit";
+        contact.kind = view.photo ? "pan" : "orbit";
+        contact.panX = view.panX;
+        contact.panY = view.panY;
         contact.x0 = contact.x;
         contact.y0 = contact.y;
         contact.yaw = view.yaw;
@@ -84,7 +91,11 @@ export function attachHands(view) {
     const hit = hitAt(x, y);
     const tool = view.settings.tool;
     let kind = e.shiftKey || e.button === 2 ? "pan" : e.altKey || e.button === 1 ? "orbit" : tool;
-    if (kind === "touch") kind = hit ? "contact" : view.overBody(x, y) ? "move" : "orbit";
+    if (view.photo) {
+      if (view.photo.editing && e.button === 0 && !e.shiftKey) kind = "align";
+      else if (view.photo.mode === "original" || !["move", "touch"].includes(kind)) kind = "pan";
+      else if (kind === "touch") kind = hit ? "contact" : "pan";
+    } else if (kind === "touch") kind = hit ? "contact" : view.overBody(x, y) ? "move" : "orbit";
     const hand = {
       kind,
       side: hit?.side,
@@ -99,12 +110,17 @@ export function attachHands(view) {
       panY: view.panY,
       translation: view.translation.clone(),
     };
+    if (kind === "align") {
+      hand.adjust = view.photo.align(x, y);
+      hand.initialFit = view.photo.grid.fit;
+    }
     el.setPointerCapture(e.pointerId);
     touches.set(e.pointerId, hand);
     el.dataset.holding = kind;
     if (touches.size === 2) {
       const [a, b] = [...touches.values()];
       if (a.kind !== "contact" || b.kind !== "contact" || a.side === b.side) {
+        if (a.kind === "align") view.photo.place(a.initialFit);
         for (const h of [a, b]) {
           lift(h);
           h.kind = "zoom";
@@ -113,8 +129,9 @@ export function attachHands(view) {
         return;
       }
     }
+    if (kind === "align") hand.adjust(x, y);
     if (kind === "contact") {
-      if (hit.dist < 16 && (view.settings.markers || view.settings.mode === "points"))
+      if (view.photo || (hit.dist < 16 && (view.settings.markers || view.settings.mode === "points")))
         view.onPoint(hit.i);
       press(hand, e);
     }
@@ -128,7 +145,13 @@ export function attachHands(view) {
     const hand = touches.get(e.pointerId);
     if (!hand) {
       const canPress = view.settings.tool === "touch" && hitAt(x, y);
-      el.style.cursor = canPress ? "pointer" : view.settings.tool === "move" ? "move" : "grab";
+      el.style.cursor = view.photo?.editing
+        ? "crosshair"
+        : canPress
+          ? "pointer"
+          : view.settings.tool === "move"
+            ? "move"
+            : "grab";
       return;
     }
     hand.x = x;
@@ -140,7 +163,8 @@ export function attachHands(view) {
       zoomAt(view, c.d / pair.d, panelX(view, rect.width, pair.x), pair.y - rect.height / 2, pair);
       view.panX += c.x - pair.x;
       view.panY += c.y - pair.y;
-    } else if (hand.kind === "contact") press(hand, e);
+    } else if (hand.kind === "align") hand.adjust(x, y);
+    else if (hand.kind === "contact") press(hand, e);
     else if (hand.kind === "move") {
       const offset = local(dx, dy).add(hand.translation);
       api.move_body(...offset.toArray());
@@ -176,7 +200,20 @@ export function attachHands(view) {
     { passive: false },
   );
   el.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowLeft") view.yaw -= 0.1;
+    if ((view.photo?.editing || view.photo?.mode === "original") && ["j", "J", "k", "K"].includes(e.key))
+      return;
+    if (view.photo && e.key.startsWith("Arrow")) {
+      const dx = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft");
+      const dy = Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp");
+      if (view.photo.editing) {
+        const { fit } = view.photo.grid;
+        const { w, h } = view.photo.rect;
+        view.photo.place({ ...fit, x: clamp(fit.x + dx / w, 0, 1), y: clamp(fit.y + dy / h, 0, 1) });
+      } else {
+        view.panX += dx * 16;
+        view.panY += dy * 16;
+      }
+    } else if (e.key === "ArrowLeft") view.yaw -= 0.1;
     else if (e.key === "ArrowRight") view.yaw += 0.1;
     else if (e.key === "ArrowUp") view.pitch -= 0.1;
     else if (e.key === "ArrowDown") view.pitch += 0.1;

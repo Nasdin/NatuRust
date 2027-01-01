@@ -12,6 +12,18 @@ The shoulder, the soft surface and the hanging edge can reach their turning poin
 
 The graph and CSV sample the Rust motion controls and trim before display correction. **Validation** runs the original fitted solver in its own WebAssembly instance. Use that tab when reproducing a source trajectory. Both maps show geometric changes. Use separate measurements for stress or force.
 
+## Fitting one photo
+
+Open [Jersey](https://nasdin.github.io/NatuRust/?photo=jersey#lab), choose **Rest** and let the graph settle. Compare **Original** with **Photo**. A settled surface samples the original texture at its original coordinates. Press one side in **Split** to see the same correction on the mesh and on the shirt.
+
+1. **Locate the torso.** The [worker](../web/photo-worker.js) runs a local pose detector on a copy with a 768 px long edge. The application uses shoulder, arm, hand and hip landmarks and a person mask. It discards the detector after one inference. The display texture can be up to 2,560 px on its long edge.
+2. **Fit a local frame.** The [placement code](../web/photo-fit.js) computes the shoulder midpoint, span and roll in source pixels. For an upright frontal pose with shoulder span *s*, the initial centre lies 0.397 × *s* below the midpoint. Its width is 1.02 × *s* and its height is 0.78 × *s*. These are adjustable starting proportions. Estimated yaw compensates for the shorter projected shoulder line. Pitch and hip position shift the centre during a lean.
+3. **Check visibility.** The fitter samples 20 interior positions per side. Each side needs at least seven usable samples. The mask and estimated arm paths reduce movement where the garment meets the background or an arm crosses it. Crops, loose clothes and foreshortening can still mislead the fit. Use **Align** to correct it. Multiple detected people require a new photo.
+4. **Move the surface.** The [Rust projection](../film/src/mesh/photo.rs) binds a 49 × 41 curved panel to 19 controls on each side. It rotates changes from the resting surface into the estimated camera frame, limits stretch near fixed edges and checks the orientation of all 3,840 triangles. Each frame samples the original image again, so resampling errors cannot accumulate. **Motion strength** scales the visible response after the solver step.
+5. **Interact.** [Picking](../web/photo-grid.js) finds a nearby visible vertex on the moving panel and its dominant control. The [view](../web/photo-view.js) maps drag distance back through the camera and the roll, yaw and pitch of the fit. The live Rust contact solver handles pressure, independent holds and release. The graph and CSV report the simulated displacements before projection.
+
+Photo mode estimates placement only. The motion presets drive this region in the original view. For full-body movement, new camera angles or an independently simulated satin neckline, switch to the 3D avatar. The [projection tests](../web/test/photo.test.mjs) check identity at rest, protected regions, triangle areas and two simultaneous contacts. They do not establish anatomical accuracy for a particular subject.
+
 ## One frame through the rig
 
 | Stage | What it computes |

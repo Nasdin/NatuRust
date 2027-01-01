@@ -58,7 +58,7 @@ export class Engine {
     follow,
   }) {
     const index = conditions.indexOf(condition);
-    // The only subject in this demo is the supplied adult mannequin.
+    // Both the 3D figure and projected garment use the adult rig.
     if (!this.wasm.configure(volume, index, softness, damping, 1)) {
       throw new RangeError("Unsupported model or tuning");
     }

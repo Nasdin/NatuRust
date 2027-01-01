@@ -208,7 +208,7 @@ export function attachFilm(lab, settings, changeSettings) {
   const controls = Array.from(document.querySelectorAll("#film button, #film input, #film select"));
 
   function sync() {
-    if (shown && engine) {
+    if (shown && engine && location.hash === "#film") {
       const url = filmUrl(location.href, localUrl ? null : selected, +drive.value, mode);
       if (url !== location.href) history.replaceState(history.state, "", url);
     }

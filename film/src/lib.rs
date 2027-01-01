@@ -23,6 +23,7 @@ pub use avatar::{AvatarModel, DEFAULT_VOLUME_ML};
 pub use clips::{Clip, Preset, gesture_pose};
 pub use exercise::{RigFrame, rig_frame};
 use mesh::Garment;
+pub use mesh::PhotoMesh;
 use naturust::{Config, Drive, Frame, Side, drive_from_poses};
 pub use reach::Reach;
 use std::fmt;

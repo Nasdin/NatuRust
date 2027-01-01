@@ -21,6 +21,11 @@
   <body>
     <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
       <symbol id="i-chart" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5" /></symbol>
+      <symbol id="i-photo" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="3" />
+        <circle cx="9" cy="10" r="2" />
+        <path d="m3 17 4-3 3 2 6-6 5 5" />
+      </symbol>
       <symbol id="i-film" viewBox="0 0 24 24">
         <rect x="3" y="4" width="18" height="16" rx="3" />
         <path d="M3 9h18M9 4 6 9M15 4l-3 5m9-5-3 5M10 13v4l4-2z" />
@@ -152,7 +157,9 @@
                 <i id="light"></i><span id="liveText">Loading</span><span id="frames"></span>
               </div>
               <div class="view-buttons" role="group" aria-label="Surface view" id="viewMode">
-                <button data-mode="solid">Solid</button><button data-mode="mesh">Mesh</button
+                <button data-mode="solid">Solid</button
+                ><button class="photo-only" data-mode="original">Original</button
+                ><button data-mode="mesh">Mesh</button
                 ><button aria-pressed="true" data-mode="split">Split</button
                 ><button data-mode="points">Points</button>
               </div>
@@ -163,6 +170,11 @@
                 ><button data-tool="orbit">Orbit</button>
               </div>
               <div class="camera">
+                <select class="photo-only" id="photoFrame" aria-label="Photo framing">
+                  <option value="portrait">Portrait</option>
+                  <option value="close">Torso</option>
+                  <option value="full">Full photo</option>
+                </select>
                 <select id="frame" aria-label="Camera framing">
                   <option value="beauty">Close-up</option>
                   <option value="portrait">Portrait</option>
@@ -267,12 +279,62 @@
           </button>
         </div>
 
+        <div id="photoSource" hidden>
+          <button id="photoChoose" aria-haspopup="dialog">
+            <svg><use href="#i-photo" /></svg><span>Upload photo</span>
+          </button>
+          <button id="photoExample">
+            Try example <svg><use href="#i-right" /></svg>
+          </button>
+          <button id="photoRemove" class="photo-only" title="Remove photo and return to the avatar">
+            3D avatar <svg><use href="#i-close" /></svg>
+          </button>
+        </div>
+
         <div id="labTabs" class="choices" role="group" aria-label="Control section">
           <button aria-pressed="true" data-tab="motion" aria-controls="motionPanel">Motion</button
           ><button data-tab="fit" aria-controls="fitPanel">Fit</button
           ><button data-tab="pose" aria-controls="posePanel">Pose</button
           ><button data-tab="touch" aria-controls="touchPanel">Touch</button>
           <button data-tab="light" aria-controls="lightPanel">Light</button>
+          <button class="photo-only" data-tab="align" aria-controls="alignPanel">Align</button>
+        </div>
+        <div class="control-panel" id="alignPanel" hidden>
+          <p>
+            Drag the box over the chest. Pull a corner to resize it or turn the orange handle to rotate.
+          </p>
+          <div class="range-group">
+            <label for="photoX">Horizontal centre<output id="photoXOut" for="photoX"></output></label
+            ><input id="photoX" type="range" min="0" max="100" step="0.1" />
+          </div>
+          <div class="range-group">
+            <label for="photoY">Vertical centre<output id="photoYOut" for="photoY"></output></label
+            ><input id="photoY" type="range" min="0" max="100" step="0.1" />
+          </div>
+          <div class="range-group">
+            <label for="photoWidth"
+              >Mesh width<output id="photoWidthOut" for="photoWidth"></output></label
+            ><input id="photoWidth" type="range" min="4" max="140" step="0.1" />
+          </div>
+          <div class="range-group">
+            <label for="photoHeight"
+              >Mesh height<output id="photoHeightOut" for="photoHeight"></output></label
+            ><input id="photoHeight" type="range" min="4" max="140" step="0.1" />
+          </div>
+          <div class="range-group">
+            <label for="photoAngle">Rotation<output id="photoAngleOut" for="photoAngle"></output></label
+            ><input id="photoAngle" type="range" min="-90" max="90" step="0.5" />
+          </div>
+          <label class="toggle" id="photoMaskLabel"
+            >Protect background<input id="photoMask" type="checkbox" checked /><span></span
+          ></label>
+          <p id="photoCoverage" role="status" hidden>
+            Place both halves over the subject. If the mask hides the fabric, turn off protection.
+          </p>
+          <div class="photo-actions">
+            <button class="secondary" id="restoreFit">Auto fit</button
+            ><button class="primary" id="applyFit">Apply fit</button>
+          </div>
         </div>
         <div class="control-panel" id="motionPanel">
           <div id="motions" class="choices motion-choices" role="group" aria-label="Motion">
@@ -304,6 +366,9 @@
           <label class="toggle"
             >Animate whole body<input type="checkbox" id="follow" /><span></span
           ></label>
+          <p class="photo-only" id="photoHint">
+            Drag the mesh or press Shake. Only the fitted area moves. Use Align to adjust its position.
+          </p>
         </div>
         <div class="control-panel" id="fitPanel" hidden>
           <div class="range-group">
@@ -314,6 +379,16 @@
             <label for="damping">Damping <output id="dampingOut" for="damping"></output></label
             ><input id="damping" type="range" min="0.25" max="1" step="0.01" />
           </div>
+          <div class="photo-only">
+            <div class="range-group">
+              <label for="photoStrength"
+                >Motion strength<output id="photoStrengthOut" for="photoStrength"></output></label
+              ><input id="photoStrength" type="range" min="0" max="180" step="1" />
+            </div>
+          </div>
+          <p class="photo-only">
+            Size and support tune the simulation. A single photo can’t measure either.
+          </p>
           <div class="range-group">
             <label for="slack">Neckline drape <output id="slackOut" for="slack"></output></label
             ><input id="slack" type="range" min="0" max="1" step="0.01" />
@@ -430,7 +505,8 @@
         <div class="rule"></div>
         <div class="range-group">
           <label for="volume"
-            >Breast size · per side <output id="volumeOut" for="volume">750 mL</output></label
+            ><span id="volumeLabel">Breast size · per side</span>
+            <output id="volumeOut" for="volume">750 mL</output></label
           >
           <input id="volume" type="range" min="0" max="9" step="1" value="7" />
           <div class="ends"><span>100 mL</span><span>984.55 mL</span></div>
@@ -497,6 +573,16 @@
         </fieldset>
 
         <div class="send-actions">
+          <p class="photo-only" id="clipHelp">
+            Record the current view. Choose Photo for a clean clip. Save it before leaving Motion Lab.
+          </p>
+          <button class="primary photo-only" id="recordPhoto" aria-describedby="clipHelp">
+            <svg><use href="#i-record" /></svg><span>Record view · 5 s</span>
+          </button>
+          <a class="secondary photo-only" hidden id="downloadPhoto" download="naturust-photo.mp4"
+            ><svg><use href="#i-download" /></svg>Download MP4</a
+          >
+          <p id="recordPhotoError" role="alert" hidden></p>
           <button class="primary" id="captureTake">
             <svg><use href="#i-record" /></svg><span>Record 5 s for MiniMax</span>
           </button>
@@ -1045,6 +1131,40 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
         >Based on NatuPy <svg><use href="#i-external" /></svg
       ></a>
     </footer>
+    <dialog id="photoDialog" aria-labelledby="photoHeading" aria-describedby="photoIntro">
+      <button class="icon close" id="cancelPhoto" aria-label="Close photo importer">
+        <svg><use href="#i-close" /></svg>
+      </button>
+      <h2 id="photoHeading">Animate a photo</h2>
+      <p id="photoIntro">
+        Start with a front view showing both shoulders and the waist. Your photo stays in this tab. The
+        first fit downloads a 17 MB pose detector.
+      </p>
+      <div id="photoFields">
+        <div id="photoDrop">
+          <label for="photoConsent"
+            ><input type="checkbox" id="photoConsent" />This photo shows one clothed adult and I have
+            permission to animate it.</label
+          >
+          <input id="photoInput" type="file" hidden accept="image/jpeg,image/png,image/webp" disabled />
+          <button class="primary" type="button" id="browsePhoto" disabled>
+            <svg><use href="#i-photo" /></svg>Choose a photo
+          </button>
+          <p>Or drop a JPEG, PNG or WebP here · 16 MB max</p>
+        </div>
+        <h3>Try an example</h3>
+        <div class="photo-samples">
+          <button data-portrait="jersey"><img alt="" />Jersey</button>
+          <button data-portrait="table"><img alt="" />Forward lean</button>
+          <button data-portrait="silk"><img alt="" />Close-up</button>
+        </div>
+      </div>
+      <div id="photoNotice" role="status" aria-live="polite" hidden></div>
+      <div class="photo-actions" id="photoFallback" hidden>
+        <button class="secondary" id="retryPhoto">Choose another</button
+        ><button class="primary" id="manualFit">Place by hand</button>
+      </div>
+    </dialog>
     <dialog id="guide" aria-labelledby="guideHeading">
       <button class="icon close" aria-label="Close guide" id="closeGuide">
         <svg><use href="#i-close" /></svg>
@@ -1135,6 +1255,15 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
         dressed figure. Trim gap reports the median simulated edge offset at 15 centre and 60 side
         samples. Switch the plot to Displacement to follow a point. N3 is the tip. CSV saves up to three
         seconds of history.
+      </p>
+      <p>
+        Choose <strong>Upload photo</strong> for one clothed adult you have permission to animate. The
+        browser estimates a chest region from visible shoulders. Check the mesh with
+        <strong>Align</strong>, drag the corners or centre and select <strong>Apply fit</strong>. Photo
+        mode replays each motion on this one patch. Size, chart values and CSV describe the simulation.
+        To save a clean clip, choose <strong>Photo</strong> and <strong>Record view</strong>. Download it
+        before switching images or leaving Motion Lab. Photos stay local.
+        <a href="./photo-take.mp4" target="_blank" rel="noopener">Watch a five-second photo take ↗</a>
       </p>
       <p>
         Start with Support set to None and Softness at 1.50. Try Run or Jump in the same outfit.

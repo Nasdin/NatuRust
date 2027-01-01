@@ -2662,3 +2662,208 @@ dialog p {
     font-size: 16px;
   }
 }
+
+/* Motion Lab · local portrait */
+.lab:not([data-photo]) .photo-only,
+.lab[data-photo]
+  :is(
+    #photoExample,
+    #frame,
+    #figureError,
+    #slack,
+    #formInfo,
+    .look-line,
+    #captureTake,
+    #tryLabMotion,
+    #mapHelp,
+    #mapMetric,
+    #fitPanel .toggle-row,
+    [data-mode="points"],
+    [data-tab="light"],
+    [data-tab="pose"]
+  ),
+.lab[data-photo] .toggle:has(#follow),
+.lab[data-photo] .range-group:has(#slack) {
+  display: none;
+}
+.lab[data-photo] #labTabs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.lab[data-photo] .stage::after {
+  display: none;
+}
+.lab[data-photo] #graph:disabled {
+  opacity: 1;
+  color: var(--soft);
+  cursor: default;
+}
+#photoSource {
+  display: flex;
+  align-items: center;
+  background: linear-gradient(104deg, #17333e, #16232b);
+  border: 1px solid #315461;
+  border-radius: 10px;
+  min-height: 44px;
+}
+#photoSource button {
+  flex: 1;
+  padding: 11px 4px;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 740;
+  color: #daedf4;
+  border-radius: 9px;
+  min-height: 42px;
+}
+#photoSource button:hover {
+  background: #70dff11a;
+}
+#photoSource svg {
+  color: var(--ice);
+  width: 16px;
+  height: 16px;
+}
+#photoSource::before {
+  content: "";
+  width: 1px;
+  height: 18px;
+  background: #9ee0f33d;
+  order: 1;
+}
+#photoSource button:not(:first-child) {
+  order: 2;
+  color: #8de2f6;
+}
+#photoSource button:not(:first-child) svg {
+  width: 14px;
+  height: 14px;
+}
+#photoDialog {
+  width: min(475px, 94vw);
+}
+#photoDialog h2 {
+  margin-bottom: 8px;
+}
+#photoDialog h3 {
+  margin: 20px 0 10px;
+}
+#photoDialog #photoIntro {
+  line-height: 1.6;
+}
+#photoDrop {
+  padding: 18px;
+  border: 1px dashed #508496;
+  background: #14242d;
+  border-radius: 12px;
+}
+#photoDrop.hover {
+  border-color: var(--ice);
+  background: #1b3947;
+}
+#photoDrop label {
+  cursor: pointer;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 13px;
+}
+#photoDrop input[type="checkbox"] {
+  margin: 2px 0 0;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+#photoDrop button {
+  margin: 16px auto 7px;
+}
+#photoDrop p {
+  margin: 0;
+  font-size: 11px;
+  text-align: center;
+}
+.photo-samples {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.photo-samples button {
+  flex-direction: column;
+  overflow: hidden;
+  gap: 8px;
+  padding-bottom: 10px;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.photo-samples button:hover {
+  border-color: var(--ice);
+}
+.photo-samples img {
+  width: 100%;
+  aspect-ratio: 1.16;
+  object-fit: cover;
+  object-position: 50% 22%;
+  display: block;
+}
+.photo-actions {
+  display: flex;
+  gap: 10px;
+}
+.photo-actions button {
+  padding: 10px 6px;
+  font-size: 13px;
+}
+#photoNotice {
+  font-size: 13px;
+  color: var(--ice);
+  padding: 12px 0;
+}
+#photoNotice[data-error],
+.lab .settings #recordPhotoError {
+  color: #ffb18e;
+}
+#photoDialog[data-busy] #photoNotice::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 10px;
+  border-radius: 50%;
+  border: 2px solid #6ad7f144;
+  border-top-color: var(--ice);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #photoDialog[data-busy] #photoNotice::before {
+    animation: locating 1s linear infinite;
+  }
+}
+@keyframes locating {
+  to {
+    transform: rotate(360deg);
+  }
+}
+#recordPhoto[data-busy] {
+  background: #a82b36;
+  color: #fff;
+}
+@media (max-width: 760px) {
+  #photoSource {
+    order: -2;
+  }
+  .lab[data-photo] .settings > .range-group {
+    order: 0;
+  }
+}
+@media (max-width: 400px) {
+  #photoFrame {
+    max-width: 90px;
+    padding-left: 7px;
+    font-size: 11px;
+  }
+  .photo-samples button {
+    font-size: 11px;
+  }
+}

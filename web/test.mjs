@@ -261,6 +261,8 @@ test("every static preview and download resolves in the built site", async () =>
     "skin.mp4",
     "skin.jpg",
     "skin.vtt",
+    "photo-take.mp4",
+    "photo-worker.js",
     "silk.png",
   ])
     assert.ok(refs.has(path), path);
@@ -285,6 +287,21 @@ async function videoInfo(data) {
     input.dispose();
   }
 }
+
+test("the photo examples, local pose detector and five-second take ship together", async () => {
+  const { examples } = await import("./photo-source.js");
+  const file = (name) => readFile(new URL("../dist/" + name, import.meta.url));
+  for (const name of examples) assert.ok((await file(name + ".png")).length > 0);
+  const model = await readFile(new URL("./media/pose-lite.task", import.meta.url));
+  assert.ok(model.equals(await file("pose-lite.task")));
+  assert.ok((await file("vision_wasm_internal.js")).length > 0);
+  assert.equal((await file("vision_wasm_internal.wasm")).readUInt32BE(), 0x0061736d);
+  const video = await videoInfo(await file("photo-take.mp4"));
+  assert.equal(video.frames, 120);
+  assert.equal(video.fps, 24);
+  assert.ok(Math.abs(video.duration - 5) < 0.001);
+  assert.equal(video.width * 5, video.height * 4);
+});
 
 for (const [name, fps] of [
   ["walkthrough", 24],

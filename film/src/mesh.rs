@@ -1,6 +1,9 @@
 //! Calibrated 3D front panel for a fitted, opaque dress. The source movie
 //! provides a new projective texture on each frame. A soft attachment to
 //! the torso keeps the boundary fixed across all 36 coefficient sets.
+mod photo;
+pub use photo::PhotoMesh;
+
 use crate::{Camera, Pose};
 use naturust::Frame;
 use std::array::from_fn;
@@ -198,16 +201,7 @@ impl Garment {
         }
     }
 
-    pub(super) fn draw(
-        &mut self,
-        cam: Camera,
-        pose: Pose,
-        moved: &[Frame; 2],
-        src: &[u8],
-        dest: &mut [u8],
-        overlay: bool,
-    ) {
-        let proj = Projection::new(cam, pose);
+    fn deform(&mut self, moved: &[Frame; 2]) {
         let offsets: [V3; 38] = from_fn(|i| moved[i / 19].0[i % 19].map(|d| (1000. * d) as f32));
         for (i, bind) in self.bindings.iter().enumerate() {
             let mut point = self.rest[i];
@@ -218,6 +212,19 @@ impl Garment {
             }
             self.posed[i] = point;
         }
+    }
+
+    pub(super) fn draw(
+        &mut self,
+        cam: Camera,
+        pose: Pose,
+        moved: &[Frame; 2],
+        src: &[u8],
+        dest: &mut [u8],
+        overlay: bool,
+    ) {
+        let proj = Projection::new(cam, pose);
+        self.deform(moved);
         for (i, vertex) in self.screen.iter_mut().enumerate() {
             let [x, y] = proj.project(self.posed[i]);
             let [u, v] = proj.project(self.rest[i]);

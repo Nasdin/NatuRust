@@ -9,6 +9,7 @@ import { Viewer, drawPlot } from "./view.js";
 import { Timeline, appendSample } from "./timeline.js";
 import { attachStudio } from "./studio.js";
 import { attachFilm } from "./film.js";
+import { bindPhotos } from "./photos.js";
 
 const byId = (id) => document.getElementById(id);
 const compact = matchMedia("(max-width: 640px)");
@@ -44,7 +45,8 @@ let stepIndex = 0,
   playbackTime = 0,
   debt = 0,
   previousTime = 0;
-let previousView, releasePad, take;
+let previousView, releasePad, take, photos;
+const photoStill = () => viewer.photo && (state.tab === "align" || state.mode === "original");
 const groups = [
   "motion",
   "speed",
@@ -110,7 +112,9 @@ function report(error) {
 
 function usesLighting() {
   return (
-    viewer.mode !== "points" && (state.mode === "split" || (state.mode === "solid" && !state.motionMap))
+    !viewer.photo &&
+    viewer.mode !== "points" &&
+    (state.mode === "split" || (state.mode === "solid" && !state.motionMap))
   );
 }
 
@@ -171,7 +175,11 @@ function updateButtons() {
   byId("stage").dataset.surface = state.mode;
   byId("stage").classList.toggle(
     "satin-camera",
-    state.motion === 10 && state.frame === "beauty" && state.follow && state.mode !== "points",
+    !viewer.photo &&
+      state.motion === 10 &&
+      state.frame === "beauty" &&
+      state.follow &&
+      state.mode !== "points",
   );
   byId("frame").querySelector('[value="table"]').disabled = !table;
   if (!table && state.frame === "table") state.frame = "portrait";
@@ -214,12 +222,14 @@ function updateButtons() {
     (state.outfit === "form" || viewer.mode === "points" || state.mode === "points" || !viewer.athlete);
   showGraph();
   byId("markers").disabled = state.mode === "points";
+  photos?.sync();
+  const running = playing && !photoStill();
   byId("play")
     .querySelector("use")
-    .setAttribute("href", playing ? "#i-pause" : "#i-play");
-  byId("play").setAttribute("aria-label", playing ? "Pause" : "Play");
-  byId("liveText").textContent = playing ? "Live" : "Paused";
-  byId("light").classList.toggle("paused", !playing);
+    .setAttribute("href", running ? "#i-pause" : "#i-play");
+  byId("play").setAttribute("aria-label", running ? "Pause" : "Play");
+  byId("liveText").textContent = viewer.photo?.editing ? "Align" : running ? "Live" : "Paused";
+  byId("light").classList.toggle("paused", !running);
   byId("frames").textContent = Number((1 / engine.wasm.interval(state.motion)).toFixed(1)) + " Hz input";
 }
 
@@ -265,24 +275,31 @@ function showTime() {
 function configure(preserve = false) {
   const i = preserve ? Math.max(0, stepIndex - 1) % engine.wasm.clip_len(state.motion) : 0;
   engine.configure(state);
-  viewer.setModel(state.volume);
+  if (!viewer.photo) viewer.setModel(state.volume);
   restart(i);
 }
 
 function togglePlay() {
+  if (photoStill()) return;
   playing = !playing;
   previousTime = performance.now();
   updateButtons();
 }
 
 function draw(time) {
-  if (byId("lab").hidden || document.hidden || (byId("guide").open && !take)) {
+  if (
+    byId("lab").hidden ||
+    document.hidden ||
+    byId("photoDialog").open ||
+    (byId("guide").open && !take && !photos.clips.active)
+  ) {
     previousTime = time;
     requestAnimationFrame(draw);
     return;
   }
   try {
-    const active = playing || engine.wasm.interacting();
+    const active = !photoStill() && (playing || engine.wasm.interacting());
+    const recording = take || photos.clips.active;
     const delta = Math.min(0.25, Math.max(0, (time - previousTime) / 1000));
     if (active) {
       const dt = engine.wasm.interval(playing ? state.motion : 3);
@@ -300,7 +317,7 @@ function draw(time) {
     // Avoid rebuilding mesh normals and redrawing a stationary chart on every
     // refresh while paused. Camera, selection and resize changes still draw.
     const signature =
-      active || take
+      active || recording
         ? null
         : [
             JSON.stringify(frame),
@@ -315,12 +332,13 @@ function draw(time) {
             innerHeight,
             devicePixelRatio,
           ].join("/");
-    if (!active && !take && signature === previousView) {
+    if (!active && !recording && signature === previousView) {
       requestAnimationFrame(draw);
       return;
     }
     previousView = signature;
     viewer.draw(frame, history, stepIndex, playbackTime);
+    photos.clips.capture(time);
     showTime();
     if (take && viewer.athlete) {
       const remaining = take.capture(time, frame, viewer);
@@ -348,19 +366,26 @@ function exportCsv() {
   const names = ["L", "R"].flatMap((side) =>
     points.flatMap((p) => ["x", "y", "z"].map((a) => [side, p, a, "mm"].join("_"))),
   );
-  const rows = ["t," + names.join(",") + ",neckline_centre_mm,neckline_sides_mm"];
+  const rows = viewer.photo
+    ? ["t," + names.map((n) => "simulated_" + n).join(",")]
+    : ["t," + names.join(",") + ",neckline_centre_mm,neckline_sides_mm"];
   for (const row of history) {
     const values = row.xyz.flatMap((side) => Array.from(side, (x) => (x * 1000).toFixed(6)));
     rows.push(
       (row.t - history[0].t).toFixed(9) +
         "," +
-        values.concat(row.gap.map((v) => v.toFixed(6))).join(","),
+        (viewer.photo ? values : values.concat(row.gap.map((v) => v.toFixed(6)))).join(","),
     );
   }
   const url = URL.createObjectURL(new Blob([rows.join("\n") + "\n"], { type: "text/csv" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = "naturust-" + state.volume + "-" + state.condition + ".csv";
+  a.download =
+    (viewer.photo ? "naturust-simulation-" : "naturust-") +
+    state.volume +
+    "-" +
+    state.condition +
+    ".csv";
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
@@ -380,7 +405,9 @@ function setMotion(motion) {
   state.lean = state.turn = state.tilt = 0;
   state.weightless = false;
   engine.pose(state);
-  if (motion === 10) {
+  if (viewer.photo) {
+    if (state.mode === "original") state.mode = "solid";
+  } else if (motion === 10) {
     state.frame = "beauty";
     dress(state, "dress");
     engine.setDrape(state.slack);
@@ -389,7 +416,7 @@ function setMotion(motion) {
     state.graph = "motion";
   } else if (state.frame === "full") state.frame = "portrait";
   if (face) state.frame = "face";
-  viewer.home();
+  if (!viewer.photo) viewer.home();
   // Rest leaves the current displacement in place so it can decay.
   if (motion === 3) {
     stepIndex = 0;
@@ -415,7 +442,78 @@ function expandViewer(expand) {
   else button.focus({ preventScroll: true });
 }
 
+function photoDefaults(manual) {
+  Object.assign(state, {
+    motion: 1,
+    mode: compact.matches ? "mesh" : "split",
+    tool: "touch",
+    tab: manual ? "align" : "motion",
+    frame: "portrait",
+    graph: "motion",
+    follow: true,
+    weightless: false,
+    arms: 24,
+    lean: 0,
+    tilt: 0,
+    turn: 0,
+    slack: 0.45,
+    markers: false,
+    motionMap: false,
+    trails: false,
+    sweep: false,
+  });
+}
+
 function bindLab() {
+  let saved;
+  const snapshot = () => ({
+    state: { ...state },
+    playing,
+    frame: Math.max(0, stepIndex - 1) % engine.wasm.clip_len(state.motion),
+    camera: {
+      yaw: viewer.yaw,
+      pitch: viewer.pitch,
+      zoom: viewer.zoom,
+      panX: viewer.panX,
+      panY: viewer.panY,
+    },
+  });
+  function resume(previous) {
+    Object.assign(state, previous.state);
+    playing = previous.playing;
+    viewer.home();
+    configure();
+    if (previous.frame) restart(previous.frame);
+    updateButtons();
+    Object.assign(viewer, previous.camera);
+  }
+  photos = bindPhotos(viewer, state, {
+    activate(next) {
+      const before = snapshot(),
+        previous = viewer.photo;
+      if (take) stopTake();
+      try {
+        viewer.photo = next;
+        photoDefaults(next.manual);
+        playing = !reduced.matches;
+        viewer.home();
+        configure();
+        updateButtons();
+        // Exercise the real GPU path before giving up the previous texture.
+        next.draw(state);
+        saved ??= before;
+      } catch (error) {
+        viewer.photo = previous;
+        resume(before);
+        throw error;
+      }
+    },
+    restore() {
+      resume(saved);
+      saved = null;
+    },
+    update: updateButtons,
+  });
   byId("expand").onclick = () => expandViewer(!document.body.classList.contains("expanded"));
   const scrub = byId("motionTime");
   let seek;
@@ -443,7 +541,7 @@ function bindLab() {
       stopTake();
       return;
     }
-    if (!viewer.athlete) return;
+    if (viewer.photo || !viewer.athlete) return;
     if (byId("lab").hidden || take) return;
     take = new Take(performance.now(), lightingAt(state, lightTime));
     byId("recordTimer").hidden = false;
@@ -482,10 +580,11 @@ function bindLab() {
         if (state[name] === next && !(name === "motion" && next === 10 && state.outfit !== "dress"))
           return;
         state[name] = next;
+        if (name === "tab" && next === "align" && state.mode === "original") state.mode = "solid";
         if (name === "tool" || name === "mode") viewer.cancelHands();
         if (take && state.mode === "points") stopTake();
         if (name === "condition") {
-          if (next !== "none" && !study(state.outfit)) dress(state, next);
+          if (!viewer.photo && next !== "none" && !study(state.outfit)) dress(state, next);
           configure(true);
         }
         if (name === "motion") {
@@ -530,6 +629,10 @@ function bindLab() {
   };
   byId("defaults").onclick = () => {
     Object.assign(state, labSettings({}, compact.matches));
+    if (viewer.photo) {
+      photos.reset();
+      photoDefaults(viewer.photo.manual);
+    }
     if (viewer.mode === "points") state.mode = "points";
     viewer.home();
     configure();
@@ -555,13 +658,19 @@ function bindLab() {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       releasePad();
+      photos.clips.stop();
       stopTake();
     }
     previousTime = performance.now();
   });
 }
 
+// History entries whose query strings differ (e.g. photo vs film) can
+// restore with popstate alone. Regular hash navigation may fire both.
+let routedHash;
 function route() {
+  if (routedHash === location.hash) return;
+  routedHash = location.hash;
   if (document.body.classList.contains("expanded")) expandViewer(false);
   previousView = null;
   const pages = {
@@ -578,8 +687,13 @@ function route() {
   }
   document.title = "NatuRust – NeDO · " + pages[id];
   previousTime = performance.now();
-  if (id === "lab" && viewer.renderer && state.mode !== "points") viewer.loadFigure();
+  if (id === "lab") {
+    photos.openLinked();
+    if (!viewer.photo && !byId("photoDialog").open && viewer.renderer && state.mode !== "points")
+      viewer.loadFigure();
+  }
   if (id !== "lab") {
+    photos.remove();
     viewer.cancelHands();
     releasePad();
     stopTake();
@@ -634,6 +748,7 @@ async function start() {
   )
     byId("loader").hidden = true;
   viewer.onReady = updateButtons;
+  window.addEventListener("popstate", route);
   window.addEventListener("hashchange", route);
   route();
   requestAnimationFrame(draw);

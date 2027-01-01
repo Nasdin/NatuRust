@@ -2,15 +2,30 @@
 
 # NatuRust – NeDO
 
-**One character, 11 poses and movements.** Scrub a landing, turn the camera and watch the skin stretch over the knee. Switch to a table wipe and follow the lag between the arm, soft tissue and satin. The simulation runs in your browser and can record five seconds of motion for a video model.
+**Explore 11 movements on a 3D character or [animate one photo](#animate-one-photo).** Scrub a landing, turn the camera or follow the lag between an arm, soft tissue and satin during a table wipe. The Rust simulation runs in your browser. You can drag the mesh and record the response.
 
-[**Open Motion Lab**](https://nasdin.github.io/NatuRust/) · [Light study](https://nasdin.github.io/NatuRust/?motion=walk&outfit=top&frame=face&view=solid&fabric=lagoon&tab=light&light=window&sweep=1&lightDirection=-69&elevation=22#lab) · [**Watch the 78-second walkthrough**](https://nasdin.github.io/NatuRust/walkthrough.mp4) · [AI close-up](https://nasdin.github.io/NatuRust/?shot=silk&view=split#film) · [Video Studio](https://nasdin.github.io/NatuRust/#studio) · [ComfyUI kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip)
+[**Open Motion Lab**](https://nasdin.github.io/NatuRust/) · [**Try a photo**](https://nasdin.github.io/NatuRust/?photo=jersey#lab) · [Light study](https://nasdin.github.io/NatuRust/?motion=walk&outfit=top&frame=face&view=solid&fabric=lagoon&tab=light&light=window&sweep=1&lightDirection=-69&elevation=22#lab) · [**Watch the 78-second walkthrough**](https://nasdin.github.io/NatuRust/walkthrough.mp4) · [AI close-up](https://nasdin.github.io/NatuRust/?shot=silk&view=split#film) · [Video Studio](https://nasdin.github.io/NatuRust/#studio) · [ComfyUI kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip)
 
 [![Screen recording of the same satin reach in the garment mesh and solid 3D views](assets/interactive.gif)](https://nasdin.github.io/NatuRust/?view=split&motion=satin&volume=750#lab)
 
 NatuRust combines an independent Rust port of [NatuPy](https://github.com/mino-minomushi/NatuPy) with a browser implementation of [NeDO](https://github.com/zhojyu/nedo). NatuPy predicts breast motion from the movement of the chest. NeDO helps refine the soft tissue and cloth on a shared 3D rig. The native library, command line, WebAssembly demo and ComfyUI node use the same fitted solver. [How the layers work](docs/deformation.md)
 
 Open **Guide** in the app to watch the walkthrough, compare all 11 motions or see the [15-second lighting study](https://nasdin.github.io/NatuRust/skin.mp4). Jump to [the motion map](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=8.417), [recording a take](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=35.167), [MiniMax inputs](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=50.75) or [validation](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=65.708). [Download the MP4](assets/walkthrough.mp4) · [English captions](assets/walkthrough.vtt)
+
+## Animate one photo
+
+[**Try the jersey portrait**](https://nasdin.github.io/NatuRust/?photo=jersey#lab) · [Forward lean](https://nasdin.github.io/NatuRust/?photo=table#lab) · [Close-up](https://nasdin.github.io/NatuRust/?photo=silk#lab) · [Watch the five-second MP4](https://nasdin.github.io/NatuRust/photo-take.mp4)
+
+[![Motion Lab screen recording. A cyan and orange mesh on the left follows two separate drags. The right panel shows the same movement on the shirt.](assets/photo.gif)](https://nasdin.github.io/NatuRust/?photo=jersey#lab)
+
+1. Open **Motion Lab → Upload photo**. Choose a JPEG, PNG or WebP up to 16 MB of one clothed adult you have permission to animate. A front view with both shoulders and the waist visible works best. To follow along, use [this fictional adult portrait](web/media/jersey.png).
+2. Check the placement in **Mesh** or **Split**. The browser estimates the chest region from the shoulders, torso angle and visible outline. In **Align**, drag the centre, resize at a corner or turn the orange handle. Select **Apply fit**. If detection fails, choose **Place by hand**.
+3. Choose **Rest** to isolate touch. Drag one side and release, then press **Shake** or **Squeeze**. Try **Run** or **Bounce**. Under **Fit**, adjust softness, damping and motion strength. **Original** freezes the source for comparison.
+4. Select **Photo → Record view · 5 s** for a clean clip. Keep the tab visible and download the MP4 or WebM before replacing the photo or leaving the lab. **3D avatar** clears the photo and restores your previous scene.
+
+The first fit downloads about 17 MB of detector files. Your image stays in the tab. No account, video model or API key is needed. The [sample MP4](assets/photo-take.mp4) came directly from the browser recorder.
+
+**What one view can tell you.** The fitted area moves while the pose, face and background stay in place. A single view cannot determine cup size, tissue properties or hidden geometry. The 750 mL default, chart and CSV describe the simulation. [How the fit works and where it can fail](docs/deformation.md#fitting-one-photo)
 
 ## Try it in 30 seconds
 
@@ -74,11 +89,11 @@ Open the [validation replay](https://nasdin.github.io/NatuRust/#validation) to o
 
 In the unseen 400 mL run with no support, the vertical travel at N3 is **61.08 mm** in Rust and **57.37 mm** in the finite-element reference. The same-time correlation is 0.907. The root-mean-square error over all 57 coordinates is 2.891 mm. Six of the [52 cases](validation/results.csv) carry reference-quality warnings. These are comparisons with a simulation, and the paper supplies no measured human trajectories.
 
-## Record a movement and animate a portrait
+## Record a 3D guide for a video model
 
 **No account is needed to explore, record or export.** The static GitHub Pages app runs the Rust solver, tracker, renderer and encoder on the visitor’s device. Video generation runs separately on your GPU or through your own MiniMax account.
 
-1. In **Motion Lab**, set the camera, choose **Record 5 s for MiniMax** and perform the movement. Keep the tab visible. The recording stores the pose, camera, lighting and simulated motion without the interface.
+1. In **Motion Lab**, switch to **3D avatar** if you have a photo open. Set the camera, choose **Record 5 s for MiniMax** and perform the movement. Keep the tab visible. The recording stores the pose, camera, lighting and simulated motion without the interface.
 2. **Video Studio** opens your recording. Choose one of four fictional adult portraits. Select **Render 5 s guide locally** to download a 576 × 768 MP4, or **Build kit with this pose** to save a complete ComfyUI project.
 3. Follow the [ComfyUI setup](comfyui/README.md). Open workflow **03** from the custom ZIP to animate the portrait with your recorded guide in MiniMax H3. The ZIP includes the ready-to-load graphs, inputs and Rust node. Model weights download separately.
 4. Bring the result back to [Live Film](https://nasdin.github.io/NatuRust/#film). Select a file, mark the centre of the bodice and choose **Track locally**. Inspect **Split**, then export the comparison MP4 or point CSV. [Film controls and CLI examples](docs/film.md)
@@ -155,7 +170,7 @@ npm test --prefix web
 python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 ```
 
-Open [localhost](http://127.0.0.1:8080/). Use WebGL 2 for the full avatar and WebCodecs with H.264 support for local video export. To host it elsewhere, serve the contents of `dist/` over HTTPS. No application server is needed.
+Open [localhost](http://127.0.0.1:8080/). Use WebGL 2 for the full avatar and photo view. Video export uses WebCodecs with H.264 support. The photo recorder can also use VP9 in WebM. To host it elsewhere, serve the contents of `dist/` over HTTPS. No application server is needed.
 
 ## Scope and credit
 

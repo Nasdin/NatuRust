@@ -51,12 +51,16 @@ The original model, data, motion examples, validation tables and point map are a
 
 The site serves its own copy of [Three.js](https://github.com/mrdoob/three.js) and [fflate](https://github.com/101arrowz/fflate) under MIT, plus Manrope and IBM Plex Mono from [Fontsource](https://fontsource.org/) under the SIL Open Font License. [Mediabunny 1.66.8](https://www.npmjs.com/package/mediabunny/v/1.66.8) is bundled from the unmodified [MPL 2.0 source package](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz). Exact versions and integrity values are in the web package lockfile. The [complete web dependency license texts](https://nasdin.github.io/NatuRust/WEB-LICENSES.txt) accompany the site.
 
+## Local photo fitting
+
+Photo mode serves [MediaPipe Tasks Vision 0.10.35](https://www.npmjs.com/package/@mediapipe/tasks-vision/v/0.10.35) and Google's unmodified [Pose Landmarker Lite](https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite) under the [Apache License 2.0](film/data/NeDO-LICENSE.txt). The [original float16 v1 model bundle](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task) is stored in `web/media/pose-lite.task`. Its SHA-256 is `59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a`. The photo fitter and visibility rules are part of NatuRust. Google does not supply a measurement of the subject's body size or material properties.
+
 ## Motion Lab figure
 
 The head, limbs, skeleton, walk and run cycles derive from [Woman Base Mesh by Grab3D](https://grab3d.com/models/characters/woman-base-character/), dedicated to the public domain under [CC0 1.0](https://grab3d.com/license/). NatuRust replaces the central torso with a 65-ring surface, fits it to the NatuPy landmarks, and adds garment meshes, materials, motion bindings and pose controls. The four compact [arm tracks](film/data/arms/) are derived from this CC0 rig and its animations with [the track packer](tools/pack_arms.mjs). The procedural hair and skin details are generated at runtime.
 
 ## AI-generated media
 
-The portraits are original, AI-generated depictions of a fictional 35-year-old character made with OpenAI ImageGen. The public character videos use Lightricks [LTX-Video](https://huggingface.co/Lightricks/LTX-Video) under the [LTXV Open Weights License 0.X](https://huggingface.co/Lightricks/LTX-Video/blob/main/LTX-Video-Open-Weights-License-0.X.txt). Motion guides and mesh overlays are rendered by NatuRust.
+The portraits are original, AI-generated depictions of fictional adults made with OpenAI ImageGen. The Jersey GIF and MP4 were recorded in Motion Lab from a single generated portrait of a 35-year-old woman. The four AI video examples in Live Film use Lightricks [LTX-Video](https://huggingface.co/Lightricks/LTX-Video) under the [LTXV Open Weights License 0.X](https://huggingface.co/Lightricks/LTX-Video/blob/main/LTX-Video-Open-Weights-License-0.X.txt). Motion guides and mesh overlays are rendered by NatuRust.
 
-ComfyUI, MiniMax H3, MiniMax H3 Image, LTX-Video, text encoders and model adapters are separate downloads. Their terms apply independently. The site and kit do not distribute model weights or MiniMax H3 outputs. See the [workflow notes](https://github.com/Nasdin/NatuRust/blob/main/comfyui/README.md).
+ComfyUI, MiniMax H3, MiniMax H3 Image, LTX-Video, text encoders and model adapters are separate downloads. Their terms apply independently. The site and kit do not distribute generative model weights or MiniMax H3 outputs. See the [workflow notes](https://github.com/Nasdin/NatuRust/blob/main/comfyui/README.md).

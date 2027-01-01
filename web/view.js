@@ -151,6 +151,7 @@ export class Viewer {
   }
 
   draw(settings, history, step, playbackTime) {
+    if (this.photo) return this.photo.draw(settings);
     this.settings = settings;
     const { mode, markers, trails, point, outfit } = settings;
     const { ctx, width: w, height: h } = fitCanvas(this.overlay);

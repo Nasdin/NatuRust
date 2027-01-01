@@ -1,5 +1,5 @@
 //! Rust/WASM entry points for the browser rig. The host may write to
-//! film upload, hand fit, motion and refinement scratch buffers. All remaining
+//! film upload, hand fit, photo visibility, motion and refinement buffers. Remaining
 //! views are read-only and valid until reconfiguration, checkpoint restore or memory growth.
 mod body;
 mod expression;
@@ -8,6 +8,7 @@ mod fingers;
 mod interaction;
 mod neckline;
 mod panel;
+mod photo;
 mod refine;
 use naturust::{CONDITIONS, Config, Drive, Frame, Side};
 use naturust_film::{AvatarModel, Clip, Preset, Reach, Tissue, WipeFrame, rig_frame};
@@ -176,6 +177,7 @@ pub extern "C" fn configure(
     let (Ok(left), Ok(right)) = (make(Side::Left), make(Side::Right)) else {
         return false;
     };
+    photo::photo_clear();
     CHECKPOINTS.with_borrow_mut(Vec::clear);
     PAIR.set(Some(Pair {
         models: [left, right],
