@@ -1,6 +1,6 @@
 # NatuRust · LTX-Video samples
 
-**These silent AI-generated clips depict fictional 35-year-old women.** Each video uses one original AI-generated portrait and shows the footage before garment simulation. The original Ruby, Terrace and Aria takes exhibit some camera movement. The table scene uses a masked guide for steady framing.
+**These silent AI-generated clips depict fictional 35-year-old women.** Each video uses one original AI-generated portrait and shows the footage before garment simulation. The original Ruby, Terrace and Aria takes exhibit some camera movement. The alternate takes use steadier framing.
 
 | Clip | Input portrait | Pixels | Seed | Final image guide |
 | --- | --- | --- | ---: | --- |
@@ -8,6 +8,9 @@
 | [Terrace](AI-generated-terrace.mp4) | [terrace.png](../web/media/terrace.png) | 320 × 480 | 27182818 | Portrait only |
 | [Aria](AI-generated-aria.mp4) | [aria.png](../web/media/aria.png) | 320 × 480 | 27182818 | Portrait only |
 | [Table](AI-generated-table.mp4) | [table.png](https://github.com/Nasdin/NatuRust/blob/4fa9a0074c511ce2da56240b02162a5017b48f8d/web/media/table.png) | 512 × 768 | 42 | Frame 120, strength 1. Subtract 420 × 512 at (0, 256) |
+| [Terrace alternate](AI-generated-terrace-alternate.mp4) | [terrace.png](../web/media/terrace.png) | 512 × 768 | 37149 | Frame 120, strength 1. Subtract 420 × 672 at (0, 96) |
+| [Aria alternate](AI-generated-aria-alternate.mp4) | [aria.png](../web/media/aria.png) | 512 × 768 | 42 | Frame 120, strength 1. Subtract 420 × 672 at (0, 96) |
+| [Ruby alternate](AI-generated-ruby-alternate.mp4) | [ruby.png](../web/media/ruby.png) | 512 × 768 | 37149 | Frame 120, strength 1. Subtract 353 × 614 at (77, 0) |
 
 ## How the clips were made
 
@@ -34,6 +37,18 @@ A still tripod camera films a woman in her mid-thirties in a blue satin evening 
 ### Table
 
 A woman slowly cleans a wooden kitchen table with an ivory cloth. The 35-year-old East Asian woman leans forward and looks down at the cloth. Her right palm presses the cloth flat to the wood, and she wipes the tabletop with one long, slow, deliberate sweep from left to centre, then draws the cloth gently back. Her left hand rests at the right edge of the table. She lifts her eyes, straightens slightly and smiles warmly into the camera. Her burgundy satin dress remains opaque and secure. Soft light, natural movement, tripod camera. One continuous take.
+
+### Terrace alternate
+
+She turns her shoulders toward the camera, tilts her head slightly and smiles as she shifts her weight onto her other hip. A 35-year-old woman wearing the same opaque emerald satin gown on a rooftop terrace at dusk. Her arms rest by her sides. A light breeze ruffles a few strands of hair. Warm city lights, fixed camera, one continuous shot.
+
+### Aria alternate
+
+With her arms relaxed by her sides, she sways her shoulders gently to the left and right, tilts her head and smiles warmly. A 35-year-old woman with ivory earrings and dark hair in a bun, in a high-necked blue satin evening dress. Static camera and a soft amber reception background. One continuous shot.
+
+### Ruby alternate
+
+A 35-year-old woman in an opaque ruby-red satin evening dress slowly bows her head and shoulders over the table in a playful laugh. Looking down, she leans in a little farther. Then she looks up with a warm, knowing smile, straightens her back and relaxes, both hands still on the table. Her dark hair is pinned up, her ivory earrings sway gently. The room has warm golden light. The tripod camera stays completely still, showing the top of her head at all times.
 
 ## Separate motion reference
 
