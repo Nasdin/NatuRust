@@ -38,7 +38,7 @@
         "Node name for S&R": "LoadImage"
       },
       "widgets_values": [
-        "aria.png",
+        "ruby.png",
         "image"
       ]
     },
@@ -375,7 +375,7 @@
         "Node name for S&R": "MiniMaxH3ReferenceToVideo"
       },
       "widgets_values": [
-        "A single uninterrupted live-action portrait at a softly lit evening reception. Show only the 35-year-old woman in <Picture 1>, with her own face, loosely pinned dark hair, ivory drop earrings and fully opaque, pale blue satin evening dress with a high round neckline and short sleeves. Keep the same warm room, golden lamps, flowers, table setting and shallow focus as <Picture 1>. Use <Video 1> solely for the timing of her upper body movement. All visible details come from <Picture 1>.\nAt first she stands comfortably upright. From 0.5 to 1.7 seconds she inclines her head and shoulders forward a little, making friendly eye contact. At 2 seconds she tilts her head, raises one eyebrow and breaks into a small playful smile. From 2.6 to 3.8 seconds she gently straightens, her earrings sway and settle, and the satin relaxes into soft folds. She holds the smile until the end. Realistic adult face and skin texture, a natural blink, subtle breathing. Stable eye-level camera, fixed waist-up framing with her entire head in view, constant light, one take, quiet scene.",
+        "A single locked tripod shot. The camera is stationary for the whole five seconds and every lamp and flower in the background remains perfectly still. Stable eye-level medium portrait from the hips upward with clear headroom above her hair. Use <Picture 1> for the identity, outfit and warm evening reception. Only the same 35-year-old woman is visible in the same opaque ruby-red satin evening gown with wide straps, ivory earrings and dark hair pinned up. Use <Video 1> exclusively to time the movement of her shoulders as she leans and returns.\nShe starts standing upright, quietly smiling. From 0.5 to 1.7 seconds she leans in slightly with a gentle sideways tilt as if to share a secret. She glances down, then looks up into the camera at two seconds with an amused, closed-mouth smile. From 2.6 to 3.8 seconds she smoothly straightens and relaxes, her smile lingering. Her lips remain closed. Subtle motion of the earrings and satin as they settle. Natural skin texture and realistic light, the entire head always visible in frame.",
         448,
         672,
         124,
@@ -821,7 +821,7 @@
     {
       "id": 22,
       "type": "SaveVideo",
-      "title": "Save AI-generated-H3-aria · MP4",
+      "title": "Save AI-generated-H3-ruby · MP4",
       "pos": [
         2832,
         110
@@ -852,7 +852,7 @@
         "Node name for S&R": "SaveVideo"
       },
       "widgets_values": [
-        "NatuRust/AI-generated-H3-aria",
+        "NatuRust/AI-generated-H3-ruby",
         "mp4",
         "auto"
       ]

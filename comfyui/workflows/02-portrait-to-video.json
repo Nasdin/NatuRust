@@ -38,7 +38,7 @@
         "Node name for S&R": "LoadImage"
       },
       "widgets_values": [
-        "aria.png",
+        "ruby.png",
         "image"
       ]
     },
@@ -176,7 +176,7 @@
         "Node name for S&R": "CLIPTextEncode"
       },
       "widgets_values": [
-        "A waist-up shot of a smiling woman in her mid thirties at an evening reception. She wears an opaque pale ice-blue satin dress and white earrings. She sways gently from side to side, leans forward with a little laugh, then returns to standing. She blinks and smiles warmly. Her shoulders and earrings move naturally. Soft golden lamps in the background, realistic fabric. A locked camera, one continuous shot, normal speed."
+        "A 35-year-old woman in an opaque ruby-red satin evening dress slowly bows her head and shoulders over the table in a playful laugh. Looking down, she leans in a little farther. Then she looks up with a warm, knowing smile, straightens her back and relaxes, both hands still on the table. Her dark hair is pinned up, her ivory earrings sway gently. The room has warm golden light. The tripod camera stays completely still, showing the top of her head at all times."
       ]
     },
     {
@@ -625,9 +625,9 @@
         "bra",
         1,
         1,
-        0.525,
-        0.595,
-        590,
+        0.52,
+        0.58,
+        610,
         false,
         "tracked"
       ],

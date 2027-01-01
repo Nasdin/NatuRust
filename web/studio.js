@@ -5,7 +5,7 @@ import { generatePortrait, submitVideo, videoRequest, getVideo } from "./minimax
 const $ = (id) => document.getElementById(id);
 const motions = ["Run", "Bounce", "Dance", "Rest", "Lean", "Turn", "Wipe", "Walk", "Jump", "Push-up"];
 const defaultPortrait = "./silk.png";
-import { clips } from "./shots.js";
+import { clips, defaultClip } from "./shots.js";
 
 function asData(blob) {
   return new Promise((resolve, reject) => {
@@ -67,15 +67,10 @@ export function attachStudio(lab, changeMotion) {
       6,
       "She glances down, leans in and slides the cloth toward the centre and back. Her left hand stays planted on the wood. She looks up and smiles. Locked camera.",
     ],
-    aria: [
-      "Aria in a blue dress at a reception",
-      2,
-      "She sways to quiet dinner music, smiles, and briefly glances down. Warm overhead light and a steady camera.",
-    ],
     ruby: [
       "Aria leaning forward in a ruby evening dress",
       4,
-      "She leans forward a little to share a secret across a dinner table. A playful smile, then she straightens gently. Keep the camera still.",
+      "She leans forward a little to share a secret across a table. A playful smile, then she straightens gently. Keep the camera still.",
     ],
     terrace: [
       "Aria turning in a green satin dress on a terrace",
@@ -102,7 +97,7 @@ export function attachStudio(lab, changeMotion) {
     }
     player.pause();
     const look = portraitBlob ? "custom" : portrait.slice(2, -4);
-    const sample = clips[look] ?? clips.aria;
+    const sample = clips[look] ?? clips[defaultClip];
     const src =
       mode === "sample"
         ? sample.result
@@ -446,7 +441,7 @@ export function attachStudio(lab, changeMotion) {
   return {
     sample() {
       const look = portrait.slice(2, -4);
-      return Object.hasOwn(clips, look) ? look : "aria";
+      return Object.hasOwn(clips, look) ? look : defaultClip;
     },
     setTake(recording) {
       take = recording;

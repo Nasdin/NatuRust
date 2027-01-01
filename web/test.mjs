@@ -252,10 +252,31 @@ test("every static preview and download resolves in the built site", async () =>
     "naturust.wasm",
     "bounce.mp4",
     "bounce-mesh.mp4",
-    "aria.png",
+    "silk.png",
   ])
     assert.ok(refs.has(path), path);
   for (const path of refs) assert.ok((await readFile(new URL(path, root))).length > 0, path);
+});
+
+test("retired film links fall back to the close-up and no retired assets are shipped", async () => {
+  const { clips, filmOptions, defaultClip } = await import("./shots.js");
+  const { unzipSync } = await import("fflate");
+  const root = new URL("../dist/", import.meta.url);
+  assert.equal(defaultClip, "silk");
+  assert.equal(filmOptions("?shot=aria").shot, defaultClip);
+  assert.equal(Object.hasOwn(clips, "aria"), false);
+  const html = await readFile(new URL("index.html", root), "utf8");
+  const portraits = Array.from(html.matchAll(/data-look="([^"]+)"/g), (m) => m[1]);
+  assert.deepEqual(
+    portraits,
+    Object.keys(clips).filter((id) => id !== "bounce"),
+  );
+  const files = await readdir(root);
+  const kit = unzipSync(await readFile(new URL("naturust-comfyui.zip", root)));
+  const retired = /\baria(?:\.png|-(?:track\.csv|(?:base|motion)\.mp4))\b/i;
+  for (const path of [...files, ...Object.keys(kit)]) assert.doesNotMatch(path, retired);
+  for (const path of Object.keys(kit).filter((p) => p.endsWith(".json")))
+    assert.doesNotMatch(new TextDecoder().decode(kit[path]), retired);
 });
 
 test("the offline ComfyUI kit contains the exact tested module and every workflow input", async () => {
@@ -321,7 +342,7 @@ test("custom kits keep portrait, motion, tuning, UI and API graphs in sync", asy
   const guide = new Uint8Array([1, 3, 5]);
   const custom = new Uint8Array([2, 4, 6]);
   for (const [look, motion] of [
-    ["aria", 2],
+    ["table", 2],
     ["ruby", 4],
     ["terrace", 5],
     ["custom", 0],
@@ -433,11 +454,11 @@ test("film presets match the exact 3D guide samples and do not depend on seek or
 test("public film links replay an example, motion and comparison without local file names", async () => {
   const { filmOptions, filmUrl, defaultClip } = await import("./shots.js");
   const url = "https://nasdin.github.io/NatuRust/?v=215#film";
-  const link = new URL(filmUrl(url, "aria", 1, "mesh"));
+  const link = new URL(filmUrl(url, "ruby", 1, "mesh"));
   assert.equal(link.searchParams.get("motion"), "bounce");
   assert.equal(link.hash, "#film");
   assert.equal(link.searchParams.get("v"), "215");
-  assert.deepEqual(filmOptions(link.search), { shot: "aria", motion: 1, mode: "mesh" });
+  assert.deepEqual(filmOptions(link.search), { shot: "ruby", motion: 1, mode: "mesh" });
   for (const mode of ["source", "mesh", "sim", "split"]) {
     for (let motion = -1; motion < 10; motion++) {
       const roundtrip = new URL(filmUrl(link.href, "bounce", motion, mode));

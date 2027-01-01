@@ -21,7 +21,7 @@ You need a recent [ComfyUI](https://docs.comfy.org/installation/system_requireme
 
 1. Unzip the kit. Copy the entire `custom_nodes/naturust` folder to your ComfyUI `custom_nodes` folder. Copy the files from `input` into ComfyUI’s `input` folder.
 2. Use the Python interpreter that runs ComfyUI. From the ComfyUI folder run `python -m pip install -r custom_nodes/naturust/requirements.txt`. On Windows portable, run `.\python_embeded\python.exe -m pip install -r .\ComfyUI\custom_nodes\naturust\requirements.txt` from the portable root. Restart ComfyUI.
-3. Drag `workflows/01-apply-to-video.json` onto the canvas. Select **Run**. Look in `output/NatuRust` for a five-second MP4 with a moving grid. Turn **show_mesh** off for the rendered fabric. Select **aria-base.mp4** for the AI dinner shot with centre (0.525, 0.595) and width 590 mm.
+3. Drag `workflows/01-apply-to-video.json` onto the canvas. Select **Run**. Look in `output/NatuRust` for a five-second MP4 with a moving grid. Turn **show_mesh** off for the rendered fabric. Select **table-base.mp4** for the AI table wipe with centre (0.53, 0.565) and width 660 mm.
 4. To use another shot, choose your own clothed fictional adult in **Load Video**. Adjust **center_x** and **center_y** to the middle of the bodice in the first frame. Use **view_width_mm** to set how wide the frame is at chest depth. Check alignment in mesh mode first.
 
 The **motion** menu defaults to **tracked**. Select **bounce**, **lean** or another lab preset to change the simulation drive while keeping the tracking. **rest** shows the source without secondary motion added.
@@ -32,7 +32,7 @@ The node returns a batch of RGB images and a CSV string of left and right N3 dis
 
 For `02-portrait-to-video.json`, put [ltxv-2b-0.9.8-distilled.safetensors](https://huggingface.co/Lightricks/LTX-Video/resolve/main/ltxv-2b-0.9.8-distilled.safetensors) in `models/checkpoints/` and [t5xxl_fp16.safetensors](https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp16.safetensors) in `models/text_encoders/`. Read the [LTX-Video license](https://huggingface.co/Lightricks/LTX-Video/blob/main/LTX-Video-Open-Weights-License-0.X.txt) before use.
 
-Restart ComfyUI, load workflow 02 and choose **aria.png**. Set a consistent scene prompt and run. The graph generates 121 frames at 320 × 480, keeps the first 120 at 24 fps and saves both the source and simulated videos. Keep the face and shoulders visible. Label generated media as AI-generated.
+Restart ComfyUI, load workflow 02 and choose **ruby.png**. Set a consistent scene prompt and run. The graph generates 121 frames at 320 × 480, keeps the first 120 at 24 fps and saves both the source and simulated videos. Keep the face and shoulders visible. Label generated media as AI-generated.
 
 Workflows **02b** and **02c** render at 512 × 768 with the same 121-to-120 frame trim. A masked end image guides the background while the subject moves. The example seeds are 42 and 873, respectively. These are the public films. The MP4 guide is an input to H3 only. LTX-Video gets its movement from text and image conditioning.
 
@@ -47,7 +47,6 @@ Use **01** with a short, continuous shot of one clothed fictional adult. Enable 
 | `silk-base.mp4` | 0.51 | 0.73 | 465 |
 | `table-base.mp4` | 0.53 | 0.565 | 660 |
 | `ruby-base.mp4` | 0.52 | 0.58 | 610 |
-| `aria-base.mp4` | 0.525 | 0.595 | 590 |
 | `terrace-base.mp4` | 0.57 | 0.505 | 725 |
 
 For instance, our local **03d** output aligned at (0.535, 0.85) and 645 mm. We used 400 mL per side, bra support, softness 1 and damping 1. The forearm briefly crosses the fabric during the sweep. Inspect the entire clip before saving.
@@ -85,16 +84,15 @@ Review the [H3 video license](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/m
 
 ### Fixed H3 examples
 
-These are the settings we ran in ComfyUI 0.50.0 on a GeForce RTX 4070 Ti with 12 GB VRAM and 32 GB system RAM. All four runs used seed 27182818, the W6A8 reference model and the four-step Turbo LoRA. The times are individual runs on that machine. Loading models from disk can take longer.
+These are the settings we ran in ComfyUI 0.50.0 on a GeForce RTX 4070 Ti with 12 GB VRAM and 32 GB system RAM. All three runs used seed 27182818, the W6A8 reference model and the four-step Turbo LoRA. The times are individual runs on that machine. Loading models from disk can take longer.
 
 | Graph in starter kit | Input portrait | Motion file | Anchor frame | Output size | Generation time |
 | --- | --- | --- | ---: | --- | ---: |
-| 03 | Aria | `lean-guide-24.mp4` | None | 448 × 672 | 59.5 s |
 | 03b | Ruby | `lean-guide-24.mp4` | 47 | 448 × 672 | 60.8 s |
 | 03c | Table | `lean-guide-24.mp4` | 0 | 576 × 864 | 94.6 s |
 | 03d | Silk | `silk-guide-24.mp4` | 0 | 576 × 864 | 94.6 s |
 
-**03d** uses the tight shot with the table below the frame. **03c** uses a lean guide for the shoulders and a directed wiping action for the hand. In a custom ZIP the main **03** graph always reads `motion-24.mp4`, including your changes. The numbered variants remain fixed, so you can compare the settings.
+The starter **03** opens the Ruby portrait with a generic, unanchored lean guide. **03b** adds the frame-47 anchor from the timed run. **03d** uses the tight shot with the table below the frame. **03c** uses a lean guide for the shoulders and a directed wiping action for the hand. In a custom ZIP the main **03** graph always reads `motion-24.mp4`, including your changes. The numbered variants remain fixed, so you can compare the settings.
 
 This is the launch command for the tested Python environment on Windows. Run it inside the ComfyUI folder after installing ComfyUI and its dependencies. The optional flags make use of fast local storage and reserve GPU headroom. The server listens only on your machine.
 
@@ -106,7 +104,7 @@ Open [the local editor](http://127.0.0.1:8199/). If an older build lacks a flag 
 
 ### Make another fictional adult portrait
 
-The five included portraits let you skip this download. For an original character, load `04-minimax-h3-portrait.json`. Choose an opaque outfit, a fixed waist-up composition and a clear view of both shoulders. Install these independent image-generation weights first.
+The four included portraits let you skip this download. For an original character, load `04-minimax-h3-portrait.json`. Choose an opaque outfit, a fixed waist-up composition and a clear view of both shoulders. Install these independent image-generation weights first.
 
 | Folder | File |
 | --- | --- |

@@ -77,7 +77,7 @@ export const action = [
   "lightly bouncing in place with a small torso twist",
   "swaying gently in place to music",
   "standing quietly with relaxed shoulders",
-  "leaning forward slightly, smiling at a dinner guest, then easing upright again",
+  "leaning forward slightly, smiling at the camera, then easing upright again",
   "turning gracefully toward the camera and shifting her weight onto one hip",
   "leaning over a wooden table, wiping it with a folded cloth under her right hand, then looking up and smiling",
   "walking at an even pace",

@@ -18,7 +18,11 @@ const out = resolve("../dist");
 await mkdir(out, { recursive: true });
 // Keep repeat builds deployable without accumulating stale lazy-loaded chunks.
 for (const file of await readdir(out)) {
-  if (/^[a-z0-9-]+-[A-Z0-9]{8}\.js$/.test(file)) await unlink(join(out, file));
+  if (
+    ["aria.png", "aria-base.mp4", "aria-motion.mp4", "aria-track.csv"].includes(file) ||
+    /^[a-z0-9-]+-[A-Z0-9]{8}\.js$/.test(file)
+  )
+    await unlink(join(out, file));
 }
 const wasm = join(target_directory, "wasm32-unknown-unknown/release/naturust_web.wasm");
 const files = new Map([
@@ -26,7 +30,6 @@ const files = new Map([
   ["index.html", "index.html"],
   ["../assets/icon.svg", "icon.svg"],
   ["media/athlete.glb", "athlete.glb"],
-  ["media/aria.png", "aria.png"],
   ["media/table.png", "table.png"],
   ["media/silk.png", "silk.png"],
   ["../LICENSE", "LICENSE.txt"],
@@ -99,12 +102,10 @@ for (const name of [
 }
 for (const name of [
   "silk.png",
-  "aria.png",
   "ruby.png",
   "terrace.png",
   "table.png",
   "bounce.mp4",
-  "aria-base.mp4",
   "table-base.mp4",
   "silk-base.mp4",
   "ruby-base.mp4",

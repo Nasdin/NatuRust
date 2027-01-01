@@ -12,12 +12,11 @@ await mkdir(join(dir, "api"), { recursive: true });
 const model = "ltxv-2b-0.9.8-distilled.safetensors";
 const encoder = "t5xxl_fp16.safetensors";
 const fps = 24;
-const direction =
-  "A waist-up shot of a smiling woman in her mid thirties at an evening reception. She wears an opaque pale ice-blue satin dress and white earrings. She sways gently from side to side, leans forward with a little laugh, then returns to standing. She blinks and smiles warmly. Her shoulders and earrings move naturally. Soft golden lamps in the background, realistic fabric. A locked camera, one continuous shot, normal speed.";
+const direction = directions.ruby.prompt;
 
 function workflow(variant) {
   const generative = variant !== "track";
-  const look = variant.startsWith("ltx-") ? variant.slice(4) : "aria";
+  const look = variant.startsWith("ltx-") ? variant.slice(4) : "ruby";
   const shot = variant.startsWith("ltx-") ? directions[look] : null;
   const subject = look + ".png";
   const seed = shot?.seed ?? 42;
@@ -139,7 +138,7 @@ function workflow(variant) {
       { filename_prefix: "NatuRust/" + stem, format: "mp4", "format.codec": "auto" },
     );
   }
-  if (variant === "h3-video") h3Video(node, save);
+  if (variant === "h3-video") h3Video(node, save, "ruby", false);
   else if (variant === "h3-ruby") h3Video(node, save, "ruby");
   else if (variant === "h3-table") h3Video(node, save, "table");
   else if (variant === "h3-silk") h3Video(node, save, "silk");

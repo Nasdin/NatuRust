@@ -37,8 +37,8 @@ The browser uses WebAssembly and Canvas for simulation. Local file import and ex
 Install [FFmpeg](https://ffmpeg.org/download.html) with `ffprobe` and the `libx264` encoder on your PATH. From the repository root, try these commands.
 
 ```sh
-cargo run --locked --release -p naturust-film -- apply web/media/aria-base.mp4 dinner.mp4 --adult
-cargo run --locked --release -p naturust-film -- apply web/media/aria-base.mp4 mesh.mp4 --adult --motion bounce --mesh
+cargo run --locked --release -p naturust-film -- apply web/media/table-base.mp4 table.mp4 --adult --u 0.53 --v 0.565 --span-mm 660
+cargo run --locked --release -p naturust-film -- apply web/media/table-base.mp4 mesh.mp4 --adult --u 0.53 --v 0.565 --span-mm 660 --motion bounce --mesh
 cargo run --locked --release -p naturust-film -- apply web/media/silk-base.mp4 close-up.mp4 --adult --u 0.51 --v 0.73 --span-mm 465 --satin-grid
 ```
 

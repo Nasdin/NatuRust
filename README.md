@@ -31,7 +31,7 @@ The solver has nine fitted sizes from 100 to 984.55 mL per side and four support
 **No account is needed to explore, record or export.** The static GitHub Pages app runs the Rust solver, tracker, renderer and encoder on the visitor’s device. Video generation runs separately on your GPU or through your own MiniMax account.
 
 1. In **Motion Lab**, set the camera, choose **Record 5 s for MiniMax** and perform the movement. Keep the tab visible. The recording stores the pose, camera and simulated motion without the interface.
-2. **Video Studio** opens your recording. Choose one of five fictional adult portraits. Select **Render 5 s guide locally** to download a 576 × 768 MP4, or **Build kit with this pose** to save a complete ComfyUI project.
+2. **Video Studio** opens your recording. Choose one of four fictional adult portraits. Select **Render 5 s guide locally** to download a 576 × 768 MP4, or **Build kit with this pose** to save a complete ComfyUI project.
 3. Follow the [ComfyUI setup](comfyui/README.md). Open workflow **03** from the custom ZIP to animate the portrait with your recorded guide in MiniMax H3. The ZIP includes the ready-to-load graphs, inputs and Rust node. Model weights download separately.
 4. Bring the result back to [Live Film](https://nasdin.github.io/NatuRust/#film). Select a file, mark the centre of the bodice and choose **Track locally**. Inspect **Split**, then export the comparison MP4 or point CSV. [Film controls and CLI examples](docs/film.md)
 
@@ -41,11 +41,13 @@ You can run **01** immediately with the included sample and no AI weights. **02*
 
 [![AI-generated close-up of Lin in a silver-blue dress, with the satin grid at left and the simulation at right](assets/silk.gif)](https://nasdin.github.io/NatuRust/?shot=silk&motion=bounce&view=split#film)
 
-[Close-up](https://nasdin.github.io/NatuRust/?shot=silk&view=split#film) · [Table wipe](https://nasdin.github.io/NatuRust/?shot=table#film) · [Lean in](https://nasdin.github.io/NatuRust/?shot=ruby#film) · [Terrace turn](https://nasdin.github.io/NatuRust/?shot=terrace#film) · [Dinner](https://nasdin.github.io/NatuRust/?shot=aria#film) · [All prompts and settings](docs/prompts.md)
+[Close-up](https://nasdin.github.io/NatuRust/?shot=silk&view=split#film) · [Table wipe](https://nasdin.github.io/NatuRust/?shot=table#film) · [Lean in](https://nasdin.github.io/NatuRust/?shot=ruby#film) · [Terrace turn](https://nasdin.github.io/NatuRust/?shot=terrace#film) · [All prompts and settings](docs/prompts.md)
+
+[![Table wipe, forward lean and terrace turn, three AI-generated shots with the garment simulation](assets/poses.gif)](https://nasdin.github.io/NatuRust/?shot=table#film)
 
 The public footage is AI-generated with LTX-Video from original portraits of fictional adults. In **Live Film**, choose **Track this film** to estimate the drive from the shoulders. Choose **Bounce** to apply the lab rhythm while the mesh follows the footage. **Rest** isolates the original movement. The close-up’s blue grid follows the visible satin by colour. It illustrates placement and cannot reconstruct hidden geometry.
 
-Local MiniMax H3 was tested on an RTX 4070 Ti with 12 GB of VRAM. The close-up used the [five-second wipe guide](assets/silk-guide-24.mp4), 576 × 864 output and four Turbo steps. It took 94.6 seconds on that machine. The [H3 licence](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) restricts where outputs may be displayed, so the generated H3 videos stay local. [Reproduce all four H3 setups](comfyui/README.md#fixed-h3-examples).
+Local MiniMax H3 was tested on an RTX 4070 Ti with 12 GB of VRAM. The close-up used the [five-second wipe guide](assets/silk-guide-24.mp4), 576 × 864 output and four Turbo steps. It took 94.6 seconds on that machine. The [H3 licence](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) restricts where outputs may be displayed, so the generated H3 videos stay local. [Reproduce all three H3 setups](comfyui/README.md#fixed-h3-examples).
 
 ## Try the native port
 

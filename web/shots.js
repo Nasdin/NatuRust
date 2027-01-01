@@ -17,11 +17,6 @@ export const references = {
     prompt:
       "A single five-second, photorealistic shot from a locked tripod in a warm kitchen at night. Match <Picture 1> exactly for the same 35-year-old East Asian woman, pinned dark hair, pearl earrings, opaque burgundy satin evening dress with wide straps, folded ivory cleaning cloth and polished wooden table. Her fitted dress remains securely in place throughout. The full head, both shoulders, her hands and the tabletop remain visible. The pendant lamp and city lights are absolutely stationary. Use <Video 1> only for the timing of her shoulders leaning and settling. All visible details come from <Picture 1>.\nThe woman is already leaning over the table. She looks down at the cloth under her right palm at screen left. From 0.5 to 2.2 seconds she leans a little farther forward and wipes the wood in one slow, broad stroke from screen left to the centre. Her fingers and palm stay in contact with the folded cloth, which slides flat along the tabletop. Her left hand remains planted at screen right. From 2.2 to 3.8 seconds she draws the same cloth back and eases upright slightly. She looks up into the camera with a warm, playful smile. Realistic fabric folds, quiet natural breathing, one gentle blink. The camera, lighting and background stay perfectly still.",
   },
-  aria: {
-    seed: 27182818,
-    prompt:
-      "A single uninterrupted live-action portrait at a softly lit evening reception. Show only the 35-year-old woman in <Picture 1>, with her own face, loosely pinned dark hair, ivory drop earrings and fully opaque, pale blue satin evening dress with a high round neckline and short sleeves. Keep the same warm room, golden lamps, flowers, table setting and shallow focus as <Picture 1>. Use <Video 1> solely for the timing of her upper body movement. All visible details come from <Picture 1>.\nAt first she stands comfortably upright. From 0.5 to 1.7 seconds she inclines her head and shoulders forward a little, making friendly eye contact. At 2 seconds she tilts her head, raises one eyebrow and breaks into a small playful smile. From 2.6 to 3.8 seconds she gently straightens, her earrings sway and settle, and the satin relaxes into soft folds. She holds the smile until the end. Realistic adult face and skin texture, a natural blink, subtle breathing. Stable eye-level camera, fixed waist-up framing with her entire head in view, constant light, one take, quiet scene.",
-  },
   ruby: {
     seed: 27182818,
     anchor: 47,
@@ -57,18 +52,10 @@ export const directions = {
     prompt:
       "She turns her shoulders toward the camera, tilts her head slightly and smiles as she shifts her weight onto her other hip. A 35-year-old woman wearing the same opaque emerald satin gown on a rooftop terrace at dusk. Her arms rest by her sides. A light breeze ruffles a few strands of hair. Warm city lights, fixed camera, one continuous shot.",
   },
-  aria: {
-    seed: 42,
-    mask: [0, 96, 420, 672],
-    motion: 2,
-    prompt:
-      "With her arms relaxed by her sides, she sways her shoulders gently to the left and right, tilts her head and smiles warmly. A 35-year-old woman with ivory earrings and dark hair in a bun, in a high-necked blue satin evening dress. Static camera and a soft amber reception background. One continuous shot.",
-  },
 };
 export const framing = {
   silk: { u: 0.51, v: 0.73, span: 465 },
   table: { u: 0.53, v: 0.565, span: 660 },
-  aria: { u: 0.525, v: 0.595, span: 590 },
   ruby: { u: 0.52, v: 0.58, span: 610 },
   terrace: { u: 0.57, v: 0.505, span: 725 },
   custom: { u: 0.5, v: 0.59, span: 590 },
@@ -87,7 +74,6 @@ export const clips = {
   silk: { ...filmClip("silk", "Satin close-up"), satin: true },
   table: filmClip("table", "Table wipe"),
   ruby: filmClip("ruby", "Lean in"),
-  aria: filmClip("aria", "Dinner"),
   terrace: filmClip("terrace", "Terrace"),
   bounce: {
     label: "Bounce",

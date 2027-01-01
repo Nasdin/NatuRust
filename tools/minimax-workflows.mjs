@@ -3,7 +3,7 @@ import { references } from "../web/shots.js";
 const videoRepo = "Comfy-Org/MiniMax-H3";
 const imageRepo = "Comfy-Org/MiniMax-H3-Image";
 const portrait =
-  "A waist-up photograph of a fictional woman in her mid-thirties at an evening reception. Dark brown eyes and hair in a low bun, white drop earrings and an opaque ice-blue satin dress. Relaxed shoulders, arms at her sides, gentle smile toward the camera. Sharp focus on her face and fabric, warm practical lights, softly blurred restaurant interior.";
+  "A tight waist-up fashion portrait of one fictional 35-year-old East Asian woman in an opaque, silver-blue satin evening dress, hair pinned up and pearl earrings. Leaning slightly forward, looking down with a gentle smile. Front view from slightly above, soft light on a blue studio backdrop. Entire face visible, shoulders and arms in frame.";
 
 export function modelFiles(type, values) {
   let [directory, name, repo] =
@@ -36,10 +36,10 @@ function autoInputs(group, prefix, type, source) {
   return ports;
 }
 
-export function h3Video(node, save, look = "aria") {
+export function h3Video(node, save, look, useAnchor = true) {
   const reference = references[look];
   const portrait = look + ".png";
-  const anchored = reference.anchor != null;
+  const anchored = useAnchor && reference.anchor != null;
   const offset = anchored ? 360 : 0;
   node(
     1,

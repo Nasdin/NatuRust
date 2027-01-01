@@ -7,8 +7,7 @@ const outfits = {
   silk: "an opaque silver-blue satin dress with a low draped neckline in a blue studio, in a close waist-up view from slightly above",
   table:
     "a fitted opaque burgundy satin dress in a warm kitchen, one hand on a folded ivory cloth on a wooden table",
-  aria: "a pale ice-blue satin dinner dress and white drop earrings at a warm reception",
-  ruby: "an opaque ruby-red satin evening gown at a candlelit dinner",
+  ruby: "an opaque ruby-red satin evening gown at a candlelit reception",
   terrace: "a draped emerald satin dress on a terrace at dusk",
   custom: "the same outfit as the portrait, in the original setting",
 };
@@ -46,9 +45,7 @@ export function customizeKit(
   // anchor is only valid with the timing of the original lean.
   const anchored = ["silk", "table"].includes(look);
   const recorded =
-    !take &&
-    speed === 1 &&
-    ((motion === 4 && ["aria", "ruby"].includes(look)) || (anchored && motion === 6))
+    !take && speed === 1 && ((motion === 4 && look === "ruby") || (anchored && motion === 6))
       ? references[look]
       : null;
   const reference = take
