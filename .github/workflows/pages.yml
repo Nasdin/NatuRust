@@ -1,0 +1,69 @@
+name: Check & publish
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: Install Rust
+        run: |
+          rustup show active-toolchain
+          rustc --version
+          rustup toolchain install 1.88.0 --profile minimal
+      - name: Check code and examples
+        run: |
+          cargo +1.88.0 check --locked --lib --no-default-features
+          cargo +1.88.0 check --locked --bin naturust
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test --workspace --all-targets --locked
+          cargo test --doc --locked
+          cargo test --locked --no-default-features
+      - name: Reproduce the reference tables
+        run: |
+          cargo run --locked --release --example validate -- --check
+          cargo run --locked --release --example tuning -- --check
+      - name: Build and test the static site
+        working-directory: web
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          npm test
+      - name: Upload verified static files
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        with:
+          path: dist
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

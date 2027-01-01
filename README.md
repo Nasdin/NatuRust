@@ -6,11 +6,17 @@
 
 NatuRust ports [NatuPy](https://github.com/mino-minomushi/NatuPy) to Rust. Feed it the motion of a character’s chest bone and it returns 19 surface displacement vectors per side. Use them to drive a rig, plot a point, or animate a fitted garment on a generated video.
 
+[**Open the live demo**](https://nasdin.github.io/NatuRust/) · [Live Film](https://nasdin.github.io/NatuRust/#film) · [Video Studio](https://nasdin.github.io/NatuRust/#studio) · [ComfyUI setup](comfyui/README.md)
+
+[![The 3D bounce guide and the tracked garment mesh moving side by side.](assets/bounce.gif)](https://nasdin.github.io/NatuRust/#film)
+
+The left panel shows a recorded motion guide. The right panel tracks the same clip and overlays the simulated garment. Try **Bounce → Rest** in Motion Lab to see the motion settle.
+
 [Five-second motion guide](assets/lean-guide.mp4) · [Character example](examples/character.rs) · [Reference results](validation/results.csv)
 
 ## Try the native port
 
-Use Rust 1.88 or later. The 36 fitted coefficient sets compile into the binary. The library runs without Python, a graphics device or a network connection.
+The workspace selects Rust 1.101.0 through rustup. The 36 fitted coefficient sets compile into the binary. The library runs without Python, a graphics device or a network connection.
 
 ```sh
 git clone https://github.com/Nasdin/NatuRust.git

@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101216">
+  <meta name="description" content="Explore real-time secondary motion on an adult 3D avatar. Simulate 38 points locally with Rust and WebAssembly, export a motion guide, or direct a video with MiniMax.">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://api.minimax.io; media-src 'self' blob: https:; object-src 'none'; form-action 'none'; worker-src 'self' blob:">
+  <title>NatuRust · Motion Lab</title>
+  <link rel="icon" href="./icon.svg">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M9 4 6 9M15 4l-3 5m9-5-3 5M10 13v4l4-2z"/></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24"><path d="M9 21v-3c-4 1-4-2-6-2m12 5v-3.4c0-.9-.3-1.4-1-2 3.3-.4 6.6-1.7 6.6-7 0-1.3-.5-2.5-1.4-3.4.1-.4.6-1.7-.1-3.2 0 0-1.2-.5-3.8 1.1a12 12 0 0 0-6.6 0C6.1 1.5 4.9 2 4.9 2c-.7 1.5-.2 2.8-.1 3.2-.9.9-1.4 2.1-1.4 3.4 0 5.3 3.3 6.6 6.6 7-.7.6-1 1.4-1 2"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 0 1 5 1c0 1.8-2.5 2-2.5 3.8m0 3h.01"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 4v6h6M4.3 10a8 8 0 1 1 1.4 7"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M6.5 4 20 12 6.5 20z"/></symbol>
+  <symbol id="i-zoom" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-orbit" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="11" ry="4" transform="rotate(-28 12 12)"/><path d="M6 10a6 6 0 0 1 11-1m1 5a6 6 0 0 1-11 1"/></symbol>
+  <symbol id="i-record" viewBox="0 0 24 24"><rect x="2.5" y="5" width="13" height="14" rx="2"/><path d="m15.5 10 6-4v12l-6-4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-run" viewBox="0 0 24 24"><circle cx="15.7" cy="3.9" r="1.7"/><path d="m5 10 3-4 5 1.4-3 6 5 2.5 1.5 5m-6.5-8L7 18 2 17M13 8l3 4 5-1"/></symbol>
+  <symbol id="i-bounce" viewBox="0 0 24 24"><path d="M2 7q3 14 5 10c4-13 7-13 10 0q2 4 5-10M4 21h5m6 0h5"/><circle cx="12" cy="6" r="2"/></symbol>
+  <symbol id="i-dance" viewBox="0 0 24 24"><path d="M8 17V6l12-3v12M8 10l12-3"/><ellipse cx="5" cy="18" rx="3" ry="2.4"/><ellipse cx="17" cy="16" rx="3" ry="2.4"/></symbol>
+  <symbol id="i-rest" viewBox="0 0 24 24"><path d="M2 12h20"/></symbol>
+  <symbol id="i-lean" viewBox="0 0 24 24"><circle cx="18" cy="6" r="2.3"/><path d="m6 21 1-10 7-4 2 6 4 2M7 11l5 4-1 6"/></symbol>
+  <symbol id="i-turn" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.4"/><path d="M7 16v-3q0-3 5-3t5 3v3m3-2q6 5-8 6-14-1-8-6m1 2-2-2 3-2"/></symbol>
+</svg>
+<header>
+  <div class="header-inner">
+    <a class="brand" href="#lab"><img src="./icon.svg" width="34" height="34" alt="">NatuRust</a>
+    <nav aria-label="Workspace">
+      <a href="#lab" id="labTab" aria-current="page"><svg><use href="#i-chart"/></svg>Motion Lab</a>
+      <a href="#film" id="filmTab"><svg><use href="#i-record"/></svg>Live Film</a>
+      <a href="#studio" id="studioTab"><svg><use href="#i-film"/></svg>Video Studio</a>
+    </nav>
+    <div class="utilities">
+      <button id="help" aria-label="Guide"><svg><use href="#i-help"/></svg><span>Guide</span></button>
+      <a href="https://github.com/Nasdin/NatuRust" target="_blank" rel="noopener noreferrer" aria-label="GitHub"><svg><use href="#i-github"/></svg><span>GitHub</span><svg class="arrow"><use href="#i-external"/></svg></a>
+    </div>
+  </div>
+</header>
+<noscript>Enable JavaScript and WebAssembly to run this demo.</noscript>
+<div id="problem" class="alert" role="alert" hidden></div>
+<main id="lab" class="lab">
+  <div class="workarea">
+    <section class="viewer" aria-label="Live adult avatar">
+      <div class="stage" id="stage">
+        <canvas id="scene" aria-label="Three-dimensional adult training mannequin" tabindex="0"></canvas>
+        <canvas id="overlay" aria-hidden="true"></canvas>
+        <div class="scene-top">
+          <div class="live"><i id="light"></i><span id="liveText">Loading</span><span id="frames"></span></div>
+          <div class="view-buttons" role="group" aria-label="Surface view" id="viewMode">
+            <button data-mode="solid">Solid</button><button data-mode="mesh" aria-pressed="true">Mesh</button><button data-mode="points">Points</button>
+          </div>
+        </div>
+        <div id="loader" class="loading"><img src="./icon.svg" width="48" height="48" alt="">Loading the motion model…</div>
+        <div class="scene-bottom">
+          <div class="orbit"><svg><use href="#i-orbit"/></svg>Drag to orbit</div>
+          <div class="camera"><button class="icon" id="fit" title="Reset camera" aria-label="Reset camera"><svg><use href="#i-zoom"/></svg></button></div>
+        </div>
+      </div>
+      <div class="transport">
+        <button id="play" class="circle" title="Play or pause (Space)" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+        <button class="icon" id="restart" title="Restart motion" aria-label="Restart motion"><svg><use href="#i-reset"/></svg></button>
+        <span class="time" id="clock">00:00.00</span>
+        <div class="speeds" role="group" aria-label="Playback speed" id="speeds">
+          <button data-speed=".25">0.25×</button><button data-speed=".5">0.5×</button><button data-speed="1" aria-pressed="true">1×</button>
+        </div>
+        <button class="text-btn" id="csv" title="Download both sides for the last 3 seconds"><svg><use href="#i-download"/></svg>CSV</button>
+      </div>
+    </section>
+    <section class="chart" aria-label="Displacement plot">
+      <div class="chart-head">
+        <h2>Displacement</h2>
+        <select aria-label="Tracked point" id="point"></select>
+        <select aria-label="Displacement axis" id="axis"><option value="1">Vertical</option><option value="0">Lateral</option><option value="2">Forward</option></select>
+        <div class="legend">
+          <span class="left">Left <b id="readL">0.0</b></span>
+          <span class="right">Right <b id="readR">0.0</b></span>
+          <span>mm</span>
+        </div>
+      </div>
+      <div class="plot"><canvas id="chart" aria-label="Last three seconds of left and right displacement, in millimetres"></canvas></div>
+    </section>
+  </div>
+  <aside class="settings" aria-label="Simulation controls">
+    <div class="aside-head"><h2><svg><use href="#i-sliders"/></svg>Parameters</h2><button id="defaults" class="text-btn"><svg><use href="#i-reset"/></svg>Reset</button></div>
+    <fieldset>
+      <legend>Motion</legend>
+      <div id="motions" class="choices motion-choices">
+        <button data-motion="0" aria-pressed="true"><svg><use href="#i-run"/></svg>Run</button>
+        <button data-motion="1"><svg><use href="#i-bounce"/></svg>Bounce</button>
+        <button data-motion="2"><svg><use href="#i-dance"/></svg>Dance</button>
+        <button data-motion="4"><svg><use href="#i-lean"/></svg>Lean</button>
+        <button data-motion="5"><svg><use href="#i-turn"/></svg>Turn</button>
+        <button data-motion="3"><svg><use href="#i-rest"/></svg>Rest</button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Support</legend>
+      <div id="conditions" class="choices">
+        <button data-condition="none">None</button><button data-condition="bra" aria-pressed="true">Bra</button>
+        <button data-condition="sports">Sports</button><button data-condition="bikini">Bikini</button>
+      </div>
+    </fieldset>
+    <div class="range-group">
+      <label for="volume">Volume per side <output id="volumeOut" for="volume">400 mL</output></label>
+      <input id="volume" type="range" min="0" max="8" step="1" value="3">
+      <div class="ends"><span>100 mL</span><span>984.55 mL</span></div>
+    </div>
+    <div class="rule"></div>
+    <div class="range-group">
+      <label for="softness">Softness <output id="softnessOut" for="softness">1.00</output></label>
+      <input id="softness" type="range" min="1" max="2" step="0.01" value="1">
+      <div class="ends"><span>Standard</span><span>Softer</span></div>
+    </div>
+    <div class="range-group">
+      <label for="damping">Damping <output id="dampingOut" for="damping">1.00</output></label>
+      <input id="damping" type="range" min="0.25" max="1" step="0.01" value="1">
+      <div class="ends"><span>Longer decay</span><span>Standard</span></div>
+    </div>
+    <div class="rule"></div>
+    <label class="toggle">Tracking points<input type="checkbox" id="markers" checked><span></span></label>
+    <label class="toggle">Motion trails<input type="checkbox" id="trails" checked><span></span></label>
+    <a class="primary go-studio" href="#film"><svg><use href="#i-record"/></svg>Try on a video<svg><use href="#i-right"/></svg></a>
+  </aside>
+</main>
+<main id="film" hidden>
+  <div class="studio-heading">
+    <div><h1>Live Film</h1><p>Compare the original shot with the 3D garment simulation.</p></div>
+    <a href="#studio" class="text-btn"><svg><use href="#i-film"/></svg>Video Studio<svg><use href="#i-right"/></svg></a>
+  </div>
+  <div class="studio-layout">
+    <section class="film-panel">
+      <div class="film-head">
+        <div class="view-buttons" role="group" aria-label="Film comparison">
+          <button data-film-mode="source">Original</button>
+          <button data-film-mode="sim" aria-pressed="true">Simulated</button>
+          <button data-film-mode="mesh">Tracking mesh</button>
+        </div>
+      </div>
+      <div class="movie">
+        <video id="liveSource" muted loop playsinline hidden></video>
+        <canvas id="liveFilm" width="512" height="768" aria-label="Local garment animation preview"></canvas>
+        <div id="filmOrigin">Bounce · 3D motion guide</div>
+        <div class="film-progress">
+          <p id="filmMessage" role="status" hidden></p>
+          <button id="cancelFilm" class="text-btn" hidden>Cancel</button>
+        </div>
+      </div>
+      <div class="transport film-transport">
+        <button class="circle" id="playFilm" aria-label="Play film"><svg><use href="#i-play"/></svg></button>
+        <input type="range" id="scrubFilm" min="0" max="119" value="0" step="1" aria-label="Film position">
+        <span class="time" id="filmClock">0.00 / 5.00 s</span>
+      </div>
+    </section>
+    <aside class="settings live-settings" aria-label="Film settings">
+      <div class="aside-head"><h2><svg><use href="#i-sliders"/></svg>Garment motion</h2><button id="filmReset" class="text-btn"><svg><use href="#i-reset"/></svg>Reset</button></div>
+      <p>The film supplies the body motion. Tune the simulated response or pause to compare a frame.</p>
+      <fieldset>
+        <legend>Support</legend>
+        <div class="choices">
+          <button data-support="none">None</button><button data-support="bra" aria-pressed="true">Bra</button><button data-support="sports">Sports</button><button data-support="bikini">Bikini</button>
+        </div>
+      </fieldset>
+      <div class="range-group">
+        <label for="filmVolume">Volume per side <output id="filmVolumeOut" for="filmVolume">400 mL</output></label>
+        <input id="filmVolume" type="range" min="0" max="8" step="1" value="3">
+      </div>
+      <div class="range-group">
+        <label for="filmSoftness">Softness <output id="filmSoftnessOut" for="filmSoftness">1.00</output></label>
+        <input id="filmSoftness" type="range" min="1" max="2" step="0.01" value="1">
+      </div>
+      <div class="range-group">
+        <label for="filmDamping">Damping <output id="filmDampingOut" for="filmDamping">1.00</output></label>
+        <input id="filmDamping" type="range" min="0.25" max="1" step="0.01" value="1">
+      </div>
+      <div class="tip-stats">
+        <span>Simulated N3 displacement</span>
+        <div class="legend"><span class="left">Left <b id="filmLeft">0.00</b></span><span class="right">Right <b id="filmRight">0.00</b></span><span>mm</span></div>
+      </div>
+      <div class="film-actions">
+        <button id="exportFilm" class="primary">Export simulated MP4</button>
+        <button id="filmCsv" class="secondary" title="Download tip motion as CSV"><svg><use href="#i-download"/></svg>CSV</button>
+      </div>
+      <div id="filmError" role="alert" hidden></div>
+      <div class="local-actions">
+        <button id="loadSample" class="text-btn" hidden>Reload example</button>
+        <a class="text-btn" id="savedFilm" href="./bounce-mesh.mp4" download>Get mesh MP4 <svg><use href="#i-download"/></svg></a>
+        <a href="https://github.com/Nasdin/NatuRust/blob/main/docs/film.md" class="text-btn" target="_blank" rel="noreferrer">How it works <svg><use href="#i-external"/></svg></a>
+      </div>
+      <details id="clipOptions">
+        <summary>Try your own generated clip</summary>
+        <p>Use one continuous, waist-up shot at a constant frame rate, up to 60 s. Your file stays on this device. Exports are silent.</p>
+        <input id="localClip" type="file" accept="video/mp4,video/webm,video/quicktime" aria-label="Choose generated video">
+        <div class="clip-center">
+          <label>Center X<input id="centerX" type="number" min="0" max="1" step=".005" value=".5"></label>
+          <label>Center Y<input id="centerY" type="number" min="0" max="1" step=".005" value=".59"></label>
+          <label>Width (mm)<input id="sceneWidth" type="number" min="300" max="5000" step="5" value="590"></label>
+        </div>
+        <p>Set the center between the two sides of the bodice, measured from the top left as fractions of the image. Set the view width at torso depth. Check Tracking mesh for alignment.</p>
+        <label class="confirm"><input type="checkbox" id="fictional"> My subject is a clothed, fictional adult.</label>
+        <button id="openClip" class="secondary">Track locally</button>
+      </details>
+    </aside>
+  </div>
+</main>
+<main id="studio" hidden>
+  <div class="studio-heading">
+    <div><h1>Video Studio</h1><p>Choose an AI portrait, then make a video locally or with MiniMax.</p></div>
+    <a href="#lab" class="text-btn"><svg><use href="#i-sliders"/></svg>Adjust motion</a>
+  </div>
+  <div class="studio-layout">
+    <section class="film-panel">
+      <div class="film-head"><div class="view-buttons" role="group" aria-label="Studio preview" id="previewMode">
+        <button data-preview="portrait" aria-pressed="true">Portrait</button>
+        <button data-preview="guide">Motion guide</button>
+        <button data-preview="sample">Sample film</button>
+        <button data-preview="output" hidden id="renderTab">Result</button>
+      </div></div>
+      <div id="previewStage">
+        <img id="portrait" alt="Aria, a fictional adult woman wearing a pale blue satin dress at a reception" loading="lazy" src="./aria.png">
+        <video id="filmPlayer" playsinline loop controls muted hidden></video>
+        <div id="guideHolder" hidden></div>
+      </div>
+      <div class="film-foot"><span id="filmLabel">AI-generated adult character</span><a class="text-btn" id="downloadMedia" href="./aria.png" download="aria.png"><svg><use href="#i-download"/></svg>Download</a></div>
+    </section>
+    <div class="director">
+      <section>
+        <h2><span>01</span>Character</h2>
+        <div class="portraits" role="group" aria-label="Choose a character pose">
+          <button data-look="aria" aria-pressed="true"><img src="./aria.png" loading="lazy" alt="">Dinner</button>
+          <button data-look="ruby"><img src="./ruby.png" loading="lazy" alt="">Forward lean</button>
+          <button data-look="terrace"><img src="./terrace.png" loading="lazy" alt="">Terrace turn</button>
+        </div>
+        <details id="portraitOptions">
+          <summary>Generate another portrait with MiniMax</summary>
+          <p>For a new fictional adult, enter a pay-as-you-go key in the MiniMax section below. This sends the text to H3 Image.</p>
+          <label for="appearance">Setting and styling</label>
+          <textarea id="appearance" rows="3" maxlength="600">Dark hair in a low bun, white drop earrings and a pale ice-blue satin dress with a high round neckline. A softly lit evening reception.</textarea>
+          <button id="makeImage" class="secondary">Generate portrait · Paid</button>
+          <button id="original" class="text-btn" hidden>Restore Aria</button>
+        </details>
+      </section>
+      <section>
+        <h2><span>02</span>Motion reference</h2>
+        <label for="studioMotion">Motion<select id="studioMotion"><option value="0">Run</option><option value="1">Bounce</option><option value="2">Dance</option><option value="4">Lean</option><option value="5">Turn</option><option value="3">Rest</option></select></label>
+        <p id="preset"></p>
+        <button id="makeGuide" class="secondary"><svg><use href="#i-record"/></svg>Render 5 s guide locally</button>
+        <p class="micro" id="guideInfo">Free. Saves an MP4 of the simulated 3D model on this device.</p>
+      </section>
+      <section class="render-block">
+        <h2><span>03</span>Make a video</h2>
+        <div class="view-buttons provider" role="group" aria-label="Video generation method">
+          <button data-provider="local" aria-pressed="true">ComfyUI · Local</button>
+          <button data-provider="cloud">MiniMax · Paid</button>
+        </div>
+        <div id="comfyPanel">
+          <p>Start with the included motion guide or generate a clip from a portrait with LTX-Video. The ComfyUI node tracks the shot and applies the Rust model locally.</p>
+          <a class="primary bundle" href="./naturust-comfyui.zip" download><svg><use href="#i-download"/></svg>Download ComfyUI kit</a>
+          <p class="micro">Includes the node, two workflows, portraits and a sample clip. <a href="https://github.com/Nasdin/NatuRust/blob/main/comfyui/README.md" target="_blank" rel="noreferrer">Setup instructions ↗</a></p>
+          <a href="#film" class="text-btn">Try Live Film in your browser <svg><use href="#i-right"/></svg></a>
+        </div>
+        <div id="cloudPanel" hidden>
+        <p>MiniMax H3 uses the portrait for appearance and the guide for movement. It can change timing and detail.</p>
+        <label for="direction">Scene direction</label>
+        <textarea id="direction" rows="2" maxlength="800">Locked camera, natural overhead lighting, a gentle smile and a small turn of the head. Keep the outfit and face consistent.</textarea>
+        <label for="key">MiniMax API key <a target="_blank" rel="noreferrer" href="https://platform.minimax.io/user-center/basic-information/interface-key">Get a key ↗</a></label>
+        <div class="key-wrap"><input id="key" type="password" placeholder="Your own pay-as-you-go key" autocomplete="off" spellcheck="false" autocapitalize="off"><button id="clearKey" aria-label="Clear key" title="Clear key"><svg><use href="#i-close"/></svg></button></div>
+        <p class="micro">The key goes directly to MiniMax and stays out of storage. Paid actions send the relevant prompt and media to MiniMax. <a target="_blank" rel="noreferrer" href="https://platform.minimax.io/docs/pricing/overview">Pricing ↗</a></p>
+        <button id="makeFilm" class="primary"><svg><use href="#i-film"/></svg>Generate 5 s video · Paid</button>
+        <details id="resume"><summary>Resume a MiniMax task</summary><label for="taskId">Task ID</label><input type="text" autocomplete="off" id="taskId" placeholder="Existing video task ID"><button id="resumeTask" class="secondary">Check result</button></details>
+        </div>
+      </section>
+      <div id="status" role="status" hidden></div>
+      <button id="stop" class="text-btn" hidden>Stop waiting</button>
+    </div>
+  </div>
+</main>
+<footer><span><i></i>Rust + WebAssembly</span><span>Experimental · Adult avatars only</span><a href="https://github.com/mino-minomushi/NatuPy" target="_blank" rel="noreferrer">Based on NatuPy <svg><use href="#i-external"/></svg></a></footer>
+<dialog id="guide">
+  <button class="icon close" aria-label="Close guide" id="closeGuide"><svg><use href="#i-close"/></svg></button>
+  <h2>How to use NatuRust</h2>
+  <p>Explore a model of breast surface motion on a clothed adult training mannequin. Rust computes 19 displacements per side in your browser. The displayed shirt blends those points into a continuous surface.</p>
+  <h3>Explore the simulation</h3>
+  <p>Drag the model or use the arrow keys to rotate. Scroll or press + and − to zoom. Press Space to pause. Select a marker or choose a label above the plot to track another point. N3 is the tip.</p>
+  <p>Try Run followed by Rest. Lower damping to see a longer decay. Support changes the fitted coefficients. The display garment stays the same. CSV saves up to three seconds of the current history in millimetres.</p>
+  <h3>Make a video</h3>
+  <p>In Live Film, compare the original clip with the simulated garment and mesh. Changes to the fit carry between tabs. This view follows the film’s tracked motion. You can also open a local clip and export a silent MP4.</p>
+  <p>Video Studio renders the chosen lab motion on a 3D reference rig. Download the ComfyUI kit for local processing, or send the portrait and reference to MiniMax with your own key. Paid AI generation can reinterpret the motion.</p>
+  <h3>Limits</h3>
+  <p>The experimental fit comes from simulations of one adult body, with a mirrored right side. Sports support can underestimate running motion. Use for animation only. No measurements on people or garment tests were used.</p>
+  <a href="https://github.com/Nasdin/NatuRust#readme" target="_blank" rel="noreferrer">Read the documentation ↗</a>
+</dialog>
+</body>
+</html>

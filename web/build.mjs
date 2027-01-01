@@ -1,0 +1,63 @@
+import { execFileSync } from "node:child_process";
+import { copyFile, mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { resolve, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { zipSync } from "fflate";
+import { build } from "esbuild";
+
+process.chdir(fileURLToPath(new URL(".", import.meta.url)));
+const cargo = (...args) => execFileSync("cargo", args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+const { target_directory } = JSON.parse(cargo("metadata", "--format-version=1", "--no-deps", "--locked"));
+cargo("build", "--locked", "--release", "-p", "naturust-web", "--target", "wasm32-unknown-unknown");
+const out = resolve("../dist");
+await mkdir(out, { recursive: true });
+// Keep repeat builds deployable without accumulating stale lazy-loaded chunks.
+for (const file of await readdir(out)) {
+  if (/^[a-z0-9-]+-[A-Z0-9]{8}\.js$/.test(file)) await unlink(join(out, file));
+}
+const wasm = join(target_directory, "wasm32-unknown-unknown/release/naturust_web.wasm");
+const files = new Map([
+  [wasm, "naturust.wasm"], ["index.html", "index.html"], ["../assets/icon.svg", "icon.svg"],
+  ["media/bounce.mp4", "bounce.mp4"], ["media/bounce-mesh.mp4", "bounce-mesh.mp4"],
+  ["media/bounce.csv", "bounce.csv"], ["media/aria.png", "aria.png"], ["../LICENSE", "LICENSE.txt"],
+  ["media/ruby.png", "ruby.png"], ["media/terrace.png", "terrace.png"],
+  ["../THIRD_PARTY_NOTICES.md", "NOTICE.txt"],
+  ["node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2","manrope.woff2"],
+  ["node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2","plex-mono.woff2"],
+]);
+for (const [src,dest] of files) await copyFile(src,join(out,dest));
+let licenses = "";
+for (const pkg of ["fflate","three","mediabunny","@fontsource-variable/manrope","@fontsource/ibm-plex-mono"]) {
+  licenses += pkg + "\n" + (await readFile("node_modules/" + pkg + "/LICENSE","utf8")) + "\n";
+}
+await writeFile(join(out,"WEB-LICENSES.txt"),licenses);
+await build({
+  entryPoints: ["app.js", "style.css"], outdir: out, minify: true, bundle: true,
+  format: "esm", splitting: true, target: "es2022", logLevel: "info",
+  external: ["./manrope.woff2","./plex-mono.woff2"], legalComments:"inline",
+});
+
+// An allowlist keeps local models, user media and credentials out of the download.
+const kit = {};
+async function include(path, source) {
+  const data = await readFile(source);
+  kit[path] = [data, {mtime: new Date(2000,0,1),level:/\.(png|mp4)$/.test(path)?0:6}];
+}
+await include("README.md", "../comfyui/README.md");
+await include("LICENSE", "../LICENSE");
+await include("THIRD_PARTY_NOTICES.md", "../THIRD_PARTY_NOTICES.md");
+await include("custom_nodes/naturust/naturust.wasm",wasm);
+for (const name of ["__init__.py","requirements.txt"]) {
+  await include("custom_nodes/naturust/"+name,"../comfyui/naturust/"+name);
+}
+for(const name of ["01-apply-to-video","02-portrait-to-video"]){
+  for(const subdir of ["","api/"]){
+    const path="workflows/"+subdir+name+".json";
+    await include(path,"../comfyui/"+path);
+  }
+}
+for(const name of ["aria.png","ruby.png","terrace.png","bounce.mp4"]){
+  await include("input/"+name,"media/"+name);
+}
+await include("input/lean-guide-24.mp4","../assets/lean-guide-24.mp4");
+await writeFile(join(out,"naturust-comfyui.zip"),zipSync(kit));

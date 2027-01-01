@@ -1,0 +1,61 @@
+// No solver logic lives in JS. The host schedules input samples and reads
+// the two arrays of 19 local displacement vectors from WebAssembly memory.
+export const points = [
+  "T1", "T2", "U1", "U2", "U3", "U4", "U5", "M1", "M2", "M3", "M4", "M5",
+  "N1", "N2", "N3", "N4", "N5", "B2", "B3",
+];
+export const volumes = [100, 200, 300, 400, 534.21, 635.07, 743.54, 859.93, 984.55];
+export const conditions = ["none", "bra", "sports", "bikini"];
+
+export class Engine {
+  constructor(instance, module) {
+    this.module = module;
+    this.wasm = instance.exports;
+  }
+
+  fork() {
+    return new Engine(new WebAssembly.Instance(this.module), this.module);
+  }
+
+  configure({ volume, condition, softness, damping }) {
+    const index = conditions.indexOf(condition);
+    // The only subject in this demo is the supplied adult mannequin.
+    if (!this.wasm.configure(volume, index, softness, damping, 1)) {
+      throw new RangeError("Unsupported model or tuning");
+    }
+    this.rest = [this.read(0, true).slice(), this.read(1, true).slice()];
+    this.refresh();
+  }
+
+  read(side, rest) {
+    const address = this.wasm.frame(side, rest);
+    if (!address) throw new Error("Initialize the model first");
+    return new Float64Array(this.wasm.memory.buffer, address, 57);
+  }
+
+  refresh() {
+    // Allocation of clip data can grow linear memory on the first call.
+    if (this.moved?.[0].buffer !== this.wasm.memory.buffer) {
+      this.moved = [this.read(0, false), this.read(1, false)];
+    }
+  }
+
+  advance(clip, frame) {
+    if (!this.wasm.play(clip, frame)) throw new Error("Could not advance motion");
+    this.refresh();
+  }
+
+  tune({ softness, damping }) {
+    if (!this.wasm.tune(softness, damping)) throw new RangeError("Invalid tuning");
+  }
+}
+
+export async function loadEngine(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("WebAssembly download failed (" + response.status + ")");
+  const streaming = WebAssembly.instantiateStreaming && response.headers.get("Content-Type")?.startsWith("application/wasm");
+  const { instance, module } = streaming
+    ? await WebAssembly.instantiateStreaming(response)
+    : await WebAssembly.instantiate(await response.arrayBuffer());
+  return new Engine(instance, module);
+}
