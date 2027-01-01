@@ -6,8 +6,12 @@
 
 mod avatar;
 mod clips;
+pub mod elastic;
 mod exercise;
+mod flesh;
+pub use flesh::{Cage, PATCH};
 mod mesh;
+pub mod nedo;
 mod reach;
 mod satin;
 mod sweep;

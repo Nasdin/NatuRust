@@ -20,7 +20,10 @@ import { Portrait } from "./portrait.js";
 import { styles, study } from "./pattern.js";
 import { Skirt } from "./skirt.js";
 import { Garment } from "./garment.js";
+import { Pressure } from "./pressure.js";
 import { ArmContact } from "./contact.js";
+import { exercise } from "./lab-settings.js";
+import { BodyMotion } from "./body.js";
 import { Exercise } from "./exercise.js";
 import { asset } from "./assets.js";
 import { posedNormals } from "./normals.js";
@@ -74,12 +77,12 @@ export function lightStage(scene, renderer) {
 }
 
 export class Athlete {
-  static async load() {
+  static async load(api) {
     const { scene, animations } = await new GLTFLoader().loadAsync(asset("./athlete.glb"));
-    return new Athlete(scene, animations);
+    return new Athlete(scene, animations, api);
   }
 
-  constructor(figure, clips) {
+  constructor(figure, clips, api) {
     this.group = new Group();
     figure.scale.setScalar(1000);
     figure.position.set(0, -y0, -z0);
@@ -131,6 +134,9 @@ export class Athlete {
     this.portrait = new Portrait(position.array);
     this.armSurface = new ArmContact(mesh, this.trunk);
     this.original = position.array.slice();
+    // The facial sculpt changes positions after the texture coordinates
+    // have been recorded. Keep its actual neutral pose for the motion map.
+    geometry.setAttribute("nrRest", new Float32BufferAttribute(this.original, 3));
     this.refreshNormals = posedNormals(mesh);
     this.tint = new Color("#167f86");
     this.diffusion = new Diffusion();
@@ -154,6 +160,11 @@ export class Athlete {
         x: axisX.clone().applyQuaternion(parent),
       });
     }
+    if (api) this.attachSolver(api);
+  }
+
+  attachSolver(api) {
+    this.body = new BodyMotion(this, api);
   }
 
   fit(rest, volume) {
@@ -198,19 +209,24 @@ export class Athlete {
       skinWeight.array[slot] += alpha;
     }
     this.base = pos.array.slice();
+    const neutral = this.mesh.geometry.attributes.nrRest;
+    neutral.array.set(this.base);
+    neutral.needsUpdate = true;
     this.motion = new SkinMotion(bindings);
+    this.pressure = new Pressure(this.mesh, this.base, this.motion.vertices);
     nrBind.needsUpdate = true;
     skinWeight.needsUpdate = skinIndex.needsUpdate = true;
     pos.needsUpdate = true;
   }
 
-  surface(net) {
-    this.uniforms.nrNet.value = net ? 1 : 0;
+  surface(net, map = false) {
+    const layer = map ? 2 : net ? 1 : 0;
+    this.uniforms.nrNet.value = layer;
     if (this.garment) {
-      this.garment.grid.value = net ? 1 : 0;
-      this.garment.straps.surface(net);
+      this.garment.grid.value = layer;
+      this.garment.straps.surface(!!layer);
     }
-    this.skirt.grid.value = net ? 1 : 0;
+    this.skirt.grid.value = layer;
   }
 
   render(renderer, scene, camera) {
@@ -233,15 +249,12 @@ export class Athlete {
     });
   }
 
-  update(
-    moved,
-    { outfit, fabric, arms, motion, follow, slack = 1 },
-    pose,
-    phase,
-    gaps,
-    panel,
-    { pressing = false, plane = 0 } = {},
-  ) {
+  update(moved, settings, pose, phase, gaps, panel, { pressing = false, plane = 0, response } = {}) {
+    const { outfit, fabric, arms, motion, follow, slack = 1 } = settings;
+    const positions = this.mesh.geometry.attributes.position.array;
+    positions.set(this.base);
+    let row;
+    if (this.body) ({ row, moved, panel } = this.body.refine(settings, phase, moved, panel, response));
     this.motion.apply(
       this.mesh.geometry.attributes.position,
       this.base,
@@ -258,6 +271,7 @@ export class Athlete {
       pose,
       phase,
     );
+    if (row) this.body.apply(positions, row);
     this.tint.set(fabric);
     this.uniforms.nrStyle.value = Math.max(0, styles.indexOf(outfit));
     this.uniforms.nrForm.value = study(outfit);
@@ -281,13 +295,15 @@ export class Athlete {
       for (const k of this.motion.vertices)
         if (this.trunk[k / 3] > 0.6) contact.constrain(attrs, k / 3, 7);
     }
+    if (motion === 10) this.pressure.solve(this.mesh.geometry.attributes.position.array);
     this.refreshNormals();
     if (this.garment) {
       this.garment.mesh.visible = clothed;
       if (clothed) this.garment.update(this.tint, gaps, panel, slack, this.chest, contact);
     }
     this.skirt.visible = outfit === "dress";
-    if (this.skirt.visible) this.skirt.update(this.garment.mesh, follow ? pose : null, panel);
+    if (this.skirt.visible)
+      this.skirt.update(this.garment.mesh, follow ? pose : null, panel, follow && exercise(motion));
   }
 
   placeArms(swing, arms) {

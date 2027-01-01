@@ -19,6 +19,8 @@ export function labSettings({ search = "", hash = "" } = {}, compact = false) {
     speed: 1,
     mode: compact ? "solid" : "split",
     markers: false,
+    nedo: true,
+    motionMap: false,
     trails: false,
     graph: "gap",
     frame: "beauty",
@@ -54,14 +56,15 @@ export function labSettings({ search = "", hash = "" } = {}, compact = false) {
     const support = query.get("support");
     if (conditions.includes(support)) state.condition = support;
     const outfit = query.get("outfit");
-    if (!(exercise(motion) && outfit === "dress") && (styles.includes(outfit) || study(outfit)))
-      dress(state, outfit);
+    if (styles.includes(outfit) || study(outfit)) dress(state, outfit);
     const frame = query.get("frame");
     if (
       ["beauty", "portrait", "close", "full"].includes(frame) ||
       (frame === "table" && [6, 10].includes(state.motion))
     )
       state.frame = frame;
+    state.motionMap = query.get("map") === "1";
+    state.nedo = query.get("nedo") !== "0";
     const mode = query.get("view");
     if (["solid", "mesh", "split", "points"].includes(mode)) state.mode = mode;
   }

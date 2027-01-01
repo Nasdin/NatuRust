@@ -14,6 +14,7 @@ import struct
 import sys
 
 import numpy as np
+from scipy.interpolate import PchipInterpolator
 from scipy.sparse import csr_matrix
 from scipy.spatial import cKDTree
 
@@ -299,7 +300,12 @@ def blend_joints(p, w, f):
     arms = smooth((a - 124) / 62) * smooth((h - 892) / 101)
     neck = smooth((h - 1238) / 95) * smooth((1444 - h) / 39)
     blend = np.maximum(arms, neck) * smooth((1460 - h) / 50)
-    selected = np.flatnonzero((h > 844) & (h < 1508) & ((a > 85) | (h > 1186)))
+    knee = smooth((h - 374) / 70) * smooth((575 - h) / 70)
+    blend = np.maximum(blend, knee)
+    selected = np.flatnonzero(
+        ((h > 844) & (h < 1508) & ((a > 85) | (h > 1186)))
+        | ((h > 326) & (h < 623) & (a < 221))
+    )
     u, v, z = p[f].transpose(1, 0, 2)
     area = np.linalg.norm(np.cross(v - u, z - u), axis=1)
     ring = sum(np.bincount(k, area, minlength=len(p)) for k in f.T)
@@ -307,6 +313,7 @@ def blend_joints(p, w, f):
     near = kernel.sparse_distance_matrix(kernel, 48, output_type="coo_matrix")
     i, j = near.row, near.col
     width = 15 + 9 * smooth((a[selected] - 130) / 83)
+    width = np.where(h[selected] < 623, 26.0, width)
     weight = np.exp(-((near.data / width[i]) ** 2)) * ring[selected[j]]
     # Keep the arm and trunk distinct across the gap at the armpit.
     arm = w[:, [13, 14, 15, 21, 22, 23]].sum(axis=1)[selected]
@@ -316,6 +323,84 @@ def blend_joints(p, w, f):
     for _ in range(2):
         local = w[selected]
         w[selected] += blend[selected, None] * (op @ local - local)
+
+
+def anchor_clavicles(p, w):
+    """Blend the paired shoulder girdle into a stable upper sternum.
+
+    The scan assigns some vertices at the midline to both clavicles.
+    Protraction then compresses the neck while the sternum stays still.
+    Keep one ipsilateral influence, returning its complement to the
+    thoracic spine. Leave the socket and upper-arm weights intact.
+    """
+    for side, joint in ((1, 12), (-1, 20)):
+        lateral = side * p[:, 0]
+        mobile = smooth((lateral - 8) / 164)
+        transfer = w[:, joint] * (1 - mobile)
+        w[:, joint] -= transfer
+        w[:, 10] += transfer
+
+
+def silhouette(p, w):
+    """Shape one adult character in the bind pose for every animation.
+
+    Each profile is in millimetres. Use local section centres to preserve
+    the stance and the joint locations. Ease out before the hands and feet
+    to retain the exact palm and toe contacts. The chest fitting patch
+    and the face are independent of these character design choices.
+    """
+    x, h, z = p.T.copy()
+    u = np.abs(x)
+
+    def section(heights, *profiles):
+        levels = np.clip(h, heights[0], heights[-1])
+        return PchipInterpolator(heights, profiles, axis=1)(levels)
+
+    # Thighs, calves and waist. The two sections meet at the pelvis.
+    centre, depth, narrow = section(
+        [100, 160, 235, 335, 415, 490, 555, 635, 700, 770, 860, 953, 1035, 1105],
+        [138, 138, 133, 125, 119, 109, 96, 67, 26, 0, 0, 0, 0, 0],
+        [-34, -40, -45, -51, -42, -17, -11, 0, 6, 5, -12, 10, 21, 15],
+        [
+            0,
+            0.09,
+            0.15,
+            0.219,
+            0.18,
+            0.142,
+            0.159,
+            0.181,
+            0.179,
+            0.163,
+            0.136,
+            0.108,
+            0.075,
+            0,
+        ],
+    )
+    lower = narrow * (1 - smooth((u - 212) / 30))
+    p[:, 0] -= np.sign(x) * lower * (u - centre * smooth(u / 20))
+    p[:, 2] -= lower * (z - depth) * 0.87
+
+    # Taper the upper arms and forearms about their own oblique axes.
+    # Fade into the soft cap of the deltoid and along the clavicle.
+    centre, depth, narrow = section(
+        [922, 976, 1040, 1104, 1180, 1250, 1312, 1360, 1395],
+        [383, 338, 292, 255, 211, 186, 173, 170, 163],
+        [27, 9, -15, -32, -34, -33, -29, -24, -25],
+        [0, 0.106, 0.16, 0.106, 0.082, 0.085, 0.105, 0.093, 0],
+    )
+    arm = w[:, [13, 14, 15, 21, 22, 23]].sum(axis=1)
+    blend = np.maximum(
+        smooth((arm - 0.04) / 0.52), smooth((u - 142) / 54) * smooth((h - 1120) / 119)
+    )
+    width = blend * narrow
+    shoulder = (
+        smooth((u - 103) / 71) * smooth((h - 1125) / 169) * smooth((1409 - h) / 70)
+    )
+    p[:, 0] -= np.sign(x) * (width * (u - centre) + shoulder * 6.0)
+    p[:, 2] -= width * (z - depth) * 0.89
+    p[:, 1] -= shoulder * smooth((h - 1287) / 78) * 2.1
 
 
 def portrait_normals(p, normal):
@@ -364,6 +449,8 @@ def rebuild(source, output):
     p, w = p[used], w[used]
     fair_seams(p, w, f, used >= len(src))
     blend_joints(p, w, f)
+    silhouette(p, w)
+    anchor_clavicles(p, w)
     v = np.zeros(len(p), dtype=dtype)
     v["position"] = p / 1000
     keep = used < len(src)

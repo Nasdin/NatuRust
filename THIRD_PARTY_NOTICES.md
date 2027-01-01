@@ -1,5 +1,20 @@
 # Third-party notices
 
+## Neural Deformable Optimizer (NeDO)
+
+[NeDO](https://github.com/zhojyu/nedo/tree/b857e4536ba1306a8d610349a8e7eb1da46634e9)
+© 2026 Jingyu Zhou, Chenyang Zhou, Anka He Chen. Distributed under the
+[Apache License 2.0](film/data/NeDO-LICENSE.txt), included as `NeDO-LICENSE.txt`
+in the web distribution and ComfyUI kit.
+
+NatuRust adapts the energy terms and graph optimizer to Rust and repacks
+the [December 28 checkpoint](https://github.com/zhojyu/nedo/blob/b857e4536ba1306a8d610349a8e7eb1da46634e9/checkpoints/2026-12-28.pt)
+as little-endian float32 matrices. The rig, reduced graphs, constraint
+handling and browser integration are specific to NatuRust. No SMPL mesh
+or upstream example data is distributed here.
+
+## Motion data
+
 `validation/run_unseen.csv` is the thorax input of a running motion based on
 [gait-motion-lab](https://github.com/na-bey/gait-motion-lab). The FEM displacements in `validation/fem/*_run_unseen.csv`
 were computed from it. No code from that project is included. Its license:

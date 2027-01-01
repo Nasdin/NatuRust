@@ -4,13 +4,157 @@
 //! body contact at render resolution. Coordinates are thorax-local mm.
 use super::PAIR;
 use naturust::{Drive, Frame, Vec3};
+use naturust_film::elastic::{Face, Hinge, add, contact, sub};
+use std::{array::from_fn, collections::BTreeMap};
 
 const WIDTH: usize = 15;
 const HEIGHT: usize = 7;
 type Field = [[Vec3; WIDTH]; HEIGHT];
 const ZERO: Field = [[[0.; 3]; WIDTH]; HEIGHT];
 
+pub(super) const COUNT: usize = WIDTH * HEIGHT;
+type Nodes = [Vec3; COUNT];
+
+pub(super) struct Sheet {
+    rest: Nodes,
+    triangles: Vec<Face>,
+    bends: Vec<Hinge>,
+}
+impl Sheet {
+    pub(super) fn new() -> Self {
+        // Cut in material space. Each pair of triangles shares the
+        // actual edge used for the bending energy, including diagonals.
+        let rest: Nodes = from_fn(|i| {
+            let s = (i % WIDTH) as f64 / 7. - 1.;
+            let t = (i / WIDTH) as f64 / 6.;
+            [0.145 * s, 0.044 * s * s * (1. - t) - 0.247 * t, 0.]
+        });
+        let mut triangles = Vec::new();
+        let mut bends = Vec::new();
+        let mut edges = BTreeMap::new();
+        for r in 0..HEIGHT - 1 {
+            for c in 0..WIDTH - 1 {
+                let a = r * WIDTH + c;
+                let [b, d, e] = [a + 1, a + WIDTH, a + WIDTH + 1];
+                let faces = if (r + c) % 2 == 0 {
+                    [[a, d, b], [b, d, e]]
+                } else {
+                    [[a, e, b], [a, d, e]]
+                };
+                for face in faces {
+                    triangles.push(Face::new(face, &rest));
+                    for i in 0..3 {
+                        let (p, q, k) = (face[i], face[(i + 1) % 3], face[(i + 2) % 3]);
+                        if let Some(j) = edges.remove(&(q, p)) {
+                            bends.push(Hinge {
+                                nodes: [p, q, k, j],
+                                rest_angle: 0.,
+                            });
+                        } else {
+                            edges.insert((p, q), k);
+                        }
+                    }
+                }
+            }
+        }
+        Self {
+            rest,
+            triangles,
+            bends,
+        }
+    }
+
+    pub(super) fn residual(&self, offset: &[Vec3]) -> Nodes {
+        let x = from_fn(|i| from_fn(|k| self.rest[i][k] + offset[i][k]));
+        let mut g = [[0.; 3]; COUNT];
+        self.strain(&x, &mut g);
+        g
+    }
+
+    fn strain(&self, x: &Nodes, g: &mut Nodes) -> f64 {
+        let mut energy = 0.;
+        for t in &self.triangles {
+            energy += t.accumulate(x, g, 12., 32.);
+        }
+        for h in &self.bends {
+            energy += h.accumulate(x, g, 0.0003);
+        }
+        energy
+    }
+
+    // A short inertial minimization between the predictor and the dense
+    // render surface. The rest metric resists stretch and the unsigned
+    // material normal can turn through the free edge.
+    fn relax(
+        &self,
+        field: &mut Field,
+        velocity: &mut Field,
+        dt: f64,
+        anchors: [Vec3; 2],
+        rate: [Vec3; 2],
+        slack: f64,
+    ) {
+        if slack == 0. {
+            return;
+        }
+        let predicted: Nodes = from_fn(|i| {
+            let mut p = self.rest[i];
+            add(&mut p, field[i / WIDTH][i % WIDTH], 0.001);
+            p
+        });
+        let mut position = predicted;
+        // 200 g/m² panel, with enlarged implicit inertia on the coarse
+        // grid. The actual collision pass still uses the deformed triangles.
+        let mass = 0.0002;
+        let inertia = mass / (dt * dt);
+        let step = 0.58 / (inertia + 218.);
+        for _ in 0..3 {
+            let mut g = [[0.; 3]; COUNT];
+            self.strain(&position, &mut g);
+            for i in 1..COUNT - WIDTH {
+                let col = i % WIDTH;
+                if col == 0 || col == WIDTH - 1 {
+                    continue;
+                }
+                let u = col as f64 / 7. - 1.;
+                let v = (i / WIDTH) as f64 / 6.;
+                let anchor = usize::from(u > 0.);
+                let coverage =
+                    (1. - ((u.abs() - 0.49) / 0.46).powi(2)).max(0.) * (1. - 2.1 * v).max(0.);
+                if coverage > 0. {
+                    let depth = 0.76 * anchors[anchor][2] * coverage - 0.006 - position[i][2]
+                        + self.rest[i][2];
+                    let slip = from_fn(|k| {
+                        if k == 2 {
+                            0.
+                        } else {
+                            dt * (0.001 * velocity[i / WIDTH][col][k] - rate[anchor][k])
+                        }
+                    });
+                    let (pressure, drag) = contact(depth, 0.008, 9., 0.3, slip, 0.0005);
+                    g[i][2] -= pressure;
+                    add(&mut g[i], drag, -1.);
+                }
+                add(&mut g[i], sub(position[i], predicted[i]), inertia);
+                for k in 0..3 {
+                    position[i][k] -= (step * g[i][k]).clamp(-0.001, 0.001);
+                }
+            }
+        }
+        for i in 0..COUNT {
+            let delta = sub(position[i], predicted[i]);
+            for (k, limit) in [42., 38., 76.].into_iter().enumerate() {
+                let p = &mut field[i / WIDTH][i % WIDTH][k];
+                let d = delta[k] * 1000.;
+                *p = (*p + d).clamp(-limit, limit);
+                velocity[i / WIDTH][i % WIDTH][k] += 0.36 * d / dt;
+            }
+        }
+    }
+}
+
 pub(super) struct Panel {
+    sheet: Sheet,
     position: Field,
     velocity: Field,
     rate: [Vec3; 2],
@@ -20,6 +164,7 @@ pub(super) struct Panel {
 impl Panel {
     pub(super) fn new() -> Self {
         Self {
+            sheet: Sheet::new(),
             position: ZERO,
             velocity: ZERO,
             rate: [[0.; 3]; 2],
@@ -74,6 +219,14 @@ impl Panel {
                 }
             }
         }
+        self.sheet.relax(
+            &mut self.position,
+            &mut self.velocity,
+            dt,
+            anchors,
+            self.rate,
+            slack,
+        );
     }
 }
 

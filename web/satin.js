@@ -10,7 +10,7 @@ function smooth(t) {
 }
 const mix = (a, b, t) => a + (b - a) * t;
 
-function sample(panel, i, j, fu, fv, axis) {
+export function sample(panel, i, j, fu, fv, axis) {
   if (!panel) return 0;
   const k = (j * 15 + i) * 3 + axis;
   return mix(mix(panel[k], panel[k + 3], fu), mix(panel[k + 45], panel[k + 48], fu), fv);
@@ -119,8 +119,22 @@ export class Cowl {
       const index = k * 3;
       const u = Math.abs(angle);
       const oldY = positions[index + 1] * 1000;
-      const y = height + (oldY - height) * (1 - 0.47 * free) + (9 * (1 - v) + dy * 0.82) * free;
-      const theta = angle + (dx * free) / 195;
+      const inside = smooth((0.85 - u) / 0.37);
+      // Transfer the trim's free length into a hanging cowl. Between the
+      // sewn corners the outer lobes can slide towards the arm. The
+      // deepest fold follows the panel's lateral momentum, and is free to
+      // hang farther from the sternum when the chest points down.
+      const collar = smooth((0.46 - v) / 0.46);
+      const sag = clamp((dz + 4) / 37) * slack;
+      const rib = Math.abs(angle - 0.0018 * dx);
+      const drop = Math.exp(-((rib / 0.132) ** 2));
+      const rim = collar * inside * slack;
+      const y =
+        height +
+        (oldY - height) * (1 - 0.6 * free) +
+        (8 * (1 - v) + dy * 0.92) * free -
+        rim * (4 + 4 * sag) * drop;
+      const theta = angle + (dx * free) / 179 + 0.046 * rim * Math.sin(3.94 * angle);
       sin[k] = Math.sin(theta);
       cos[k] = Math.cos(theta);
       const x = positions[index] * 1000,
@@ -137,10 +151,10 @@ export class Cowl {
       const hold = smooth((0.51 - u) / 0.38) * slack;
       const envelope = Math.max(contact[k], mix(contact[k], bridge, hold));
       const lift = (gaps?.[Math.floor(k / stride)] ?? 2) - 2;
-      const wave = v * 30 + 2.18 * Math.sin(3.7 * angle + 0.055 * dx) - 7 * u * u - 0.054 * dz;
-      const ripples = 9.6 * Math.sin(wave) + 4.2 * Math.sin(1.68 * wave - 2 * angle);
+      const wave = v * 37 + 2.18 * Math.sin(3.7 * angle + 0.055 * dx) - 3.9 * u * u - 0.054 * dz;
+      const ripples = 11.5 * Math.sin(wave) + 4.5 * Math.sin(1.68 * wave - 2 * angle);
       const pleats =
-        3.7 * Math.sin(20 * angle + v * 6 + 0.035 * dx) + 2.1 * Math.cos(39 * angle - v * 4);
+        3.7 * Math.sin(20 * angle + v * 8 + 0.028 * dx) + 2.1 * Math.cos(39 * angle - v * 4);
       const hem = 6.5 * Math.exp(-((v / 0.032) ** 2)) - 4 * Math.exp(-(((v - 0.065) / 0.026) ** 2));
       const ease = smooth((1 - v) * 5);
       const loose = Math.max(smooth((0.61 - u) / 0.33), smooth(v / 0.48));
@@ -151,7 +165,8 @@ export class Cowl {
         (0.28 + 0.72 * loose);
       r[k] = Math.max(
         contact[k],
-        envelope + fade * (folds + dz * 0.31 * loose + lift * 0.18 * (1 - v) ** 3),
+        envelope +
+          fade * (folds + dz * 0.33 * loose + lift * 0.16 * (1 - v) ** 3 + rim * drop * (13 + 7 * sag)),
       );
       positions[index + 1] = mix(oldY, y, fade) / 1000;
     }

@@ -59,6 +59,10 @@ export class Take {
       contact: {
         pressing: a.contact.pressing || b.contact.pressing,
         plane: blend(a.contact.plane, b.contact.plane),
+        response:
+          a.contact.response && b.contact.response
+            ? numbers(a.contact.response, b.contact.response)
+            : undefined,
       },
       settings: record(a.settings, b.settings),
       step: { phase: blend(a.step.phase, b.step.phase + w) % 1, path },

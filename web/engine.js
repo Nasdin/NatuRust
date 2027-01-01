@@ -1,6 +1,6 @@
 import { asset } from "./assets.js";
-// No solver logic lives in JS. The host schedules input samples and reads
-// the two arrays of 19 local displacement vectors from WebAssembly memory.
+// The host schedules solver steps and reads the 38 control points,
+// the interaction response, and the fabric from WebAssembly memory.
 export const points = [
   "T1",
   "T2",
@@ -84,7 +84,12 @@ export class Engine {
   }
 
   get contact() {
-    return { pressing: !!this.wasm.interacting(), plane: this.wasm.contact_offset() };
+    const address = this.wasm.live_offsets();
+    // Record a snapshot so a saved gesture cannot change on a later frame.
+    const response = address
+      ? new Float64Array(this.wasm.memory.buffer, address, 14 * 3).slice()
+      : undefined;
+    return { pressing: !!this.wasm.interacting(), plane: this.wasm.contact_offset(), response };
   }
 
   get gaps() {

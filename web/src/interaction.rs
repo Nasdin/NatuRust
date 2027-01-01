@@ -59,6 +59,14 @@ pub(super) struct Interaction {
     weightless: bool,
 }
 
+// Change in gravity relative to a body standing upright, in the YXZ frame.
+fn gravity_change(pitch: f64, roll: f64) -> Vec3 {
+    [
+        -GRAVITY * pitch.cos() * roll.sin(),
+        GRAVITY * (1. - pitch.cos() * roll.cos()),
+        GRAVITY * pitch.sin(),
+    ]
+}
 impl Interaction {
     fn wake(&mut self) {
         self.awake = IDLE_AFTER;
@@ -73,20 +81,22 @@ impl Interaction {
         };
     }
 
-    pub(super) fn drive(&mut self, dt: f64, drive: &mut Drive, hold: [f64; 2]) {
-        let pitch = self.pitch + hold[0];
-        let roll = self.roll + hold[1];
-        if self.weightless {
-            drive[1] += GRAVITY;
-        } else if pitch != 0. || roll != 0. {
-            // Pose rotation YXZ. Rotate the gravity contribution into the
-            // torso frame without rotating a clip's local accelerations.
-            drive[0] -= GRAVITY * pitch.cos() * roll.sin();
-            drive[1] += GRAVITY * (1. - pitch.cos() * roll.cos());
-            drive[2] += GRAVITY * pitch.sin();
+    pub(super) fn drive(&mut self, dt: f64, drive: &mut Drive, hold: [f64; 2]) -> Vec3 {
+        let pose = if self.weightless {
+            [0., GRAVITY, 0.]
+        } else {
+            gravity_change(self.pitch + hold[0], self.roll + hold[1])
+        };
+        // The cached bone paths already contain the orientation of a
+        // held frame. Apply just the user's change to those patches.
+        let frozen = gravity_change(hold[0], hold[1]);
+        let mut load = [0.; 3];
+        for k in 0..3 {
+            drive[k] += pose[k];
+            load[k] = pose[k] - frozen[k];
         }
         if self.awake <= 0. {
-            return;
+            return load;
         }
         if self.target.is_some()
             || self.grips.iter().any(Option::is_some)
@@ -98,7 +108,7 @@ impl Interaction {
         self.awake -= dt;
         if self.awake <= 0. {
             self.reset();
-            return;
+            return load;
         }
         let mut target = self.target.unwrap_or_default();
         if self.shake > 0. {
@@ -110,9 +120,12 @@ impl Interaction {
         }
         let acceleration = self.body.advance(target, dt, 34., 0.79);
         for i in 0..3 {
-            drive[i] -= acceleration[i].clamp(-33., 33.);
+            let a = acceleration[i].clamp(-33., 33.);
+            drive[i] -= a;
+            load[i] -= a;
         }
         self.squeeze = (self.squeeze - dt).max(0.);
+        load
     }
 
     pub(super) fn displace(

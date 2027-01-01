@@ -26,6 +26,7 @@ export const physicalKeys = [
   "tilt",
   "slack",
   "weightless",
+  "nedo",
 ];
 export function physicalSettings(state) {
   return Object.fromEntries(physicalKeys.map((k) => [k, state[k]]));
@@ -91,7 +92,7 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
         : portrait
           ? [618, 965]
           : satin
-            ? [410, 738]
+            ? [404, 728]
             : closeup
               ? [486, 720]
               : [560, 502];
@@ -137,7 +138,7 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
       : portrait
         ? 110
         : satin
-          ? 56
+          ? 48
           : closeup
             ? 123
             : actor

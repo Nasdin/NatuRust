@@ -55,7 +55,7 @@ const sliders = [
   "sensitivity",
   "slack",
 ];
-const toggles = ["markers", "trails", "follow"];
+const toggles = ["markers", "trails", "follow", "nedo", "motionMap"];
 const angles = ["lean", "turn", "tilt", "arms", "lightDirection", "elevation"];
 const poses = [
   [0, 0, 0],
@@ -119,6 +119,7 @@ function updateButtons() {
     );
   }
   for (const name of toggles) byId(name).checked = state[name];
+  byId("motionMap").disabled = state.mode === "points" || viewer?.mode === "points";
   for (const name of ["point", "axis"]) byId(name).value = state[name];
   const table = [6, 10].includes(state.motion) && state.follow;
   byId("satinTime").disabled = state.motion !== 10;
@@ -154,10 +155,6 @@ function updateButtons() {
   byId("captureTake").disabled =
     !take &&
     (state.outfit === "form" || viewer.mode === "points" || state.mode === "points" || !viewer.athlete);
-  // A skirt cannot follow a running stride with this waist-length fit.
-  // Keep exercise poses in the fitted options that move with the legs.
-  const training = exercise(state.motion) && state.follow;
-  byId("outfit").querySelector('[value="dress"]').disabled = training;
   showGraph();
   byId("markers").disabled = state.mode === "points";
   byId("play")
@@ -334,17 +331,9 @@ function setMotion(motion) {
     state.graph = "motion";
   } else if (state.frame === "full") state.frame = "portrait";
   viewer.home();
-  if (fitForExercise()) return;
   // Rest leaves the current displacement in place so it can decay.
   if (motion === 3) stepIndex = 0;
   else restart(true);
-}
-
-function fitForExercise() {
-  if (!state.follow || !exercise(state.motion) || state.outfit !== "dress") return false;
-  dress(state, "sports");
-  configure();
-  return true;
 }
 
 function expandViewer(expand) {
@@ -463,7 +452,6 @@ function bindLab() {
     byId(name).onchange = (e) => {
       state[name] = e.target.checked;
       if (name === "markers" && state.markers) state.graph = "motion";
-      if (name === "follow") fitForExercise();
       updateButtons();
     };
   for (const name of ["point", "axis"])

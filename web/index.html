@@ -6,14 +6,14 @@
     <meta name="theme-color" content="#101216" />
     <meta
       name="description"
-      content="Explore real-time secondary motion on an adult 3D avatar. Simulate 38 points locally with Rust and WebAssembly, export a motion guide, or direct a video with MiniMax."
+      content="Explore body, breast and fabric motion with NatuRust and NeDO. Pose a 3D character, record a guide and export it from your browser."
     />
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: https://api.minimax.io; media-src 'self' blob: https:; object-src 'none'; form-action 'none'; worker-src 'self' blob:"
     />
-    <title>NatuRust · Motion Lab</title>
+    <title>NatuRust – NeDO · Motion Lab</title>
     <link rel="icon" href="./icon.svg" />
     <link rel="stylesheet" href="./style.css" />
     <script type="module" src="./app.js"></script>
@@ -108,7 +108,9 @@
     </svg>
     <header>
       <div class="header-inner">
-        <a class="brand" href="#lab"><img src="./icon.svg" width="34" height="34" alt="" />NatuRust</a>
+        <a class="brand" href="#lab"
+          ><img src="./icon.svg" width="34" height="34" alt="" /><span>NatuRust <b>– NeDO</b></span></a
+        >
         <nav aria-label="Workspace">
           <a href="#lab" id="labTab" aria-current="page"
             ><svg><use href="#i-chart" /></svg>Motion Lab</a
@@ -325,6 +327,18 @@
             <label class="toggle">Points<input type="checkbox" id="markers" /><span></span></label
             ><label class="toggle">Trails<input type="checkbox" id="trails" /><span></span></label>
           </div>
+          <div class="toggle-row">
+            <label class="toggle"
+              >NeDO<input type="checkbox" id="nedo" checked aria-describedby="mapHelp" /><span></span
+            ></label>
+            <label class="toggle"
+              >Motion map<input type="checkbox" id="motionMap" aria-describedby="mapHelp" /><span></span
+            ></label>
+          </div>
+          <p id="mapHelp">
+            Pause and switch NeDO off to compare the same frame. The map shows how far the skin moves
+            from the fitted pose.
+          </p>
         </div>
         <div class="control-panel" id="posePanel" hidden>
           <div class="choices poses" role="group" aria-label="Set pose">
@@ -998,10 +1012,10 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
       <button class="icon close" aria-label="Close guide" id="closeGuide">
         <svg><use href="#i-close" /></svg>
       </button>
-      <h2>How to use NatuRust</h2>
+      <h2>NatuRust – NeDO</h2>
       <p>
-        Rust calculates breast motion at 19 points per side in your browser. The avatar and its clothing
-        share these points.
+        One avatar moves through every pose. Rust simulates 19 breast landmarks per side. NeDO helps
+        refine the tissue and fabric in your browser.
       </p>
       <h3>Explore the simulation</h3>
       <p>
@@ -1017,9 +1031,14 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
         a point. N3 is the tip. CSV saves up to three seconds of history.
       </p>
       <p>
-        Start with Support set to None and Softness at 1.50. Changing outfits or exercises keeps your
-        fit. Exercises switch the dress to sportswear for free leg movement. Mannequin shows the bare
-        clay study. Tape adds two coloured crosses at the N3 landmarks. Both use the same fitted surface.
+        Start with Support set to None and Softness at 1.50. Try Run or Jump in the same outfit.
+        Selecting Satin restores the dress. Mannequin shows the bare clay study. Tape adds two coloured
+        crosses at the N3 landmarks. Both use the same fitted surface.
+      </p>
+      <p>
+        In Fit, turn on Motion map. The colours show surface movement in millimetres before the skeleton
+        rotates. In Split, the right side keeps the dressed figure. NeDO toggles the learned correction
+        on top of the mechanical solver. The chart and CSV keep the underlying solver values.
       </p>
       <h3>Make a video</h3>
       <p>

@@ -213,6 +213,10 @@ export class SkinMotion {
     const { vertices, weights, delta } = this;
     delta.set(moved[0]);
     delta.set(moved[1], 57);
+    // N2 lies on the medial ring. Use its relative approach to avoid
+    // triggering contact when both sides move in the same direction.
+    const n2 = 13 * 3;
+    const compression = smooth((0.5 * (delta[57 + n2] - delta[n2]) - 0.008) / 0.03);
     for (let i = 0; i < vertices.length; i++) {
       const k = vertices[i];
       let x = 0,
@@ -240,7 +244,27 @@ export class SkinMotion {
         smooth((base[k + 2] - 0.085) / 0.045) *
         smooth((1.288 - base[k + 1]) / 0.055) *
         smooth((base[k + 1] - 1.067) / 0.075);
-      const next = sign * (base[k] + x - mid);
+      let next = sign * (base[k] + x - mid);
+      if (compression > 0) {
+        const d = Math.abs(base[k]),
+          h = base[k + 1] - 1.193;
+        const contact =
+          compression *
+          smooth((base[k + 2] - 0.082) / 0.06) *
+          smooth((0.088 - h) / 0.055) *
+          smooth((h + 0.06) / 0.032);
+        // A cubic roll-off keeps the innermost rings ordered while the
+        // two surfaces flatten together. Return smoothly to the solver
+        // away from the contact band. The pressure pass pays for the
+        // displaced volume over the remainder of the free surface.
+        const join = contact * smooth((0.075 - d) / 0.041);
+        const profile = 0.024 * d + (d * d * d) / 0.0136;
+        next += join * (profile - next);
+        const spread = contact * smooth((d - 0.014) / 0.044) * smooth((0.149 - d) / 0.052);
+        const pole = (d - 0.077) / 0.059;
+        pos.array[k + 2] += 0.006 * spread * (1 - pole * pole);
+        pos.array[k + 1] -= 0.003 * spread * smooth((0.037 - h) / 0.061);
+      }
       if (width && next < width) {
         const wall = Math.min(width * 0.25, Math.abs(base[k]) * 0.008);
         pos.array[k] = mid + sign * (wall + (width - wall) * Math.exp((next - width) / (width - wall)));

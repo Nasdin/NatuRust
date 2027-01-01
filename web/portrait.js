@@ -30,15 +30,16 @@ export class Portrait {
       const chin = bell((y - 1439) / 24) * bell(a / 34) * front;
       // Soften the jaw angle, reduce the brow ridge and lift the cheeks.
       position[k] =
-        (x + Math.sign(u) * (4.2 * cheek + 2.6 * jaw - 0.75 * nose) + forehead * (3 - x) * 0.026) / 1000;
-      position[k + 1] = (y + 1.6 * brow + 1.5 * chin - 6 * forehead + 1.7 * mouth + 1.9 * cheek) / 1000;
+        (x + Math.sign(u) * (5.3 * cheek + 6.55 * jaw - 0.75 * nose) + forehead * (3 - x) * 0.026) /
+        1000;
+      position[k + 1] = (y + 1.6 * brow - 3.6 * chin - 7 * forehead + 3.31 * mouth + 2.2 * cheek) / 1000;
       position[k + 2] =
         (z +
-          5.7 * cheek -
+          6.6 * cheek -
           4.7 * brow -
-          4.5 * nose -
+          5.9 * nose -
           3.2 * noseBridge +
-          2.2 * mouth +
+          3.35 * mouth +
           2.9 * lid -
           5 * forehead) /
         1000;
@@ -63,12 +64,22 @@ export class Portrait {
     uniforms.nrLid.value = close;
     uniforms.nrMouth.value = open;
     uniforms.nrSmile.value = smile;
-    uniforms.nrLookDown.value = satin || motion === 6 ? 1 : 0;
+    // The upper lid rises with the gaze. Track the working hand in
+    // world space, independent of the orbit camera and light direction.
+    uniforms.nrLookDown.value = satin
+      ? 0.62 + 0.38 * smooth(path.headPitch / 0.42)
+      : motion === 6
+        ? 1
+        : 0;
+    const hand = path.hands?.[0];
+    uniforms.nrLookSide.value = hand
+      ? Math.max(-0.24, Math.min(0.24, 0.00136 * (hand[0] - path.x) - 0.28 * (path.headYaw || 0)))
+      : 0;
     for (const [k, corner, lip, lid, cheek, brow] of this.controls) {
       out[k + 1] =
         base[k + 1] +
         (0.0037 * smile * corner -
-          0.0048 * open * lip +
+          0.0077 * open * lip +
           0.0021 * close * lid +
           0.0016 * smile * cheek +
           0.00085 * (1 - close) * brow);

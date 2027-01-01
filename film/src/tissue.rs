@@ -2,7 +2,7 @@
 //! the free tissue medially. A slower underdamped mode carries the bulk,
 //! a faster envelope redistributes strain towards the surface. Distances
 //! inside this module are mm. This is not an additional calibrated FEM fit.
-use crate::{AvatarModel, Reach};
+use crate::{AvatarModel, Reach, flesh::Cage};
 use naturust::{Drive, Frame, GRAVITY, Vec3};
 use std::array::from_fn;
 
@@ -63,6 +63,7 @@ struct Side {
 #[derive(Default)]
 pub struct Tissue {
     sides: [Side; 2],
+    cells: Option<Box<[Cage; 2]>>,
     plane: f64,
 }
 
@@ -83,6 +84,9 @@ impl Tissue {
         body: &mut [Frame; 2],
     ) {
         let cfg = models[0].config();
+        let cells = self
+            .cells
+            .get_or_insert_with(|| Box::new(from_fn(|i| Cage::new(models[i].rest()))));
         let support = match models[0].condition() {
             "sports" => 0.34,
             "bra" => 0.61,
@@ -107,9 +111,9 @@ impl Tissue {
             // during a reversal. The upper attachment carries very little
             // of this translation. Lower points stretch and then settle.
             let target = [
-                3.9 * lateral - sign * (0.78 * load + 1.45 * pendant),
-                4.5 * vertical - 2.34 * pendant - 0.14 * load,
-                2.4 * pendant + 0.45 * load,
+                3.9 * lateral - sign * (0.56 * load + 1.37 * pendant),
+                4.5 * vertical - 1.74 * pendant + 0.26 * load,
+                2.28 * pendant + 0.28 * load,
             ]
             .map(|v| v * compliance);
             state.mass.follow(target, dt, omega, damping);
@@ -129,7 +133,7 @@ impl Tissue {
                 // The bulge displaces the lower inner edge too. Resolve both
                 // sides together after predicting their unconstrained motion.
                 let pressure = (loads[0] + loads[1]).min(60.) * support;
-                point[0] += (inward - sign * 0.34 * pressure * bulk * inner) * 0.001;
+                point[0] += (inward - sign * 0.27 * pressure * bulk * inner) * 0.001;
                 point[1] += (bulk * flow[1] + 0.10 * flatten * (y / 44.).clamp(-1., 1.))
                     .clamp(-34., 34.)
                     * 0.001;
@@ -139,6 +143,7 @@ impl Tissue {
                     .clamp(-18., 42.)
                     * 0.001;
             }
+            cells[side].solve(rest, moved, state.mass.value, cfg.softness);
         }
         // Both medial surfaces can travel sideways on a reach. Independently
         // clamping to the sternum opens a gap on the unloaded side. Bound the

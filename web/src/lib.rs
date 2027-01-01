@@ -1,10 +1,12 @@
-//! Small, allocation-free per-frame interface to the same native Rust solver.
-//! The motion lab supplies a synthetic adult mannequin. The host reads
-//! motion arrays and writes only to the dedicated film upload buffer.
+//! Rust/WASM entry points for the browser rig. The host may write to
+//! film upload, motion and refinement scratch buffers. All remaining
+//! views are read-only and valid until reconfiguration or memory growth.
+mod body;
 mod film;
 mod interaction;
 mod neckline;
 mod panel;
+mod refine;
 use naturust::{CONDITIONS, Config, Drive, Frame, Side};
 use naturust_film::{AvatarModel, Clip, Preset, Reach, Tissue, WipeFrame, rig_frame};
 use std::{cell::RefCell, ptr};
@@ -13,6 +15,7 @@ struct Pair {
     models: [AvatarModel; 2],
     moved: [Frame; 2],
     interaction: interaction::Interaction,
+    body: body::Response,
     tissue: Tissue,
     reach: Option<[Reach; 2]>,
     neckline: Option<Box<neckline::Neckline>>,
@@ -30,7 +33,8 @@ impl Pair {
         if !(0.0..=60.0).contains(&dt) || dt == 0. {
             return false;
         }
-        self.interaction.drive(dt, &mut drive, hold);
+        let live_load = self.interaction.drive(dt, &mut drive, hold);
+        self.body.live(live_load, dt);
         for (model, output) in self.models.iter_mut().zip(&mut self.moved) {
             match model.step(dt, drive, arm) {
                 Ok(frame) => *output = frame,
@@ -59,6 +63,7 @@ impl Pair {
         }
         self.moved = [Frame::default(); 2];
         self.interaction.reset();
+        self.body = body::Response::default();
         self.tissue = Tissue::default();
         self.reach = None;
         if let Some(rim) = &mut self.neckline {
@@ -158,6 +163,7 @@ pub extern "C" fn configure(
         models: [left, right],
         moved: [Frame::default(); 2],
         interaction: interaction::Interaction::default(),
+        body: body::Response::default(),
         tissue: Tissue::default(),
         reach: None,
         neckline: None,

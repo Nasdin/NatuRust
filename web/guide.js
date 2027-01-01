@@ -28,6 +28,7 @@ class FilmRig {
     this.paths = new Paths(this.engine.wasm);
     this.size = size;
     this.avatar = avatar;
+    avatar.attachSolver(this.engine.wasm);
     this.avatar.fit(this.engine.rest, settings.volume);
     this.fit = [settings.volume, settings.condition].join("/");
     this.scene = new Scene();

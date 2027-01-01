@@ -15,6 +15,7 @@ export const relief = `
 export const skinFunctions = `
 uniform float nrPlane;
 uniform float nrLookDown;
+uniform float nrLookSide;
 uniform float nrMouth;
 
 float nrBell(float t) { return exp(-t*t); }
@@ -79,9 +80,9 @@ export const skinColour = `
   float fine=1.-smoothstep(1.3,3.6,max(length(dFdx(p)),length(dFdy(p))));
   float grain=nrNoise(p*.66);
   float freckles=smoothstep(.292,.433,grain)*smoothstep(.111,.35,nrNoise(p*.19));
-  float tone=nrNoise(p*.044)*.052+nrNoise(p*.171)*.04+fine*grain*.045;
+  float tone=nrNoise(p*.044)*.043+nrNoise(p*.171)*.034+fine*grain*.038;
   float blood=nrNoise(p*.023)+.41*nrNoise(p*.099);
-  vec3 complexion=vec3(.689,.423,.364)+vec3(tone,tone*.884,tone*.823)+vec3(.032,-.018,-.019)*blood;
+  vec3 complexion=vec3(.713,.445,.385)+vec3(tone,tone*.884,tone*.823)+vec3(.032,-.018,-.019)*blood;
   complexion*=1.-vec3(.209,.34,.38)*fine*freckles;
   float navel=nrBell((h-1014.)/6.8)*nrBell(p.x/5.3)*smoothstep(78.,108.,f);
   complexion*=1.-.45*navel;
@@ -89,16 +90,22 @@ export const skinColour = `
   float centre=abs(nrSurface.x-nrPlane);
   float facing=smoothstep(90.,152.,nrSurface.z);
   float medial=nrBell(centre/7.)+.32*nrBell(centre/19.);
-  float groove=medial*smoothstep(1104.,1159.,h)*(1.-smoothstep(1220.,1262.,h))*facing*trunk;
-  float collar=h-1310.-.115*a;
-  float bone=(nrBell((collar-4.)/5.8)-nrBell((collar+7.)/9.5))*smoothstep(20.,58.,a)*(1.-smoothstep(103.,156.,a));
+  groove=medial*smoothstep(1081.,1141.,h)*(1.-smoothstep(1221.,1265.,h))*facing*trunk;
+  // Light entering the concavity falls off with the depth behind the
+  // free surface. Include the abdomen visible through an oblique fold.
+  float depth=1.-smoothstep(117.,204.,nrSurface.z);
+  float recess=depth*trunk*smoothstep(54.,96.,f)*(1.-smoothstep(1175.,1247.,h));
+  occlusion=recess*nrBell(centre/29.)*(satin?.78:.31);
+  float collar=h-1306.-.143*a-5.2*sin((a-64.)*.032);
+  float bone=(nrBell((collar-4.)/6.4)-nrBell((collar+7.)/10.5))*smoothstep(11.,39.,a)*(1.-smoothstep(104.,147.,a));
+  nrRelief+=1.78*bone*smoothstep(-16.,26.,f);
   float throat=nrBell(a/86.)*smoothstep(1295.,1376.,h)*smoothstep(-18.,42.,f);
   float shadow=satin?.22*(1.-smoothstep(1144.,1238.,h))*smoothstep(32.,88.,f)*trunk:0.;
-  complexion*=1.-.63*groove-shadow-.073*throat+.085*bone*smoothstep(0.,38.,f);
+  complexion*=(1.-.61*groove)*(1.-occlusion)*(1.-shadow)-.052*throat+.106*bone*smoothstep(-16.,26.,f);
   float fold=nrBell((a-133.)/28.)*nrBell((h-1210.)/50.)*smoothstep(12.,48.,f);
   float upper=nrBell((h-1253.)/45.)*nrBell((a-72.)/63.)*trunk;
   float axilla=nrBell((a-142.)/34.)*nrBell((h-1290.)/42.)*smoothstep(-16.,41.,f);
-  complexion*=1.-.14*fold+.045*upper-.25*axilla;
+  complexion*=1.-.14*fold+.045*upper-.19*axilla;
   complexion+=vec3(.029,-.008,.004)*nrBell((h-1274.)/93.)*trunk;
   vec3 pigment=complexion;
   if(h>1425.) {
@@ -159,7 +166,8 @@ export const skinLight = `
       float amount=smoothstep(.06,.4,pigment.r)*(1.-smoothstep(.35,.91,wet));
       light=mix(light,nrDiffuseLight(light,vViewPosition.z,broadNormal),amount);
     }
-    light=(light*pigment+surface)*1.067;
+    light=(light*pigment+surface*(1.-clamp(.83*groove+occlusion,0.,.97)))*1.067;
+    light*=1.-.51*occlusion;
     light/=1.+.13*max(light-.55,0.);
     outgoingLight=mix(outgoingLight,light,skin);
   }

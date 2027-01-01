@@ -36,6 +36,39 @@ export function fitCanvas(canvas) {
   return { ctx, width, height };
 }
 
+// Match the three linear ranges in the surface material.
+function drawScale(ctx, panel, h) {
+  const narrow = panel < 380;
+  const x = narrow ? 8 : 14,
+    width = narrow ? 46 : 164,
+    height = narrow ? 118 : 50;
+  const y = h - height - 12;
+  ctx.save();
+  ctx.fillStyle = "#09121fe8";
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, height, 7);
+  ctx.fill();
+  ctx.font = "500 10px Plex, monospace";
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#e4f1fa";
+  ctx.fillText(narrow ? "mm" : "SKIN OFFSET · mm", x + 12, y + 14);
+  const startX = x + (narrow ? 9 : 13),
+    startY = y + 22;
+  const dx = narrow ? 0 : width - 30,
+    dy = narrow ? height - 36 : 0;
+  const band = ctx.createLinearGradient(startX, startY, startX + dx, startY + dy);
+  for (const [i, color] of ["#203c58", "#1bbdcf", "#ffda69", "#ff583e"].entries())
+    band.addColorStop(i / 3, color);
+  ctx.fillStyle = band;
+  ctx.fillRect(startX, startY, dx || 4, dy || 4);
+  ctx.fillStyle = "#d1deea";
+  if (!narrow) ctx.textAlign = "center";
+  for (const [i, mm] of ["0", "4", "12", "32+"].entries()) {
+    ctx.fillText(mm, startX + (narrow ? 11 : (i * dx) / 3), startY + (narrow ? (i * dy) / 3 + 4 : 18));
+  }
+  ctx.restore();
+}
+
 export class Viewer {
   constructor(engine, onPoint) {
     this.engine = engine;
@@ -83,7 +116,7 @@ export class Viewer {
     this.figureRequested = true;
     try {
       const { Athlete, lightStage } = await import("./athlete.js");
-      const figure = await Athlete.load();
+      const figure = await Athlete.load(this.engine.wasm);
       figure.fit(this.engine.rest, this.volume);
       this.athlete = figure;
       this.ground = platform();
@@ -181,7 +214,8 @@ export class Viewer {
       }
       renderer.setScissorTest(split);
       for (let i = 0; i < (split ? 2 : 1); ++i) {
-        if (dressed) dressed.surface(mode === "mesh" || (split && i === 0));
+        if (dressed)
+          dressed.surface(mode === "mesh" || (split && i === 0), settings.motionMap && i === 0);
         renderer.setViewport(i * panel, 0, panel, h);
         if (split) renderer.setScissor(i * panel, 0, panel, h);
         if (dressed) dressed.render(renderer, this.scene, camera);
@@ -214,6 +248,7 @@ export class Viewer {
       ctx.textAlign = "center";
       ctx.font = "500 10px Plex, monospace";
       for (const [i, label] of [study(outfit) ? "BODY GRID" : "GARMENT MESH", "SOLID"].entries()) {
+        if (i === 0 && settings.motionMap) continue;
         const x = i ? w - Math.min(panel / 2, 68) : Math.min(panel / 2, 68);
         ctx.fillStyle = "#0b141ddd";
         ctx.beginPath();
@@ -223,6 +258,7 @@ export class Viewer {
         ctx.fillText(label, x, h - 19);
       }
     }
+    if (dressed && settings.motionMap) drawScale(ctx, panel, h);
     for (const hand of this.touches.values()) {
       if (hand.kind !== "contact") continue;
       let [x, y] = projected[hand.side][hand.point];

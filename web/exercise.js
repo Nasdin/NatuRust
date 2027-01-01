@@ -72,6 +72,59 @@ class Limb {
     this.aim(target, pole, inverse, start, parent);
   }
 
+  // Convert the source sprint to a jog by bringing a high recovering
+  // heel down under the pelvis. The stance foot keeps its authored
+  // transform. Solve in the hip frame, independently of camera and outfit.
+  stride(sign) {
+    const thigh = this.parent.clone().invert().multiply(this.root.quaternion);
+    const shin = thigh.clone().multiply(this.mid.quaternion);
+    const upper = this.first.clone().applyQuaternion(this.a.clone().invert()).applyQuaternion(thigh);
+    const lower = this.second.clone().applyQuaternion(this.b.clone().invert()).applyQuaternion(shin);
+    const end = this.base.clone().addScaledVector(upper, this.upper).addScaledVector(lower, this.lower);
+    const lift = end.y - rootY - 210;
+    if (lift <= 0) return;
+    const pitch = Math.min(1, lift / 140);
+    const mix = pitch * pitch * (3 - 2 * pitch);
+    const goal = end.clone();
+    goal.y -= 0.69 * lift * mix;
+    goal.x += (this.base.x - goal.x) * 0.59 * mix;
+    goal.z += (this.base.z - goal.z) * 0.155 * mix;
+    const span = (this.upper + this.lower - 22) ** 2;
+    const low =
+      this.base.y -
+      Math.sqrt(Math.max(1, span - (goal.x - this.base.x) ** 2 - (goal.z - this.base.z) ** 2));
+    goal.y = 0.5 * (goal.y + low + Math.hypot(goal.y - low, 22));
+    const joint = bend(this.base, goal, vec(0.03 * sign, 0, 1), this.upper, this.lower);
+    const a = thigh.clone().multiply(this.a.clone().invert());
+    const b = shin.clone().multiply(this.b.clone().invert());
+    const knee = q().setFromUnitVectors(upper, unit(this.base, joint));
+    const ankle = q().setFromUnitVectors(lower, unit(joint, goal));
+    const qa = q().slerp(knee, mix).multiply(a).multiply(this.a);
+    const qb = q().slerp(ankle, mix).multiply(b).multiply(this.b);
+    this.root.quaternion.copy(this.parent).multiply(qa);
+    this.mid.quaternion.copy(qa).invert().multiply(qb);
+    // The foot retains its relative ankle angle as the shin rotates.
+  }
+
+  // Keep the timing of the source run. Its sprinting back-swing can
+  // lift an elbow to shoulder level. Retarget that arc in the shoulder
+  // frame and let the forearm fold towards the centre on the forward beat.
+  jog(sign) {
+    const swing = this.first
+      .clone()
+      .applyQuaternion(this.a.clone().invert())
+      .applyQuaternion(this.root.quaternion)
+      .applyQuaternion(this.parent.clone().invert());
+    const angle = 0.62 * Math.atan2(swing.z, -swing.y) + 0.07;
+    const flex = angle + 1.73 + 0.13 * swing.z;
+    const above = vec(0.14 * sign, -Math.cos(angle), Math.sin(angle)).normalize();
+    const below = vec(-sign * (0.27 + 0.17 * swing.z), -Math.cos(flex), Math.sin(flex)).normalize();
+    const joint = this.base.clone().addScaledVector(above, this.upper);
+    const target = joint.clone().addScaledVector(below, this.lower);
+    const hand = q().setFromUnitVectors(vec(sign * 0.21, -1, 0.16).normalize(), below);
+    this.rotate(this.base, joint, target, hand, this.parent);
+  }
+
   reach(pose, sign, target, hand) {
     const key = sign > 0 ? "left" : "right";
     const protract = q().setFromEuler(
@@ -193,6 +246,7 @@ export class Exercise {
     }
     if (motion !== this.motion) {
       this.mixer.stopAllAction();
+      this.sourcePose = null;
       this.motion = motion;
       for (const [bone, p, r, s] of this.bind) {
         bone.position.copy(p);
@@ -204,7 +258,24 @@ export class Exercise {
       this.action?.reset().play();
     }
     if (this.action) {
+      // The mixer skips unchanged tracks on a paused frame. Restore the
+      // source rotations first so the retargeting cannot accumulate.
+      if (motion === 0 && this.sourcePose) {
+        for (const [bone, rotation] of this.sourcePose) bone.quaternion.copy(rotation);
+      }
       this.mixer.setTime(this.action.getClip().duration * phase);
+      if (motion === 0) {
+        this.sourcePose = this.sides.flatMap(({ arm, leg }) =>
+          [arm.root, arm.mid, arm.tip, leg.root, leg.mid, leg.tip].map((bone) => [
+            bone,
+            bone.quaternion.clone(),
+          ]),
+        );
+        for (const { arm, leg, sign } of this.sides) {
+          arm.jog(sign);
+          leg.stride(sign);
+        }
+      }
       // The authored clips use centimetres and have a slight floor bias.
       // Only compensate the root, preserving the run's airborne interval.
       this.baseline = this.hips.position.y;

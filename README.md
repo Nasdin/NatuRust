@@ -1,12 +1,12 @@
 <img src="assets/icon.svg" width="52" alt="">
 
-# NatuRust
+# NatuRust – NeDO
 
-**Real-time breast and garment motion for adult 3D characters.** Drag the model, change its pose and watch the fabric settle. Record five seconds of your performance and turn it into a video guide, all in your browser.
+**One character, from the skeleton to the folds of a satin dress.** Move the model, change the fit and watch the soft tissue and fabric respond at different speeds. Record five seconds of motion for a video model. The simulation runs in your browser.
 
-[**Open Motion Lab**](https://nasdin.github.io/NatuRust/) · [Satin in close-up](https://nasdin.github.io/NatuRust/?motion=satin&volume=750&view=solid#lab) · [Validation replay](https://nasdin.github.io/NatuRust/#validation) · [**Try the AI close-up**](https://nasdin.github.io/NatuRust/?shot=silk&view=split#film) · [Video Studio](https://nasdin.github.io/NatuRust/#studio) · [ComfyUI kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip)
+[**Open Motion Lab**](https://nasdin.github.io/NatuRust/) · [Satin in close-up](https://nasdin.github.io/NatuRust/?motion=satin&volume=750&view=solid#lab) · [Full-body motion map](https://nasdin.github.io/NatuRust/?motion=run&view=split&map=1#lab) · [Validation replay](https://nasdin.github.io/NatuRust/#validation) · [**Try the AI close-up**](https://nasdin.github.io/NatuRust/?shot=silk&view=split#film) · [Video Studio](https://nasdin.github.io/NatuRust/#studio) · [ComfyUI kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip)
 
-NatuRust is an independent Rust port of [NatuPy](https://github.com/mino-minomushi/NatuPy). Give the solver a chest bone’s movement and it returns 19 three-dimensional displacements on each side. One implementation powers the native library, CLI, WebAssembly demo and ComfyUI node. The browser adds an articulated character, touch controls, garment mesh, motion plots and video export.
+NatuRust combines an independent Rust port of [NatuPy](https://github.com/mino-minomushi/NatuPy) with a browser implementation of [NeDO](https://github.com/zhojyu/nedo). NatuPy predicts breast motion from the movement of the chest. NeDO helps refine the soft tissue and cloth on a shared 3D rig. The native library, command line, WebAssembly demo and ComfyUI node use the same fitted solver. [How the layers work](docs/deformation.md)
 
 ## Try it in 30 seconds
 
@@ -20,7 +20,8 @@ NatuRust is an independent Rust port of [NatuPy](https://github.com/mino-minomus
 | --- | --- |
 | Touch | Press and drag a surface point. Release to let it rebound. Drag the torso to move the whole body. |
 | Move · Orbit | Choose the drag action. Shift-drag to pan. Scroll or pinch to zoom. Reset the camera with Home. |
-| Outfit | Choose a loose satin dress, plunge bra, sports bra, bikini or fitted top. Each has its own neckline and straps. Exercise presets switch the dress to sportswear. |
+| [Motion map](https://nasdin.github.io/NatuRust/?motion=satin&view=split&map=1#lab) | In **Fit**, turn on **Motion map**. Pause and switch **NeDO** off and on to isolate the learned correction. Blue through red shows skin displacement in millimetres before the bones rotate. |
+| Outfit | Choose a loose satin dress, plunge bra, sports bra, bikini or fitted top. Each has its own neckline and straps. Keep the same outfit through a workout. Selecting Satin restores the dress. |
 | [Tape](https://nasdin.github.io/NatuRust/?outfit=tape&view=split&frame=close&motion=lean#lab) · [Mannequin](https://nasdin.github.io/NatuRust/?outfit=form&view=solid&frame=close&motion=rest#lab) | Inspect the fitted surface as a bare clay study. Tape places two small, coloured crosses at the N3 landmarks. It adds no lift or restraint. |
 | Keyboard | Focus the view. Use the arrow keys to orbit, + and − to zoom, J to shake, K to squeeze and Space to pause. |
 
@@ -29,6 +30,8 @@ Motion Lab opens on **Satin** with the satin dress. Motion Lab, Live Film and th
 **Satin** is a 14-second table wipe. The [visual reference](https://x.com/YishenBuilds/status/2138623095468589199) plays its last four seconds at half speed. The lab restores that section to real time. Scrub 336 frames at 24 fps while the solver runs at 120 Hz. All movement and shading come from the 3D character, numerical pose controls and live lighting.
 
 Try **Table** to see the working hand and the braced hand. Switch to **Close-up** to see how the motion travels through the upper arms, soft tissue and satin. Open **Studio lighting** and move the light to inspect the same skin material on the face, shoulders and limbs. [How the rig, clothing and skin work](docs/validation.md#the-satin-reach).
+
+One skeleton and one mesh carry every pose. Try [Run in satin](https://nasdin.github.io/NatuRust/?motion=run&outfit=dress&view=split#lab) to see how the skirt clears a lifted knee, or [Jump with the map](https://nasdin.github.io/NatuRust/?motion=jump&map=1&view=split#lab) to see the limbs and torso settle after landing.
 
 The solver has nine fitted sizes from 100 to 984.55 mL per side and four support conditions. The additional 750 mL animation setting interpolates the positions from the 743.54 and 859.93 mL fits. The original fit is based on finite element simulations of one body. NatuRust builds its own surface through the 19 published landmarks and their mirror points. [See how we test the fit](docs/validation.md#what-is-on-the-screen). The shape between those points, the skeleton, touch and the garment are animation extensions.
 
@@ -117,4 +120,4 @@ Open [localhost](http://127.0.0.1:8080/). Use WebGL 2 for the full avatar and We
 
 For adult character animation only. The right side mirrors the left fit. The sports support fit can underestimate running motion. A video model can reinterpret motion, and camera cuts or an arm crossing the torso can disrupt tracking.
 
-Based on [NatuPy by るー](https://github.com/mino-minomushi/NatuPy/tree/1a670c3200bfa291daf37f8d082a164c81fd90ea). See the [original technical report](https://github.com/mino-minomushi/NatuPy/blob/1a670c3200bfa291daf37f8d082a164c81fd90ea/paper/NatuPy_paper_en.pdf), [MIT license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md). The dressed avatar is adapted from [Grab3D’s CC0 Woman Base Mesh](https://grab3d.com/models/characters/woman-base-character/).
+Based on [NatuPy by るー](https://github.com/mino-minomushi/NatuPy/tree/1a670c3200bfa291daf37f8d082a164c81fd90ea). See the [original technical report](https://github.com/mino-minomushi/NatuPy/blob/1a670c3200bfa291daf37f8d082a164c81fd90ea/paper/NatuPy_paper_en.pdf), [MIT license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md). The browser uses the [NeDO checkpoint and elastic energy models](docs/deformation.md#what-comes-from-nedo) under [Apache 2.0](film/data/NeDO-LICENSE.txt). The dressed avatar is adapted from [Grab3D’s CC0 Woman Base Mesh](https://grab3d.com/models/characters/woman-base-character/).

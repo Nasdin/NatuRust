@@ -16,9 +16,9 @@ const paths = new Paths(engine.wasm);
 const origin = new Vector3(0, 1193, 35);
 const settings = { motion: 3, arms: 27, follow: true, outfit: "tape", fabric: "#95afcd" };
 const unit = { softness: 1, damping: 1 };
-const actor = async () => {
+const actor = async (api) => {
   const { scene, animations } = await loadFigure();
-  return new Athlete(scene, animations);
+  return new Athlete(scene, animations, api);
 };
 
 function anchors(avatar, pointsAtRest, side) {
@@ -154,22 +154,21 @@ test("raising both arms keeps all five garment meshes attached to the torso", as
   avatar.dispose();
 });
 
-// In the hip band, an outward ray from each shorts vertex must meet the
-// skirt. Group-local X rays are independent of the orbit camera. Bin the
-// triangles in Y and Z to avoid a full surface search per vertex.
-function checkSkirt(avatar) {
-  const { position } = avatar.skirt.geometry.attributes;
-  const { index } = avatar.skirt.geometry;
+// Shoot horizontal rays away from the body. For a moving hem use the
+// pelvis frame and include both panels where a ray crosses the seam.
+function checkSkirt(avatar, exercise = false) {
+  const { hem, geometry, matrixWorld } = avatar.skirt;
+  const inverse = exercise
+    ? hem.bone.matrixWorld.clone().multiply(hem.bind).invert()
+    : avatar.group.matrixWorld.clone().invert();
+  const position = geometry.attributes.position
+    .clone()
+    .applyMatrix4(inverse.clone().multiply(matrixWorld));
+  const { index } = geometry;
   const grid = new Map();
   const bin = (v) => Math.floor(v / 17),
     key = (y, z) => y * 1024 + z;
-  for (let i = 0; i < index.count; i += 3) {
-    const triangle = new Triangle().setFromAttributeAndIndices(
-      position,
-      index.getX(i),
-      index.getX(i + 1),
-      index.getX(i + 2),
-    );
+  const insert = (triangle) => {
     const { a, b, c } = triangle;
     for (let y = bin(Math.min(a.y, b.y, c.y)); y <= bin(Math.max(a.y, b.y, c.y)); y++) {
       for (let z = bin(Math.min(a.z, b.z, c.z)); z <= bin(Math.max(a.z, b.z, c.z)); z++) {
@@ -178,15 +177,44 @@ function checkSkirt(avatar) {
         grid.get(cell).push(triangle);
       }
     }
+  };
+  for (let i = 0; i < index.count; i += 3) {
+    insert(
+      new Triangle().setFromAttributeAndIndices(
+        position,
+        index.getX(i),
+        index.getX(i + 1),
+        index.getX(i + 2),
+      ),
+    );
   }
-  const inverse = avatar.group.matrixWorld.clone().invert();
+  if (exercise) {
+    let prev;
+    for (let col = 0; col < 149; col++) {
+      const row = Array.from({ length: 4 }, (_, j) =>
+        skinned(avatar.garment.mesh, 33 * col + 32 - j, new Vector3()).applyMatrix4(inverse),
+      );
+      if (prev)
+        for (let i = 1; i < 4; i++) {
+          insert(new Triangle(prev[i - 1], row[i - 1], prev[i]));
+          insert(new Triangle(prev[i], row[i - 1], row[i]));
+        }
+      prev = row;
+    }
+  }
   const bind = avatar.mesh.geometry.attributes.nrBind;
   const ray = new Ray(),
     hit = new Vector3();
   let count = 0;
   for (let i = 0; i < bind.count; i++) {
-    if (bind.getY(i) < 622 || bind.getY(i) > 965 || avatar.trunk[i] < 0.95) continue;
+    if (
+      bind.getY(i) < (exercise ? 460 : 622) ||
+      bind.getY(i) > (exercise ? 975 : 965) ||
+      avatar.trunk[i] < 0.95
+    )
+      continue;
     const p = skinned(avatar.mesh, i, ray.origin).applyMatrix4(inverse);
+    if (exercise && (p.y < 600 || p.y > 967)) continue;
     ray.direction.set(p.x < 0 ? -1 : 1, 0, 0);
     const triangles = grid.get(key(bin(p.y), bin(p.z)));
     assert.ok(
@@ -195,8 +223,37 @@ function checkSkirt(avatar) {
     );
     count++;
   }
-  assert.ok(count > 5000);
+  assert.ok(count > (exercise ? 3000 : 5000));
 }
+
+test("the joined dress covers the hips during a stride, jump and push-up", async () => {
+  const a = await actor(engine.wasm);
+  const fit = {
+    ...settings,
+    ...unit,
+    softness: 1.5,
+    condition: "none",
+    volume: 750,
+    outfit: "dress",
+    slack: 1,
+    arms: 24,
+  };
+  engine.configure(fit);
+  a.fit(engine.rest, fit.volume);
+  for (const motion of [0, 7, 8, 9]) {
+    const steps = engine.wasm.clip_len(motion);
+    engine.wasm.reset();
+    for (let n = 0; n < 2 * steps; n++) {
+      engine.advance(motion, n);
+      if (n < steps || (n - steps) % Math.ceil(steps / 10)) continue;
+      const { path, phase } = paths.at(motion, n + 1);
+      a.update(engine.moved, { ...fit, motion }, path, phase, engine.gaps, engine.panel, engine.contact);
+      a.group.updateMatrixWorld(true);
+      checkSkirt(a, true);
+    }
+  }
+  a.dispose();
+});
 
 // An independent ray test on skinned triangles catches tunnelling between
 // samples of the live collision grid. Use only the arm away from the shared
@@ -274,7 +331,7 @@ function checkReach(a, path) {
 }
 
 test("Satin has a continuous waist and anchored straps throughout the reach", async () => {
-  const a = await actor();
+  const a = await actor(engine.wasm);
   const fit = {
     ...settings,
     motion: 10,

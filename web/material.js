@@ -14,22 +14,24 @@ export function clothing(material, tint, lighting) {
     nrTip: { value: new Vector3() },
     nrLid: { value: 0 },
     nrLookDown: { value: 0 },
+    nrLookSide: { value: 0 },
     nrMouth: { value: 0 },
     nrSmile: { value: 0 },
   };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader =
-      "uniform float nrForm; uniform float nrNet; attribute vec3 nrDiffuse; varying vec3 nrSoft; attribute vec4 nrBind; attribute vec2 nrLining; varying vec2 nrCut; varying vec4 nrBody; varying vec3 nrSurface;\n" +
+      "attribute vec3 nrRest; varying float nrTravel; uniform float nrForm; uniform float nrNet; attribute vec3 nrDiffuse; varying vec3 nrSoft; attribute vec4 nrBind; attribute vec2 nrLining; varying vec2 nrCut; varying vec4 nrBody; varying vec3 nrSurface;\n" +
       shader.vertexShader
         // The CPU already accumulated these directions from posed triangles.
         .replace("#include <skinnormal_vertex>", "nrSoft=normalize(normalMatrix*nrDiffuse);")
         .replace(
           "#include <begin_vertex>",
-          "#include <begin_vertex>\nnrBody=nrBind; nrCut=nrLining; nrSurface=position*1000.;\n" + relief,
+          "#include <begin_vertex>\nnrTravel=1000.*length(position-nrRest); nrBody=nrBind; nrCut=nrLining; nrSurface=position*1000.;\n" +
+            relief,
         );
     shader.fragmentShader =
-      "varying vec3 nrSoft; varying vec2 nrCut; varying vec4 nrBody; varying vec3 nrSurface; uniform vec3 nrFabric; uniform float nrStyle; uniform float nrForm; uniform float nrNet; uniform vec3 nrTip; uniform float nrLid; uniform float nrSmile;\n" +
+      "varying float nrTravel; varying vec3 nrSoft; varying vec2 nrCut; varying vec4 nrBody; varying vec3 nrSurface; uniform vec3 nrFabric; uniform float nrStyle; uniform float nrForm; uniform float nrNet; uniform vec3 nrTip; uniform float nrLid; uniform float nrSmile;\n" +
       skinFunctions +
       shader.fragmentShader
         .replace(
@@ -45,6 +47,7 @@ export function clothing(material, tint, lighting) {
         float coverage=0.;
         float tape = 0.;
         float nrWetness=0., nrRoughness=.6,nrHead=0.,nrRelief=0.;
+        float occlusion=0., groove=0.;
         vec3 dye = nrFabric;
         if(nrForm>.5) {
           // A fired-clay study surface, with a simplified painted head
@@ -116,6 +119,14 @@ export function clothing(material, tint, lighting) {
           float grid=max(lines.x,max(lines.y,lines.z));
           net+=vec3(.055,.27,.32)*grid*(.55+.45*sky);
           outgoingLight=mix(net,dye*(.56+.58*sky),tape);
+          if(nrNet>1.5){
+            // Measured before skeletal rotation, in millimetres.
+            float d=nrTravel;
+            vec3 heat=mix(vec3(.012,.054,.112),vec3(.01,.52,.62),clamp(d/4.,0.,1.));
+            heat=mix(heat,vec3(.99,.72,.15),clamp((d-4.)/8.,0.,1.));
+            heat=mix(heat,vec3(.98,.1,.046),clamp((d-12.)/20.,0.,1.));
+            outgoingLight=heat*(.52+.58*sky)+.036*grid+.15*edge;
+          }
         }
         #include <opaque_fragment>
       `,

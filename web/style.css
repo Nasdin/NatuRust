@@ -156,7 +156,12 @@ footer,
   height: 72px;
   gap: clamp(42px, 6.2vw, 104px);
 }
+.brand b {
+  font-weight: 650;
+  color: var(--soft);
+}
 .brand {
+  white-space: nowrap;
   gap: 10px;
   font-size: 23px;
   letter-spacing: -1.25px;
@@ -1815,6 +1820,10 @@ dialog p {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+.control-panel #mapHelp {
+  margin: -6px 0 0;
+  text-wrap: pretty;
 }
 .toggle-row .toggle {
   gap: 9px;

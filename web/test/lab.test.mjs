@@ -50,12 +50,15 @@ test("Satin and its dress are selected on arrival and reset, with deep links kep
     assert.equal(initial.outfit, "dress");
     assert.equal(initial.condition, "none");
     assert.equal(initial.softness, 1.5);
+    assert.ok(initial.nedo);
+    assert.equal(initial.motionMap, false);
     assert.equal(initial.mode, compact ? "solid" : "split");
     const other = labSettings({ hash: "#film", search: "?motion=run&outfit=tape" }, compact);
     assert.deepEqual(other, initial);
     const link = labSettings({ hash: "#lab", search: "?motion=run&outfit=dress" }, compact);
     assert.equal(link.motion, 0);
-    assert.equal(link.outfit, "sports");
+    assert.equal(link.outfit, "dress");
+    assert.equal(labSettings({ search: "?motion=run" }, compact).outfit, "sports");
     assert.equal(labSettings({ search: "?outfit=form&motion=rest" }, compact).outfit, "form");
     assert.deepEqual(labSettings({}, compact), initial);
   }
@@ -400,6 +403,7 @@ test("the moving contact plane survives a recording, a deep grip and release", a
     const e = lab(settings),
       control = lab(settings),
       w = e.wasm;
+    actor.attachSolver(w);
     actor.fit(e.rest, volume);
     const viewer = { engine: e, scale: 1, panX: 0, panY: 0, yaw: 0, pitch: 0, zoom: 1 };
     const steps = w.clip_len(10) + 241;

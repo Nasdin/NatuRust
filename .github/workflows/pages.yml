@@ -49,6 +49,8 @@ jobs:
           cargo run --locked --release --example tuning -- --check
       - name: Build and test the static site
         working-directory: web
+        env:
+          NATURUST_SWEEP: "1"
         run: |
           npm ci --ignore-scripts
           npm run format:check

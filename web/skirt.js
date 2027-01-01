@@ -10,6 +10,7 @@ import {
   Vector3,
   Euler,
 } from "three";
+import { MovingHem } from "./hem.js";
 import { weave, angleAt, columns, rows } from "./garment.js";
 
 function section(mesh, trunk, h) {
@@ -54,6 +55,7 @@ export class Skirt extends Mesh {
     this.body = body;
     this.support = heights.map((h) => section(body, trunk, h));
     this.angles = Array.from({ length: stride }, (_, i) => angleAt(i));
+    this.hem = new MovingHem(body, trunk, heights, this.angles);
     const uv = [],
       index = [];
     for (let i = 0; i < heights.length; i++)
@@ -69,7 +71,7 @@ export class Skirt extends Mesh {
     geo.setIndex(index);
   }
 
-  update(garment, pose, panel) {
+  update(garment, pose, panel, exercise = false) {
     this.material.color.copy(garment.material.color);
     const inverse = new Matrix4().copy(this.parent.matrixWorld).invert();
     const p = new Vector3();
@@ -84,59 +86,62 @@ export class Skirt extends Mesh {
       local(garment, (rows + 1) * col + rows);
       out.setXYZ(col, p.x, p.y, p.z);
     }
-    const q = pose
-      ? new Quaternion().setFromEuler(new Euler(pose.pitch, pose.yaw, pose.roll, "YXZ"))
-      : new Quaternion();
-    const rot = new Quaternion(),
-      unrotate = new Quaternion(),
-      center = new Vector3();
-    const swing = panel?.[201] ?? 0;
-    const pull = panel?.[21] ?? 0;
-    const drape = panel?.[23] ?? 0;
-    for (let i = 1; i < heights.length; i++) {
-      const t = clamp((977 - heights[i]) / 345);
-      const lumbar = pose?.headPitch != null ? 0.67 : 0;
-      rot.identity().slerp(q, lumbar + (1 - lumbar) * t * t * (3 - 2 * t));
-      unrotate.copy(rot).invert();
-      let x0 = Infinity,
-        x1 = -Infinity,
-        z0 = Infinity,
-        z1 = -Infinity,
-        mean = 0;
-      for (const k of this.support[i]) {
-        local(this.body, k).applyQuaternion(rot);
-        x0 = Math.min(x0, p.x);
-        x1 = Math.max(x1, p.x);
-        z0 = Math.min(z0, p.z);
-        z1 = Math.max(z1, p.z);
-        mean += p.y + heights[i] - 1000 * this.body.geometry.attributes.position.getY(k);
-      }
-      center.set((x0 + x1) / 2, mean / this.support[i].length, (z0 + z1) / 2);
-      const width = (x1 - x0) / 2 + 6 + t * 37;
-      // At a hip bend the forward-most thigh points lie between planes.
-      // Leave fabric across that transition instead of tucking into the crease.
-      const bridge = Math.exp(-(((heights[i] - 883) / 60) ** 2));
-      const depth = (z1 - z0) / 2 + 8 + t * 49 + 32 * bridge;
-      // The two thigh roots form a wider section than the ellipse through
-      // the four extremes. Leave ease in its quadrants as the hips flex.
-      const ease = 0.4 * t + 0.48 * Math.exp(-(((heights[i] - 857) / 84) ** 2));
-      for (let j = 0; j < stride; j++) {
-        const a = this.angles[j];
-        // Diagonal folds stack above the hips as the suspended front
-        // panel takes up slack. Leave the waist seam undisturbed.
-        const bias = 3.8 * Math.sin(a + 0.027 * pull) + 0.017 * drape;
-        const wrinkle = Math.sin(33 * t + bias) + 0.57 * Math.cos(55 * t - 3 * a + 0.18 * pull);
-        const fold =
-          t * (6 * Math.sin(11 * a + t * 0.7) + 3 * Math.cos(17 * a - 0.05 * swing)) +
-          Math.min(1, t * 5) * (1 - t) * (0.5 + Math.max(0, Math.cos(a))) * 8.5 * (1.57 + wrinkle);
-        // Fullness at the side seams grows below the hips.
-        const nx = Math.sin(a),
-          nz = Math.cos(a);
-        const gain = 1 + ease * nx * nx * nz * nz;
-        p.set(gain * nx * (width + fold) + swing * t, 0, gain * nz * (depth + fold))
-          .add(center)
-          .applyQuaternion(unrotate);
-        out.setXYZ(i * stride + j, p.x, p.y, p.z);
+    if (exercise) this.hem.update(this, panel);
+    else {
+      const q = pose
+        ? new Quaternion().setFromEuler(new Euler(pose.pitch, pose.yaw, pose.roll, "YXZ"))
+        : new Quaternion();
+      const rot = new Quaternion(),
+        unrotate = new Quaternion(),
+        center = new Vector3();
+      const swing = panel?.[201] ?? 0;
+      const pull = panel?.[21] ?? 0;
+      const drape = panel?.[23] ?? 0;
+      for (let i = 1; i < heights.length; i++) {
+        const t = clamp((977 - heights[i]) / 345);
+        const lumbar = pose?.headPitch != null ? 0.67 : 0;
+        rot.identity().slerp(q, lumbar + (1 - lumbar) * t * t * (3 - 2 * t));
+        unrotate.copy(rot).invert();
+        let x0 = Infinity,
+          x1 = -Infinity,
+          z0 = Infinity,
+          z1 = -Infinity,
+          mean = 0;
+        for (const k of this.support[i]) {
+          local(this.body, k).applyQuaternion(rot);
+          x0 = Math.min(x0, p.x);
+          x1 = Math.max(x1, p.x);
+          z0 = Math.min(z0, p.z);
+          z1 = Math.max(z1, p.z);
+          mean += p.y + heights[i] - 1000 * this.body.geometry.attributes.position.getY(k);
+        }
+        center.set((x0 + x1) / 2, mean / this.support[i].length, (z0 + z1) / 2);
+        const width = (x1 - x0) / 2 + 6 + t * 37;
+        // At a hip bend the forward-most thigh points lie between planes.
+        // Leave fabric across that transition instead of tucking into the crease.
+        const bridge = Math.exp(-(((heights[i] - 883) / 60) ** 2));
+        const depth = (z1 - z0) / 2 + 8 + t * 49 + 32 * bridge;
+        // The two thigh roots form a wider section than the ellipse through
+        // the four extremes. Leave ease in its quadrants as the hips flex.
+        const ease = 0.4 * t + 0.48 * Math.exp(-(((heights[i] - 857) / 84) ** 2));
+        for (let j = 0; j < stride; j++) {
+          const a = this.angles[j];
+          // Diagonal folds stack above the hips as the suspended front
+          // panel takes up slack. Leave the waist seam undisturbed.
+          const bias = 3.8 * Math.sin(a + 0.027 * pull) + 0.017 * drape;
+          const wrinkle = Math.sin(33 * t + bias) + 0.57 * Math.cos(55 * t - 3 * a + 0.18 * pull);
+          const fold =
+            t * (6 * Math.sin(11 * a + t * 0.7) + 3 * Math.cos(17 * a - 0.05 * swing)) +
+            Math.min(1, t * 5) * (1 - t) * (0.5 + Math.max(0, Math.cos(a))) * 8.5 * (1.57 + wrinkle);
+          // Fullness at the side seams grows below the hips.
+          const nx = Math.sin(a),
+            nz = Math.cos(a);
+          const gain = 1 + ease * nx * nx * nz * nz;
+          p.set(gain * nx * (width + fold) + swing * t, 0, gain * nz * (depth + fold))
+            .add(center)
+            .applyQuaternion(unrotate);
+          out.setXYZ(i * stride + j, p.x, p.y, p.z);
+        }
       }
     }
     // Relax neighbouring rings without moving a stitch at the waist.
@@ -154,7 +159,7 @@ export class Skirt extends Mesh {
     const normals = geo.attributes.normal;
     for (let i = 0; i < out.count; i += stride) {
       const j = i + columns;
-      p.fromBufferAttribute(normals, i).add(center.fromBufferAttribute(normals, j)).normalize();
+      p.fromBufferAttribute(normals, i).add(new Vector3().fromBufferAttribute(normals, j)).normalize();
       normals.setXYZ(i, p.x, p.y, p.z);
       normals.setXYZ(j, p.x, p.y, p.z);
     }

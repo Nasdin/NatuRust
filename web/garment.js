@@ -11,7 +11,7 @@ import {
   Uint16BufferAttribute,
 } from "three";
 import { Straps } from "./straps.js";
-import { Cowl } from "./satin.js";
+import { Cowl, sample } from "./satin.js";
 import { cut, arc } from "./pattern.js";
 
 const N = 75;
@@ -148,14 +148,21 @@ export function weave(tint, grid, style) {
           float nh=clamp(dot(normal,halfDir),0.,1.);
           warp=exp(-dot(axis*axis,vec2(11.,102.))/max(.04,nh*nh))*smoothstep(-.24,.45,dot(toKey,normal));
         #endif
-        float light=.12+.88*smoothstep(-.73,.62,normal.y+.48*normal.z);
+        float light=.4+.6*smoothstep(-.95,.56,normal.y+.56*normal.z);
+        float ceiling=exp(-82.*pow(abs(refl.y+.24*refl.x+.58),2.));
+        float studio=exp(-105.*pow(abs(refl.y-.16*refl.x+.92),2.));
         vec3 detail=normalize(cross(ex,ey)+vec3(1.e-10));
         float cavity=clamp((dot(detail,normal)-.73)*3.8,.27,1.);
         float curl=1.-smoothstep(.0,.056,abs(nrUV.y-.059));
-        outgoingLight*=.45+.14*normal.y;
-        outgoingLight+=sheen*(.68*soft+.51*strip+.61*rim+.41*edge+.88*warp)*light;
-        outgoingLight*=(1.-.55*curl)*(.86+.14*cavity);
-        if(!gl_FrontFacing) outgoingLight*=.208;
+        // The skirt receives the same lightboxes at a shallower angle.
+        // Keep the weave colour under bright overhead reflections.
+        float skirt=smoothstep(.81,1.1,nrUV.y);
+        float high=mix(1.,.48,skirt);
+        outgoingLight*=.43+.09*normal.y;
+        outgoingLight+=high*sheen*(1.01*soft+.51*strip+.87*rim+.57*edge+1.2*warp+.38*ceiling+.21*studio)*light;
+        outgoingLight*=(1.-.55*curl)*(.76+.24*cavity);
+        outgoingLight/=1.+.31*max(outgoingLight-.57,0.);
+        if(!gl_FrontFacing) outgoingLight*=.16;
       #else
         float hem=1.-smoothstep(.033,.044,1.-nrUV.y);
         float seam=smoothstep(.047,.06,1.-nrUV.y)*(1.-smoothstep(.06,.072,1.-nrUV.y));
@@ -170,6 +177,13 @@ export function weave(tint, grid, style) {
         vec3 dye=mix(vec3(.04,.83,.84),vec3(1.,.39,.08),middle);
         float diffuse=clamp(dot(normal,normalize(vec3(-.5,.55,1.))),0.,1.);
         outgoingLight=(vec3(.002,.030,.045)+dye*(.055+.12*diffuse+max(.62*line,edge)))*(.72+.35*diffuse);
+        if(nrGrid>1.5){
+          // Leave openings in the cloth grid for the displacement map.
+          vec2 squares=nrUV*vec2(37.,16.);
+          vec2 bands=abs(fract(squares-.5)-.5)/max(fwidth(squares),vec2(.00001));
+          if(min(bands.x,bands.y)>.36 && edge<.48)discard;
+          outgoingLight=mix(vec3(.085,.152,.205),vec3(.46,.89,.91),edge);
+        }
       }
       #include <opaque_fragment>
       `,
@@ -297,6 +311,24 @@ export class Garment {
       const front = !this.cowl && col < N ? smooth((37 - Math.abs(col - 37)) / 4) : 0;
       out.array[offset] += (s * depth * (1 - front * drape)) / 1000;
       out.array[offset + 2] += (c * depth * (1 - front * drape) + gap * front * drape) / 1000;
+      // The fitted cuts share the elastic panel. Allow tangential slip
+      // between the trim and the fixed lower band, preserving the seam
+      // and holding the outward offset above the underlying surface.
+      if (front && panel && slack > 0 && v > 0 && v < 1) {
+        const x = (col * 14) / (N - 1),
+          y = v * 6;
+        const i = Math.min(13, Math.floor(x)),
+          j = Math.min(5, Math.floor(y));
+        const ease = front * slack * Math.sin(Math.PI * v);
+        const dx = sample(panel, i, j, x - i, y - j, 0);
+        const dy = sample(panel, i, j, x - i, y - j, 1);
+        const dz = sample(panel, i, j, x - i, y - j, 2);
+        const slide = Math.max(-3, Math.min(3, 0.31 * dx));
+        const outward = Math.min(11, Math.max(0, dz * 0.49));
+        out.array[offset] += ease * (slide * c + outward * s) * 0.001;
+        out.array[offset + 1] += ease * Math.max(-3, Math.min(3, 0.35 * dy)) * 0.001;
+        out.array[offset + 2] += ease * (outward * c - slide * s) * 0.001;
+      }
     }
     this.cowl?.project(out.array, base, panel, gaps, slack);
     if (contact) {

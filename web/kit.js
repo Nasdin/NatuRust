@@ -15,7 +15,7 @@ const outfits = {
 export function customizeKit(
   bytes,
   guide,
-  { look, motion, volume, condition, softness, damping, speed, take },
+  { look, motion, volume, condition, softness, damping, speed, take, nedo = true, slack, outfit: cut },
   jpeg,
 ) {
   if (!Object.hasOwn(framing, look) || !Number.isInteger(motion) || !action[motion])
@@ -125,9 +125,10 @@ export function customizeKit(
   }
   kit["SHOT.md"] = strToU8(
     [
-      "# Your NatuRust shot",
+      "# Your NatuRust – NeDO shot",
       "",
-      "AI-generated portrait · fictional adult · local ComfyUI project",
+      (look === "custom" ? "Your portrait" : "AI-generated portrait · fictional adult") +
+        " · local ComfyUI project",
       "",
       "Start with README.md for installation and model terms. Workflow 03 pairs " +
         image +
@@ -139,7 +140,13 @@ export function customizeKit(
       "",
       "The H3 guide has 120 motion frames plus four repeated frames. A video model can change the movement. Inspect its result before adding extra motion in workflow 01.",
       "",
-      "## Settings",
+      "## Initial guide settings",
+      "",
+      "NeDO refinement " +
+        (nedo ? "on" : "off") +
+        (cut ? ", outfit " + cut : "") +
+        (slack != null ? ", drape " + Math.round(100 * slack) + "%" : "") +
+        ".",
       "",
       subject,
       "",

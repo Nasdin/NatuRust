@@ -33,6 +33,7 @@ const files = new Map([
   ["media/table.png", "table.png"],
   ["media/silk.png", "silk.png"],
   ["../LICENSE", "LICENSE.txt"],
+  ["../film/data/NeDO-LICENSE.txt", "NeDO-LICENSE.txt"],
   ["media/ruby.png", "ruby.png"],
   ["media/terrace.png", "terrace.png"],
   ["../THIRD_PARTY_NOTICES.md", "NOTICE.txt"],
@@ -79,6 +80,7 @@ async function include(path, source) {
 }
 await include("README.md", "../comfyui/README.md");
 await include("LICENSE", "../LICENSE");
+await include("NeDO-LICENSE.txt", "../film/data/NeDO-LICENSE.txt");
 await include("THIRD_PARTY_NOTICES.md", "../THIRD_PARTY_NOTICES.md");
 await include("custom_nodes/naturust/naturust.wasm", wasm);
 for (const name of ["__init__.py", "requirements.txt"]) {

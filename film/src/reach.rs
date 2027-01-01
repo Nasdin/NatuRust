@@ -46,8 +46,11 @@ impl Reach {
         };
         let lateral = sign * wrist[0];
         let turn =
-            0.47 + (wrist[2] - 305.) * 0.00155 - ((lateral - 120.) * 0.0013).clamp(-0.12, 0.09);
-        let rise: f64 = 0.395;
+            0.295 + (wrist[2] - 305.) * 0.00155 - ((lateral - 120.) * 0.0013).clamp(-0.12, 0.09);
+        // The sternum stays anchored as the scapula glides forward. Let
+        // the shoulder rise with the reach and settle with a closer hand
+        // instead of keeping the whole upper chest in a shrug.
+        let rise = 0.195 + ((wrist[2] - 305.) * 0.00125).clamp(-0.07, 0.155);
         let (s, c) = turn.sin_cos();
         let (v, h) = rise.sin_cos();
         let shoulder = [
@@ -63,7 +66,9 @@ impl Reach {
         let along = (distance * distance + upper * upper - lower * lower) / (2. * distance);
         let radius = (upper * upper - along * along).max(0.).sqrt();
         let flat = axis[1].hypot(axis[2]);
-        let target = sign * (154. + 0.27 * (lateral - 90.).max(0.));
+        // A braced arm tucks under the shoulder. The wiping elbow
+        // opens as its wrist sweeps away from the centre of the table.
+        let target = sign * (132. + 0.41 * (lateral - 90.).max(0.));
         let across = ((target - shoulder[0] - along * axis[0]) / flat)
             .clamp(-0.985 * radius, 0.985 * radius);
         let down = (radius * radius - across * across).max(0.).sqrt();
