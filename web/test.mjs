@@ -264,51 +264,62 @@ test("every static preview and download resolves in the built site", async () =>
   for (const path of refs) assert.ok((await readFile(new URL(path, root))).length > 0, path);
 });
 
+async function videoInfo(data) {
+  const { Input, BufferSource, MP4 } = await import("mediabunny");
+  const input = new Input({ source: new BufferSource(data), formats: [MP4] });
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    assert.equal(await track.getCodec(), "avc");
+    const { packetCount, averagePacketRate } = await track.computePacketStats();
+    return {
+      width: await track.getDisplayWidth(),
+      height: await track.getDisplayHeight(),
+      frames: packetCount,
+      fps: averagePacketRate,
+      duration: await track.computeDuration(),
+    };
+  } finally {
+    input.dispose();
+  }
+}
+
 for (const [name, fps] of [
   ["walkthrough", 24],
   ["motions", 30],
 ]) {
   test(`${name} has a complete video track and matching English captions`, async () => {
-    const { Input, BufferSource, MP4 } = await import("mediabunny");
     const file = (ext) => new URL(`../dist/${name}.${ext}`, import.meta.url);
-    const input = new Input({ source: new BufferSource(await readFile(file("mp4"))), formats: [MP4] });
-    try {
-      const track = await input.getPrimaryVideoTrack();
-      assert.equal(await track.getCodec(), "avc");
-      const { packetCount, averagePacketRate } = await track.computePacketStats();
-      const duration = await track.computeDuration();
-      assert.equal(averagePacketRate, fps);
-      assert.equal(packetCount, Math.round(fps * duration));
-      const vtt = await readFile(file("vtt"), "utf8");
-      const [signature, ...cues] = vtt.trim().split(/\r?\n\r?\n/);
-      assert.equal(signature, "WEBVTT");
-      assert.ok(cues.length > 0);
-      const seconds = (stamp) => stamp.split(":").reduce((t, n) => 60 * t + Number(n), 0);
-      const chapters = [];
-      let last = 0;
-      for (const cue of cues) {
-        const [stamp, ...lines] = cue.split(/\r?\n/);
-        const [start, end] = stamp.split(" --> ").map(seconds);
-        assert.ok(lines.join("").trim());
-        chapters.push([start, lines[0].split(" · ")[0]]);
-        assert.equal(start, last);
-        assert.ok(end > start);
-        last = end;
-      }
-      assert.ok(Math.abs(duration - last) < 0.001);
-      if (name === "motions") {
-        assert.equal(duration, 55);
-        assert.equal(chapters.length, 11);
-        const page = await readFile(new URL("../dist/index.html", import.meta.url), "utf8");
-        const selector = page.split('id="motionChapter"')[1].split("</select>")[0];
-        const options = Array.from(
-          selector.matchAll(/<option value="(\d+)">0:\d+ · ([^<]+)<\/option>/g),
-          ([, t, label]) => [Number(t), label],
-        );
-        assert.deepEqual(options, chapters);
-      }
-    } finally {
-      input.dispose();
+    const video = await videoInfo(await readFile(file("mp4")));
+    const { duration } = video;
+    assert.equal(video.fps, fps);
+    assert.equal(video.frames, Math.round(fps * duration));
+    const vtt = await readFile(file("vtt"), "utf8");
+    const [signature, ...cues] = vtt.trim().split(/\r?\n\r?\n/);
+    assert.equal(signature, "WEBVTT");
+    assert.ok(cues.length > 0);
+    const seconds = (stamp) => stamp.split(":").reduce((t, n) => 60 * t + Number(n), 0);
+    const chapters = [];
+    let last = 0;
+    for (const cue of cues) {
+      const [stamp, ...lines] = cue.split(/\r?\n/);
+      const [start, end] = stamp.split(" --> ").map(seconds);
+      assert.ok(lines.join("").trim());
+      chapters.push([start, lines[0].split(" · ")[0]]);
+      assert.equal(start, last);
+      assert.ok(end > start);
+      last = end;
+    }
+    assert.ok(Math.abs(duration - last) < 0.001);
+    if (name === "motions") {
+      assert.equal(duration, 55);
+      assert.equal(chapters.length, 11);
+      const page = await readFile(new URL("../dist/index.html", import.meta.url), "utf8");
+      const selector = page.split('id="motionChapter"')[1].split("</select>")[0];
+      const options = Array.from(
+        selector.matchAll(/<option value="(\d+)">0:\d+ · ([^<]+)<\/option>/g),
+        ([, t, label]) => [Number(t), label],
+      );
+      assert.deepEqual(options, chapters);
     }
   });
 }
@@ -359,6 +370,42 @@ test("the offline ComfyUI kit contains the exact tested module and every workflo
       assert.equal(input.link, link);
       assert.deepEqual(api[target].inputs[input.name], [String(source), slot]);
     }
+  }
+});
+
+test("the starter kit matches Live Film framing and supplies each H3 shot at 24 fps", async () => {
+  const { clips, references } = await import("./shots.js");
+  const { unzipSync } = await import("fflate");
+  const root = new URL("../dist/", import.meta.url);
+  const zip = unzipSync(await readFile(new URL("naturust-comfyui.zip", root)));
+  const graph = (name) => JSON.parse(new TextDecoder().decode(zip["workflows/api/" + name + ".json"]));
+  const sample = graph("01-apply-to-video");
+  const { center_x, center_y, view_width_mm } = sample[20].inputs;
+  const { u, v, span, src } = clips.bounce;
+  assert.deepEqual([center_x, center_y, view_width_mm], [u, v, span]);
+  assert.equal(sample[1].inputs.file, src.slice(2));
+  assert.ok((await readFile(new URL(src, root))).equals(zip["input/" + sample[1].inputs.file]));
+  for (const [name, shot] of [
+    ["03-minimax-h3-reference", "lean"],
+    ["03b-minimax-h3-ruby", "lean"],
+    ["03c-minimax-h3-table", "table"],
+    ["03d-minimax-h3-silk", "silk"],
+  ]) {
+    const workflow = graph(name);
+    const look = shot === "lean" ? "ruby" : shot;
+    assert.equal(workflow[1].inputs.image, look + ".png");
+    assert.equal(workflow[7].inputs.prompt, references[look].prompt);
+    const file = workflow[2].inputs.file;
+    assert.equal(file, shot + "-guide-24.mp4");
+    const guide = zip["input/" + file];
+    assert.ok((await readFile(new URL("../assets/" + file, import.meta.url))).equals(guide));
+    assert.deepEqual(await videoInfo(guide), {
+      width: 192,
+      height: 256,
+      fps: 24,
+      frames: 124,
+      duration: 124 / 24,
+    });
   }
 });
 
@@ -450,28 +497,20 @@ test("film selection accepts only known shots, with frame-matched pose tracks", 
   for (const [name, clip] of Object.entries(clips)) {
     assert.equal(selectClip("?shot=" + name), name);
     const api = new WebAssembly.Instance(module).exports;
-    assert.equal(
-      api.film_start(
-        name === "bounce" ? 320 : 512,
-        name === "bounce" ? 480 : 768,
-        clip.span,
-        clip.u,
-        clip.v,
-        1,
-      ),
-      1,
-    );
+    const info = async (url) =>
+      videoInfo(await readFile(new URL("../dist/" + url.slice(2), import.meta.url)));
+    const video = await info(clip.src);
+    assert.deepEqual(await info(clip.result), video);
+    assert.equal(video.fps, clip.fps);
+    assert.equal(video.duration, 5);
+    assert.equal(api.film_start(video.width, video.height, clip.span, clip.u, clip.v, 1), 1);
     const track = await readFile(new URL("../dist/" + clip.track.slice(2), import.meta.url), "utf8");
     const [header, ...rows] = track.trim().split(/\r?\n/);
     assert.equal(header, "u,v,scale,roll");
-    assert.equal(rows.length, clip.fps * 5);
+    assert.equal(rows.length, video.frames);
     for (const row of rows) assert.equal(api.film_pose(...row.split(",").map(Number)), 1);
     assert.equal(api.film_fit(clip.fps, 400, 1, 1, 1), 1);
     assert.ok(rows.some((_, i) => Math.abs(api.film_tip(i, 0, 1)) > 1e-5));
-    for (const url of [clip.src, clip.result]) {
-      const data = await readFile(new URL("../dist/" + url.slice(2), import.meta.url));
-      assert.equal(data.toString("ascii", 4, 8), "ftyp");
-    }
   }
 });
 

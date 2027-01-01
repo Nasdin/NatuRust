@@ -123,8 +123,10 @@ for (const name of [
 ]) {
   await include("input/" + name, "media/" + name);
 }
-await include("input/silk-guide-24.mp4", "../assets/silk-guide-24.mp4");
-await include("input/lean-guide-24.mp4", "../assets/lean-guide-24.mp4");
+for (const name of ["silk", "lean", "table"]) {
+  const file = name + "-guide-24.mp4";
+  await include("input/" + file, "../assets/" + file);
+}
 await writeFile(join(out, "naturust-comfyui.zip"), zipSync(kit));
 
 // Lazy validation archive. Ship the drives, the finite element trajectories

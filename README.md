@@ -83,15 +83,17 @@ You can run **01** immediately with the included sample and no AI weights. **02*
 
 [![Table wipe, forward lean and terrace turn, three AI-generated shots with the garment simulation](assets/poses.gif)](https://nasdin.github.io/NatuRust/?shot=table#film)
 
-The public footage is AI-generated with LTX-Video from original portraits of fictional adults. In **Live Film**, choose **Track this film** to estimate the drive from the shoulders. Choose **Bounce** to apply the lab rhythm while the mesh follows the footage. **Rest** isolates the original movement. The close-up’s blue grid follows the visible satin by colour. It illustrates placement and cannot reconstruct hidden geometry.
+The four AI clips use LTX-Video and original portraits of fictional adults. The [Bounce sample](https://nasdin.github.io/NatuRust/?shot=bounce&view=split#film) uses the same 3D character as Motion Lab.
+
+In **Live Film**, choose **Track this film** to estimate the drive from the shoulders. Choose **Bounce** to apply the lab rhythm while the mesh follows the footage. **Rest** isolates the original movement. The close-up’s blue grid follows the visible satin by colour. It illustrates placement and cannot reconstruct hidden geometry.
 
 ### MiniMax H3 on your GPU
 
 [![ComfyUI workflow 03d showing the still portrait and the motion guide in the two input nodes](assets/minimax-setup.gif)](comfyui/README.md#fixed-h3-examples)
 
-**The two inputs in ComfyUI.** On the left is the fictional character portrait. On the right is the recorded movement. Open **03d** from the [sample kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip) for this pair or **03** from Video Studio for your own take.
+**The original 03d test in ComfyUI.** The portrait on the left supplies the appearance. The video on the right guides the movement. The [starter kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip) now includes fresh recordings of the Motion Lab character. Open **03d** for the [close-up](assets/silk-guide-24.mp4), **03c** for the [table view](assets/table-guide-24.mp4) or **03b** for the [lean](assets/lean-guide.mp4). To direct your own take, open **03** in the kit you export from Video Studio.
 
-Local MiniMax H3 was tested on an RTX 4070 Ti with 12 GB of VRAM. The close-up used the [five-second wipe guide](assets/silk-guide-24.mp4), 576 × 864 output and four Turbo steps. It took 94.6 seconds on that machine. The [H3 licence](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) restricts where outputs may be displayed, so the generated H3 videos stay local. [Reproduce all three H3 setups](comfyui/README.md#fixed-h3-examples).
+Local MiniMax H3 was tested on an RTX 4070 Ti with 12 GB of VRAM. The close-up used the [original wipe guide](https://github.com/Nasdin/NatuRust/blob/213c807a13aca255dba3aa597996f1c170c7f6b2/assets/silk-guide-24.mp4), 576 × 864 output and four Turbo steps. It took 94.6 seconds on that machine. The [H3 licence](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) restricts where outputs may be displayed, so the generated H3 videos stay local. [Reproduce all three H3 setups](comfyui/README.md#fixed-h3-examples).
 
 ## Try the native port
 

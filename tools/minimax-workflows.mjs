@@ -53,7 +53,7 @@ export function h3Video(node, save, look, useAnchor = true) {
     [portrait, "image"],
   );
   node(2, "LoadVideo", "02 · NatuRust motion reference", [0, 605], [340, 510], [], [["VIDEO"]], {
-    file: look === "silk" ? "silk-guide-24.mp4" : "lean-guide-24.mp4",
+    file: (look === "ruby" ? "lean" : look) + "-guide-24.mp4",
   });
   node(
     3,

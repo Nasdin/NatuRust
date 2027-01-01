@@ -32,9 +32,9 @@
       "support": "none",
       "softness": 1.5,
       "damping": 1,
-      "center_x": 0.5,
-      "center_y": 0.58,
-      "view_width_mm": 565,
+      "center_x": 0.505,
+      "center_y": 0.6,
+      "view_width_mm": 725,
       "show_mesh": true,
       "motion": "tracked",
       "images": [

@@ -44,10 +44,11 @@ Workflows **02b** and **02c** render at 512 × 768 with the same 121-to-120 fram
 
 ## Tracking a new render
 
-Use **01** with a short, continuous shot of one clothed fictional adult. Enable **show_mesh**, line up the grid and turn it off for a clean export. Start with these first-frame settings for the supplied LTX examples. Fresh generations and other models often need different values.
+Use **01** with a short, continuous shot of one clothed fictional adult. Enable **show_mesh**, line up the grid and turn it off for a clean export. Start with these first-frame settings for the supplied clips. Fresh generations and other models often need different values.
 
 | Source | Centre X | Centre Y | View width in mm |
 | --- | ---: | ---: | ---: |
+| `bounce.mp4` | 0.505 | 0.60 | 725 |
 | `silk-base.mp4` | 0.51 | 0.73 | 465 |
 | `table-base.mp4` | 0.53 | 0.565 | 660 |
 | `ruby-base.mp4` | 0.52 | 0.58 | 610 |
@@ -88,15 +89,21 @@ Review the [H3 video license](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/m
 
 ### Fixed H3 examples
 
-These are the settings we ran in ComfyUI 0.50.0 on a GeForce RTX 4070 Ti with 12 GB VRAM and 32 GB system RAM. All three runs used seed 27182818, the W6A8 reference model and the four-step Turbo LoRA. The times are individual runs on that machine. Loading models from disk can take longer.
+The current kit uses three recordings from Motion Lab. **03** and **03b** pair Ruby with a lean. The latter anchors the portrait at frame 47. **03c** uses `table-guide-24.mp4` to show the wiping hand and the table. **03d** uses `silk-guide-24.mp4` to frame the same motion up close. In a custom ZIP, **03** reads your own `motion-24.mp4`. The other examples keep their bundled inputs.
 
-| Graph in starter kit | Input portrait | Motion file | Anchor frame | Output size | Generation time |
+#### Original GPU runs
+
+The timings below apply to the original guides. We checked the updated inputs for framing, playback and timing. We have not rerun H3 with them.
+
+We ran the original graphs in ComfyUI 0.50.0 on a GeForce RTX 4070 Ti with 12 GB VRAM and 32 GB system RAM. All three runs used seed 27182818, the W6A8 reference model and the four-step Turbo LoRA. The times are individual runs on that machine. Loading models from disk can take longer.
+
+| Graph | Input portrait | Original motion file | Anchor frame | Output size | Generation time |
 | --- | --- | --- | ---: | --- | ---: |
 | 03b | Ruby | `lean-guide-24.mp4` | 47 | 448 × 672 | 60.8 s |
 | 03c | Table | `lean-guide-24.mp4` | 0 | 576 × 864 | 94.6 s |
 | 03d | Silk | `silk-guide-24.mp4` | 0 | 576 × 864 | 94.6 s |
 
-The starter **03** opens the Ruby portrait with a generic, unanchored lean guide. **03b** adds the frame-47 anchor from the timed run. **03d** uses the tight shot with the table below the frame. **03c** uses a lean guide for the shoulders and a directed wiping action for the hand. In a custom ZIP the main **03** graph always reads `motion-24.mp4`, including your changes. The numbered variants remain fixed, so you can compare the settings.
+To repeat the timed runs, use the [original graphs](https://github.com/Nasdin/NatuRust/tree/213c807a13aca255dba3aa597996f1c170c7f6b2/comfyui/workflows) and download the [lean guide](https://github.com/Nasdin/NatuRust/blob/213c807a13aca255dba3aa597996f1c170c7f6b2/assets/lean-guide-24.mp4) for 03b and 03c or the [close-up guide](https://github.com/Nasdin/NatuRust/blob/213c807a13aca255dba3aa597996f1c170c7f6b2/assets/silk-guide-24.mp4) for 03d. Place the MP4 in a separate copy of the kit’s `input` folder so you can keep both sets of recordings.
 
 This is the launch command for the tested Python environment on Windows. Run it inside the ComfyUI folder after installing ComfyUI and its dependencies. The optional flags make use of fast local storage and reserve GPU headroom. The server listens only on your machine.
 

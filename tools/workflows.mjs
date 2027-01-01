@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
 import { defaultFit } from "../web/engine.js";
-import { framing, directions } from "../web/shots.js";
+import { clips, framing, directions } from "../web/shots.js";
 import { h3Video, h3Portrait, modelFiles } from "./minimax-workflows.mjs";
 
 const dir = fileURLToPath(new URL("../comfyui/workflows/", import.meta.url));
@@ -82,7 +82,7 @@ function workflow(variant) {
     api[id] = { class_type: type, inputs: values, _meta: { title } };
   }
   function film(source, x, y, clock) {
-    const { u, v, span } = generative ? framing[look] : { u: 0.5, v: 0.58, span: 565 };
+    const { u, v, span } = generative ? framing[look] : clips.bounce;
     const opts = {
       fps,
       adult_avatar: true,

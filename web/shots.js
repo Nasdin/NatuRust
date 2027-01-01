@@ -15,7 +15,7 @@ export const references = {
     width: 576,
     height: 864,
     prompt:
-      "A single five-second, photorealistic shot from a locked tripod in a warm kitchen at night. Match <Picture 1> exactly for the same 35-year-old East Asian woman, pinned dark hair, pearl earrings, opaque burgundy satin evening dress with wide straps, folded ivory cleaning cloth and polished wooden table. Her fitted dress remains securely in place throughout. The full head, both shoulders, her hands and the tabletop remain visible. The pendant lamp and city lights are absolutely stationary. Use <Video 1> only for the timing of her shoulders leaning and settling. All visible details come from <Picture 1>.\nThe woman is already leaning over the table. She looks down at the cloth under her right palm at screen left. From 0.5 to 2.2 seconds she leans a little farther forward and wipes the wood in one slow, broad stroke from screen left to the centre. Her fingers and palm stay in contact with the folded cloth, which slides flat along the tabletop. Her left hand remains planted at screen right. From 2.2 to 3.8 seconds she draws the same cloth back and eases upright slightly. She looks up into the camera with a warm, playful smile. Realistic fabric folds, quiet natural breathing, one gentle blink. The camera, lighting and background stay perfectly still.",
+      "A single five-second, photorealistic shot from a locked tripod in a warm kitchen at night. Match <Picture 1> exactly for the same 35-year-old East Asian woman, pinned dark hair, pearl earrings, opaque burgundy satin evening dress with wide straps, folded ivory cleaning cloth and polished wooden table. Her fitted dress remains securely in place throughout. The full head, both shoulders, her hands and the tabletop remain visible. The pendant lamp and city lights are absolutely stationary. Follow <Video 1> for the lean, the wiping motion of her right hand and the return stroke. Keep her left hand planted as in the guide. Use <Picture 1> for her appearance and the setting.\nThe woman is already leaning over the table. She looks down at the cloth under her right palm at screen left. From 0.5 to 2.2 seconds she leans a little farther forward and wipes the wood in one slow, broad stroke from screen left to the centre. Her fingers and palm stay in contact with the folded cloth, which slides flat along the tabletop. Her left hand remains planted at screen right. From 2.2 to 3.8 seconds she draws the same cloth back and eases upright slightly. She looks up into the camera with a warm, playful smile. Realistic fabric folds, quiet natural breathing, one gentle blink. The camera, lighting and background stay perfectly still.",
   },
   ruby: {
     seed: 27182818,
@@ -81,9 +81,9 @@ export const clips = {
     track: "./bounce.csv",
     result: "./bounce-mesh.mp4",
     fps: 24,
-    u: 0.5,
-    v: 0.58,
-    span: 565,
+    u: 0.505,
+    v: 0.6,
+    span: 725,
   },
 };
 export const defaultClip = "silk";

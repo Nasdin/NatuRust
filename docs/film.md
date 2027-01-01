@@ -4,6 +4,10 @@
 
 Live Film runs in your browser. Compare **Original**, **Simulated**, **Tracking mesh** and **Split** on the same frame, then change the support, volume, damping or softness. **Export** creates a silent MP4 on this device. A saved example is available even on browsers without an H.264 encoder.
 
+[![Bounce in a fitted top, with the source on the left and the tracked grid on the right](../assets/bounce.gif)](https://nasdin.github.io/NatuRust/?shot=bounce&view=split#film)
+
+[Open Bounce](https://nasdin.github.io/NatuRust/?shot=bounce&view=split#film) for a five-second recording of the Motion Lab character. Workflow **01** in the [starter kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip) uses the same recording and grid placement. Live Film and the ComfyUI node track the garment in the recorded image. To change the character’s pose, lighting or camera angle, return to Motion Lab and record a new take.
+
 ## From the live rig to video
 
 1. Scrub a moving preset such as the [14-second Satin reach](https://nasdin.github.io/NatuRust/?motion=satin&volume=750&view=solid#lab) to pick a starting pose. Press **Play** to resume. Open [the table view](https://nasdin.github.io/NatuRust/?motion=wipe&frame=table&view=split#lab) to frame the hands and cloth. Choose **Close-up** to keep the face and bodice prominent. [Face](https://nasdin.github.io/NatuRust/?motion=walk&outfit=top&frame=face&view=solid#lab) follows the head through pose changes. The two panels render the same pose. The amber segment marks the 15 central neckline samples.
