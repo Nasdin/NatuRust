@@ -130,6 +130,89 @@ test("the 36 fits and four 750 mL blends stay registered to the moving surface",
   );
 });
 
+test("posed shoulder, elbow, wrist and knee surfaces retain their joint radii", async (t) => {
+  const a = await actor();
+  t.after(() => a.dispose());
+  const fit = {
+    ...settings,
+    volume: 750,
+    condition: "none",
+    softness: 1.5,
+    damping: 1,
+    slack: 1,
+    outfit: "dress",
+  };
+  engine.configure(fit);
+  a.fit(engine.rest, fit.volume);
+  const { mesh } = a;
+  const { skeleton, geometry } = mesh,
+    { skinIndex, skinWeight } = geometry.attributes;
+  // Use the actual weighted vertices where a pair of bones meet. A
+  // rotation about their joint must leave the distance to it unchanged.
+  const groups = [];
+  for (const bone of skeleton.bones.filter((b) => /(Left|Right)(Arm|ForeArm|Hand|Leg)$/.test(b.name))) {
+    const child = skeleton.bones.indexOf(bone),
+      parent = skeleton.bones.indexOf(bone.parent);
+    const pivot = new Vector3()
+      .setFromMatrixPosition(skeleton.boneInverses[child].clone().invert())
+      .applyMatrix4(mesh.bindMatrix.clone().invert());
+    const samples = [];
+    for (let i = 0; i < skinIndex.count; i++) {
+      let u = 0,
+        v = 0;
+      for (let k = 4 * i; k < 4 * i + 4; k++) {
+        if (skinIndex.array[k] === child) u += skinWeight.array[k];
+        if (skinIndex.array[k] === parent) v += skinWeight.array[k];
+      }
+      if (u > 0.2 && v > 0.2 && u + v > 0.999)
+        samples.push([i, new Vector3().fromArray(a.base, 3 * i).distanceTo(pivot) * 1000]);
+    }
+    assert.ok(samples.length > 50, bone.name);
+    groups.push({ bone, samples });
+  }
+  assert.equal(groups.length, 8);
+  a.group.rotation.set(-0.18, 0.46, -0.21);
+  a.group.position.set(154, -63, 130);
+  const p = new Vector3(),
+    centre = new Vector3();
+  let n = 0,
+    linear = 0,
+    corrected = 0;
+  for (const [motion, frame] of [
+    [10, 165],
+    [0, 10],
+    [9, 11],
+  ]) {
+    engine.wasm.reset();
+    for (let j = 0; j < frame; j++) engine.advance(motion, j);
+    const { path, phase } = paths.at(motion, frame + 1);
+    a.update(engine.moved, { ...fit, motion }, path, phase, engine.gaps, engine.panel, engine.contact);
+    a.group.updateMatrixWorld(true);
+    for (const { bone, samples } of groups) {
+      bone.getWorldPosition(centre);
+      let before = 0,
+        after = 0;
+      for (const [i, d] of samples) {
+        mesh.applyBoneTransform(i, p.fromArray(a.base, 3 * i)).applyMatrix4(mesh.matrixWorld);
+        before += (p.distanceTo(centre) - d) ** 2;
+        after += (skinned(mesh, i, p).distanceTo(centre) - d) ** 2;
+      }
+      const baseline = Math.sqrt(before / samples.length),
+        rms = Math.sqrt(after / samples.length);
+      assert.ok(
+        rms <= 0.55 * baseline + 0.02,
+        `${bone.name} motion ${motion} ${rms} mm from ${baseline}`,
+      );
+      n += samples.length;
+      linear += before;
+      corrected += after;
+    }
+  }
+  t.diagnostic(
+    `Joint radius RMS over ${n} samples, linear ${Math.sqrt(linear / n).toFixed(3)} mm, corrected ${Math.sqrt(corrected / n).toFixed(3)} mm`,
+  );
+});
+
 test("raising both arms keeps all five garment meshes attached to the torso", async () => {
   const avatar = await actor();
   const { path, phase } = paths.at(3, 0);
@@ -348,6 +431,7 @@ test("Satin has a continuous waist and anchored straps throughout the reach", as
   const p = new Vector3(),
     q = new Vector3();
   let waist = 0,
+    seamAngle = 0,
     strap = 0;
   const period = engine.wasm.clip_len(10);
   assert.equal(period, 14 * 120);
@@ -375,6 +459,24 @@ test("Satin has a continuous waist and anchored straps throughout the reach", as
       skinned(garment, 33 * i + 32, p);
       q.fromBufferAttribute(skirt, i).applyMatrix4(a.skirt.matrixWorld);
       waist = Math.max(waist, p.distanceTo(q));
+      // Independently transform a normal by the weighted joint rotations.
+      const j = 33 * i + 32;
+      const { normal, skinIndex, skinWeight } = garment.geometry.attributes;
+      p.set(0, 0, 0);
+      for (let k = 4 * j; k < 4 * j + 4; k++) {
+        const weight = skinWeight.array[k];
+        if (!weight) continue;
+        const b = skinIndex.array[k];
+        q.fromBufferAttribute(normal, j)
+          .transformDirection(garment.bindMatrix)
+          .transformDirection(garment.skeleton.boneInverses[b])
+          .transformDirection(garment.skeleton.bones[b].matrixWorld);
+        p.addScaledVector(q, weight);
+      }
+      q.fromBufferAttribute(a.skirt.geometry.attributes.normal, i).transformDirection(
+        a.skirt.matrixWorld,
+      );
+      seamAngle = Math.max(seamAngle, p.angleTo(q));
     }
     const straps = a.garment.straps;
     for (const { front, back, base } of straps.ribbons) {
@@ -389,6 +491,7 @@ test("Satin has a continuous waist and anchored straps throughout the reach", as
     }
   }
   assert.ok(waist < 0.001, `Waist detached by ${waist} mm`);
+  assert.ok(seamAngle < 0.001, `Waist normals diverged by ${seamAngle} radians`);
   assert.ok(strap < 5, `Strap is more than its seam allowance from dress: ${strap} mm`);
   // Changing to a study surface removes the entire garment and keeps the
   // unmodified underlying geometry. Re-entering Satin has no painted layer.

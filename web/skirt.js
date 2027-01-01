@@ -157,6 +157,22 @@ export class Skirt extends Mesh {
     // The U seam has duplicate vertices for the texture. Fold harmonics
     // must be periodic, and its normals must agree in a grazing light.
     const normals = geo.attributes.normal;
+    // The bodice is skinned and the lower panels are in group space.
+    // Transport the last row's normals with its actual joint weights.
+    // Subtracting the shared seam point removes the translation, so a
+    // continuous highlight can cross the waist when the spine turns.
+    const upper = garment.geometry.attributes;
+    const seam = new Vector3();
+    for (let col = 0; col < stride; col++) {
+      const j = col * (rows + 1) + rows;
+      p.fromBufferAttribute(upper.position, j).add(seam.fromBufferAttribute(upper.normal, j));
+      garment.applyBoneTransform(j, p);
+      p.applyMatrix4(garment.matrixWorld)
+        .applyMatrix4(inverse)
+        .sub(seam.fromBufferAttribute(out, col))
+        .normalize();
+      normals.setXYZ(col, p.x, p.y, p.z);
+    }
     for (let i = 0; i < out.count; i += stride) {
       const j = i + columns;
       p.fromBufferAttribute(normals, i).add(new Vector3().fromBufferAttribute(normals, j)).normalize();

@@ -23,6 +23,7 @@ import { Garment } from "./garment.js";
 import { Pressure } from "./pressure.js";
 import { ArmContact } from "./contact.js";
 import { exercise } from "./lab-settings.js";
+import { jointShape } from "./joints.js";
 import { BodyMotion } from "./body.js";
 import { Exercise } from "./exercise.js";
 import { asset } from "./assets.js";
@@ -31,7 +32,6 @@ import { surfaceFit, SkinMotion } from "./surface.js";
 
 const y0 = 1193,
   z0 = 35;
-const clamp = (x) => Math.max(0, Math.min(1, x));
 const axisZ = new Vector3(0, 0, 1);
 const axisX = new Vector3(1, 0, 0);
 const toRad = Math.PI / 180;
@@ -185,16 +185,17 @@ export class Athlete {
       const x = this.original[k] * 1000,
         y = this.original[k + 1] * 1000 - y0,
         z = this.original[k + 2] * 1000 - z0;
-      if (y < -147 || y > 171 || Math.abs(x) > 210 || z < -60 || this.trunk[i] < 0.08) continue;
+      if (y < -147 || y > 171 || Math.abs(x) > 210 || z < -150 || this.trunk[i] < 0.0001) continue;
       const [xx, yy, zz] = fit.position(x, y, z, this.trunk[i]);
       pos.setXYZ(i, xx / 1000, (yy + y0) / 1000, (zz + z0) / 1000);
       nrBind.setXYZ(i, xx, yy + y0, zz + z0);
-      const weights = fit.bind(xx, yy, zz);
-      if (!weights.length) continue;
+      const binding = fit.bind(xx, yy, zz, this.trunk[i]);
+      if (!binding) continue;
+      const { weights, alpha } = binding;
       bindings.push([k, weights]);
       // Landmarks move in a single rigid thorax frame. Fade back into the
       // host's shoulder and waist joints outside the measured region.
-      const alpha = clamp(weights.reduce((sum, pair) => sum + pair[1], 0));
+      if (!alpha) continue;
       const offset = 4 * i;
       let slot = offset;
       for (let j = offset; j < offset + 4; j++) {
@@ -209,6 +210,7 @@ export class Athlete {
       skinWeight.array[slot] += alpha;
     }
     this.base = pos.array.slice();
+    this.shapeJoints = jointShape(this.mesh);
     const neutral = this.mesh.geometry.attributes.nrRest;
     neutral.array.set(this.base);
     neutral.needsUpdate = true;
@@ -286,6 +288,7 @@ export class Athlete {
     }
     const isAuthored = this.exercise.apply(follow ? motion : -1, phase, pose);
     if (!isAuthored) this.placeArms(follow ? pose.arm : 0, arms);
+    this.shapeJoints(positions);
     // Both the shoulder wrap and the waist seam need this frame's bones.
     this.group.updateMatrixWorld(true);
     this.chest.multiplyMatrices(this.spine.matrixWorld, this.spineInverse);

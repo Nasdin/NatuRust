@@ -147,8 +147,11 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
   const anchor = vec(0, -center, satin ? -368 : 0).applyQuaternion(angle);
   if (!full && !centered && Math.abs(state.tilt) + Math.abs(state.lean) > 40)
     anchor.copy(vec(0, -center, 0).applyQuaternion(orientation));
-  anchor.x += view.panX;
-  anchor.y -= view.panY;
+  // Live pointer deltas use CSS pixels. A recorded camera already
+  // contains millimetres, independent of the export resolution.
+  const perMM = view.panInPixels ? scale : 1;
+  anchor.x += view.panX / perMM;
+  anchor.y -= view.panY / perMM;
   const offset = anchor.clone();
   if (track && !(motion === 9 && !actor)) {
     const move = vec(path.x, path.y, path.z);
@@ -159,8 +162,8 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
   if (ground) {
     ground.group.visible = !!(full || wiping);
     ground.side.visible = ground.shadow.visible = !!full;
-    ground.table.group.visible = !!wiping && !satin;
-    if (wiping) ground.table.follow(path);
+    ground.table.group.visible = !!wiping;
+    if (wiping) ground.table.follow(path, motion);
     ground.group.quaternion.copy(angle);
     ground.group.position.copy(anchor);
     ground.shadow.scale.set(push ? 412 : 365, push ? 1150 : 275, 1);

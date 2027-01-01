@@ -118,12 +118,25 @@ function influence(anchors) {
     system.map((_, i) => anchors.map((_, j) => Number(i === j))),
   );
   const seam = Math.min(25, ...anchors.map((p) => p[0]));
-  return (x, y, z) => {
-    const dist = kernel(Math.abs(x), y, z);
+  return (x, y, z, trunk) => {
+    const u = Math.abs(x);
+    const dist = kernel(u, y, z);
     const nearest = Math.min(...dist);
-    if (nearest >= 82) return [];
-    const fade = smooth((82 - nearest) / 56);
-    const blend = 0.5 * (1 - smooth(Math.abs(x) / seam));
+    if (nearest >= 155) return null;
+    // Use a soft minimum (7 mm) so crossing the bisector of two anchors
+    // doesn't leave a line on the skin. Keep the rigid thorax attachment
+    // local. Tangential displacement needs room to decay around the ribs
+    // when the outer ring travels back during a running stride.
+    const d = nearest - 7 * Math.log(dist.reduce((s, v) => s + Math.exp((nearest - v) / 7), 0));
+    const flank = smooth((u - 81) / 55);
+    const fade =
+      smooth((82 + 51 * flank - d) / (63 + 57 * flank)) *
+      smooth(trunk / 0.93) *
+      smooth((210 - u) / 45) *
+      smooth((171 - y) / 75) *
+      smooth((y + 147) / 77);
+    if (fade < 1e-6) return null;
+    const blend = 0.5 * (1 - smooth(u / seam));
     const result = [];
     for (let k = 0; k < n; k++) {
       let w = inv[n][k];
@@ -134,7 +147,7 @@ function influence(anchors) {
         if (blend > 0) result.push([(near + n) % (2 * n), fade * w * blend]);
       }
     }
-    return result;
+    return { weights: result, alpha: smooth((41 - d) / 35) };
   };
 }
 

@@ -6,7 +6,7 @@ The shoulder, the soft surface and the hanging edge can reach their turning poin
 
 ## Reading the view
 
-The map shows the length of each vertex’s displacement from its fitted resting position in millimetres, before skeletal rotation. Blue is close to rest, cyan is 4 mm, yellow is 12 mm and red is 32 mm or more. The spacing is nonlinear to make the smaller movements on the limbs visible. Facial expression contributes to the map. Camera movement and rigid bone rotation contribute zero. The open grid shows where the clothing sits.
+The map shows the length of each vertex’s displacement from its fitted resting position in millimetres, before skeletal rotation. Blue is close to rest, cyan is 4 mm, yellow is 12 mm and red is 32 mm or more. The spacing is nonlinear to make the smaller movements on the limbs visible. Facial expression and the joint shape correction contribute to the map. Moving the camera or rigidly rotating an entire limb contributes zero. The open grid shows where the clothing sits.
 
 The graph and CSV sample the Rust motion controls and trim before display correction. **Validation** runs the original fitted solver in its own WebAssembly instance. Use that tab when reproducing a source trajectory. A distance on the map is neither stress nor force.
 
@@ -23,6 +23,16 @@ The graph and CSV sample the Rust motion controls and trim before display correc
 | [Surface](../web/athlete.js) | Interpolation spreads the motion over the dense mesh. Satin samples the [posed arm triangles](../web/contact.js) and [balances the volume swept by each side](../web/pressure.js). The [cowl](../web/satin.js) drapes over the surface. The [hem](../web/hem.js) fits the moving thighs in pelvis coordinates. Fitted cuts have less room to slide. |
 
 The **NeDO** switch affects the learned pass alone. Gravity, the fitted model, the elastic predictors, contact projection and the garment remain active. Keeping the steps separate lets you compare the same sample without advancing time. On a recorded take the live offsets, arm contact, motion, drape, camera and NeDO selection travel with the frame. The map and other inspection overlays stay out of the clean video.
+
+## Where the skin meets a moving joint
+
+A wrist can hit its target while the surface above it caves in. When two bones rotate relative to each other, averaging their transforms compresses the skin perpendicular to the rotation axis. For a vertex split between two bones with weights *a* and *b*, the squared radial scale is `1 − 4ab sin²(θ/2)`. A [bounded correction](../web/joints.js) restores part of the lost radius before the mesh is posed. It affects both shoulders, elbows, wrists and knees. The hand targets and bone lengths stay fixed.
+
+Around the underarm, the [fitter](../web/surface.js) treats two distances differently. A point close to a landmark follows the rigid thorax frame. The displacement from the solver spreads farther around the ribs, so a backward swing has room to compress the surface. A smooth minimum of the 19 distances on each side avoids a crease where two landmarks are equally close. The measured points still use the original interpolation.
+
+## How the fabric moves
+
+On the [front panel](../web/satin.js), the renderer measures how the two thread directions shorten and shear after the simulation step. It accounts for the curved pattern edge. The folds deepen in compression and soften as the fabric pulls taut. Their amplitude uses the small-slope approximation for a sinusoidal fold, `wavelength × √shortening / π`. The extra ease, fold locations and directional highlights are visual choices. Cloth and skin have independent geometry. At the waist the skirt shares the bodice’s posed boundary positions and normals so a highlight can cross the seam.
 
 ## What comes from NeDO
 
@@ -49,4 +59,4 @@ NATURUST_SWEEP=1 npm test --prefix web
 
 The [native tests](../film/src/nedo.rs) check the inference result on a small graph with a pinned vertex and optimizer history. The elastic tests compare force gradients with finite differences. The [browser-module tests](../web/test/deform.test.mjs) cycle through every preset and compare the rig on return. They also test recording, memory growth, the NeDO switch and the raw controls.
 
-Continuous integration runs the long sweep. It checks all 336 Satin display frames at 750 and 984.55 mL with the initial support, softness and damping. It integrates normal motion on the actual skin triangles independently of the pressure algorithm. The tolerance is 0.001 mL of **change** per side in the fitted frame. This says nothing about the absolute anatomical volume. Extreme pointer loads can reach the correction limit. The [registration tests](../web/test/registration.test.mjs) check anchors, wrists, garment seams and sampled arm and hip intersections. These checks cannot rule out clipping at every pose or manual setting.
+Continuous integration runs the long sweep. It checks all 336 Satin display frames at 750 and 984.55 mL with the initial support, softness and damping. It integrates normal motion on the actual skin triangles independently of the pressure algorithm. The tolerance is 0.001 mL of **change** per side in the fitted frame. This says nothing about the absolute anatomical volume. Extreme pointer loads can reach the correction limit. The [registration tests](../web/test/registration.test.mjs) check anchors, wrists, garment seams and sampled arm and hip intersections. The [cloth tests](../web/test/cloth.test.mjs) also rotate a flat pattern to check that camera motion cannot create folds. The smallest horizontal clearance between the towel and the edge of the tabletop was 41.6 mm over 2,280 samples of Satin and Wipe. The live and recorded views must apply the same pan to the table and character. These checks cannot rule out clipping at every pose or manual setting.

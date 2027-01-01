@@ -32,6 +32,19 @@ The [mesh builder](../tools/build_avatar.py) removes the old top and the underly
 
 Before the optional display corrections, the [registration test](../web/test/registration.test.mjs) finds the closest point on a triangle at rest, saves its barycentric coordinates and follows that same material point through deformation and bone transforms. This catches slipping that a repeated nearest-point search could hide. For 1,520 attachments on the 36 fits and four blends, the mean rest error was 0.047 mm and the maximum was 0.289 mm. Across 4,560 sampled poses and attachments, RMS was 0.129 mm and the maximum was 1.455 mm. Those distances measure how faithfully the renderer places the supplied points. They cannot establish anatomical accuracy.
 
+## Joint shape and shoulder checks
+
+The [radius test](../web/test/registration.test.mjs) isolates skeletal blending with the fourteen secondary body patches off. It measures 5,394 vertex and pose pairs across the shoulders, elbows, wrists and knees in Satin, Run and Push-up. Root-mean-square change in distance to the joint centre fell from 3.909 mm under linear blending to 0.787 mm with the bounded correction.
+
+The [shoulder test](../web/test/deform.test.mjs) examines 10,833 triangles across both shoulders and underarms. It follows each triangle from the fitted rest pose through a full cycle after warm-up, with the default 750 mL fit, the dress and NeDO active. A triangle is flagged when its posed area falls below 30% of its rest area or exceeds three times its rest area.
+
+| Motion | Samples | Mean flagged per sample before the fit change | Mean after | Peak after |
+| --- | ---: | ---: | ---: | ---: |
+| Satin | 336 | 158.09 | 56.46 | 159 |
+| Run | 111 | 64.86 | 27.23 | 115 |
+
+The comparison uses the [previous skin binding](https://github.com/Nasdin/NatuRust/tree/be81c46a20fd393aa965436a919f67404bf71b4d/web) and the same motion input. These thresholds catch large local distortions that a landmark test can miss. They allow some folding at the armpit. They do not detect every intersection or estimate a human tissue property.
+
 ## The Satin reach
 
 The [timing reference](https://x.com/YishenBuilds/status/2138623095468589199) contains 384 frames at 24 fps. Its last four seconds play at half speed. We kept the first 288 frames of timing and sampled every other frame of the final 96, giving 336 display intervals over 14 seconds. A periodic spline blends [168 pose controls](../film/src/sweep_keys.rs) at 120 Hz. The controls fit the apparent torso and head motion, eyelid closure and mouth movement. The hands follow authored paths, and the last part blends back to the start. A single camera cannot determine the true depth, body measurements, tissue properties or contact force.
@@ -40,7 +53,7 @@ The [arm solver](../film/src/reach.rs) positions each elbow from the measured bo
 
 [NatuRust – NeDO](deformation.md) adds soft patches to the articulated figure and computes a bounded learned correction to the body, 38 chest controls and fabric on each displayed sample. The **Fit** panel lets you compare the same frame with that correction enabled or disabled. The mechanical prediction, the chart and the validation replay remain unchanged.
 
-The garments use a 15 × 7 elastic grid in Rust. A 75-column front panel interpolates the grid and uses a radial contact envelope over the torso. The trim graph shows the separate 75-sample edge model before contact projection. The sewn waist, procedural folds and fitted garments are display approximations. Neither cloth strain nor body volume is inferred from the video.
+The garments use a 15 × 7 elastic grid in Rust. A 75-column front panel interpolates the grid and uses a radial contact envelope over the torso. The trim graph shows the separate 75-sample edge model before contact projection. The [fold model](deformation.md#how-the-fabric-moves) responds to compression and shear in the grid. The sewn waist, fold pattern and fitted garments are display approximations. Neither cloth strain nor body volume is inferred from the video.
 
 ### Skin and lighting
 

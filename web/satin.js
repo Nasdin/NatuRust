@@ -16,6 +16,50 @@ export function sample(panel, i, j, fu, fv, axis) {
   return mix(mix(panel[k], panel[k + 3], fu), mix(panel[k + 45], panel[k + 48], fu), fv);
 }
 
+// Recover compression from the deformed 15 by 7 panel. The top edge of
+// the pattern rises 44 mm between the centre and each shoulder. Account
+// for that slope when differentiating along a row in material space.
+// Output is fractional shortening on the weft and vertical warp, plus
+// shear. A translation or rigid rotation must produce no wrinkles.
+export function panelStrain(panel, out) {
+  if (!panel) return out.fill(0);
+  for (let row = 0; row <= 6; row++) {
+    const above = Math.max(0, row - 1),
+      below = Math.min(6, row + 1);
+    for (let col = 0; col <= 14; col++) {
+      const left = Math.max(0, col - 1),
+        right = Math.min(14, col + 1);
+      const a = 3 * (15 * row + left),
+        b = 3 * (15 * row + right);
+      const c = 3 * (15 * above + col),
+        d = 3 * (15 * below + col);
+      const u = col / 7 - 1;
+      const width = (290 * (right - left)) / 14;
+      const rise = 44 * ((right / 7 - 1) ** 2 - (left / 7 - 1) ** 2) * (1 - row / 6);
+      const height = ((247 + 44 * u * u) * (above - below)) / 6;
+      const vx = (panel[d] - panel[c]) / height,
+        vy = (panel[d + 1] - panel[c + 1]) / height,
+        vz = (panel[d + 2] - panel[c + 2]) / height;
+      const ax = 1 + (panel[b] - panel[a] - rise * vx) / width,
+        ay = (panel[b + 1] - panel[a + 1] - rise * vy) / width,
+        az = (panel[b + 2] - panel[a + 2] - rise * vz) / width;
+      const k = 3 * (15 * row + col);
+      out[k] = 1 - Math.sqrt(ax * ax + ay * ay + az * az);
+      out[k + 1] = 1 - Math.sqrt(vx * vx + (1 + vy) ** 2 + vz * vz);
+      out[k + 2] = 0.5 * (ax * vx + ay * (1 + vy) + az * vz);
+    }
+  }
+  return out;
+}
+
+const bell = (x) => Math.exp(-x * x);
+// A fold of wavelength L absorbs a small shortening e at an amplitude
+// close to L sqrt(e) / pi. The bias cut leaves a little extra length.
+// Keep the transition continuous as the sheet pulls taut.
+function amplitude(e, length) {
+  return (length / Math.PI) * Math.sqrt(0.5 * (e + Math.sqrt(e * e + 0.000018)));
+}
+
 // A conservative radial depth buffer sampled directly from the deforming
 // torso, independent of lighting, camera angle and the cloth's tessellation.
 const cols = 91,
@@ -104,11 +148,13 @@ export class Cowl {
     this.sin = array();
     this.cos = array();
     this.work = array();
+    this.strain = new Float32Array(315);
   }
 
   project(positions, skin, panel, gaps, slack) {
     const { samples, body, stride, sin, cos, contact } = this;
     body.update(skin);
+    panelStrain(panel, this.strain);
     let r = this.r,
       work = this.work;
     for (let k = 0; k < samples.length; k++) {
@@ -151,18 +197,32 @@ export class Cowl {
       const hold = smooth((0.51 - u) / 0.38) * slack;
       const envelope = Math.max(contact[k], mix(contact[k], bridge, hold));
       const lift = (gaps?.[Math.floor(k / stride)] ?? 2) - 2;
-      const wave = v * 37 + 2.18 * Math.sin(3.7 * angle + 0.055 * dx) - 3.9 * u * u - 0.054 * dz;
-      const ripples = 11.5 * Math.sin(wave) + 4.5 * Math.sin(1.68 * wave - 2 * angle);
-      const pleats =
-        3.7 * Math.sin(20 * angle + v * 8 + 0.028 * dx) + 2.1 * Math.cos(39 * angle - v * 4);
-      const hem = 6.5 * Math.exp(-((v / 0.032) ** 2)) - 4 * Math.exp(-(((v - 0.065) / 0.026) ** 2));
-      const ease = smooth((1 - v) * 5);
+      // Broad folds run across the neckline. Below the contact patch the
+      // excess width falls in longer, near-vertical folds. Interpolate the
+      // elastic signal, so sub-grid detail follows a pull on either strap.
+      const warp = sample(this.strain, i, j, fu, fv, 1);
+      const weft = sample(this.strain, i, j, fu, fv, 0);
+      const shear = sample(this.strain, i, j, fu, fv, 2);
+      const bias = Math.tanh(8 * shear);
+      const cross = amplitude(0.022 + warp + 0.22 * Math.abs(shear), 118);
+      const along = amplitude(0.025 + weft + 0.16 * Math.abs(shear), 74);
+      const t = angle + 0.003 * dx;
+      const fall = v + 0.16 * t * t + 0.0014 * dz - 0.077 * bias;
+      const lip = 6.5 * bell(v / 0.032) - 3.6 * bell((v - 0.067) / 0.029);
       const loose = Math.max(smooth((0.61 - u) / 0.33), smooth(v / 0.48));
+      const edge = smooth((1 - v) * 5);
+      const upper =
+        bell((fall - 0.16 - 0.037 * t) / 0.084) - 0.52 * bell((fall - 0.25 - 0.049 * t) / 0.061);
+      const diagonal = (1 - smooth((t + 0.25) / 1.1)) * bell((fall - 0.42 - 0.28 * t) / 0.104);
+      const side = smooth((t + 0.82) / 0.92) * bell((fall - 0.76 + 0.35 * t) / 0.093);
+      const long =
+        (Math.sin(14 * t + v * 2.7 + 0.6 * bias) + 0.47 * Math.sin(23 * t - v * 3.6 - 0.8 * bias)) *
+        smooth(v / 0.48);
       const folds =
-        (ripples * (1 - 0.55 * u) + pleats * (0.44 + u) + 7 + hem) *
+        (cross * (1.25 * upper + 1.28 * diagonal + 0.89 * side) + along * long + 5 + lip) *
         slack *
-        ease *
-        (0.28 + 0.72 * loose);
+        edge *
+        (0.26 + 0.74 * loose);
       r[k] = Math.max(
         contact[k],
         envelope +

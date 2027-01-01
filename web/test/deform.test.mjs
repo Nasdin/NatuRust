@@ -121,6 +121,76 @@ test("body impulses, gravity changes and relaxation survive recording and interp
   assert.equal(maxAbs(engine.contact.response), 0);
 });
 
+// A localized collapse can hide behind accurate marker positions. Track
+// the same triangles in mm², including the transition from chest to arm.
+test("the shoulder mesh limits extreme area changes through Satin and Run", async (t) => {
+  const { engine, actor, draw } = await rig(t);
+  const mesh = actor.mesh,
+    { attributes, index } = mesh.geometry;
+  const rest = (i) => new Vector3().fromArray(actor.base, 3 * i).multiplyScalar(1000);
+  const points = new Map();
+  function point(i) {
+    if (!points.has(i)) points.set(i, new Vector3());
+    return points.get(i);
+  }
+  const faces = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i),
+      b = index.getX(i + 1),
+      c = index.getX(i + 2);
+    const A = rest(a),
+      B = rest(b),
+      C = rest(c);
+    const mid = A.clone()
+      .add(B)
+      .add(C)
+      .multiplyScalar(1 / 3);
+    const x = Math.abs(mid.x);
+    if (x < 128 || x > 247 || mid.y < 1125 || mid.y > 1375 || mid.z < -84) continue;
+    const twice = B.sub(A).cross(C.sub(A)).length();
+    if (twice >= 0.01) faces.push({ a: point(a), b: point(b), c: point(c), twice });
+  }
+  assert.ok(faces.length > 10000);
+  const u = new Vector3(),
+    v = new Vector3();
+  for (const motion of [10, 0]) {
+    const stride = motion === 10 ? 5 : 1;
+    const steps = engine.wasm.clip_len(motion),
+      dt = engine.wasm.interval(motion);
+    const warm = Math.ceil(3.6 / dt / steps) * steps;
+    engine.wasm.reset();
+    for (let i = 0; i < warm; i++) engine.advance(motion, i);
+    let count = 0,
+      sum = 0,
+      worst = 0;
+    for (let i = 0; i < steps; i++) {
+      engine.advance(motion, i);
+      if (i % stride || (!process.env.NATURUST_SWEEP && (i / stride) % 11)) continue;
+      draw(motion, i);
+      for (const [j, p] of points) {
+        p.fromBufferAttribute(attributes.position, j);
+        mesh.applyBoneTransform(j, p).applyMatrix4(mesh.matrixWorld);
+      }
+      let outliers = 0;
+      for (const { a, b, c, twice } of faces) {
+        const ratio = u.subVectors(b, a).cross(v.subVectors(c, a)).length() / twice;
+        if (!Number.isFinite(ratio)) assert.fail(`Nonfinite area at motion ${motion}, step ${i}`);
+        if (ratio < 0.3 || ratio > 3) outliers++;
+      }
+      worst = Math.max(worst, outliers);
+      sum += outliers;
+      count++;
+    }
+    if (process.env.NATURUST_SWEEP) assert.equal(count, motion === 10 ? 336 : 111);
+    const mean = sum / count;
+    t.diagnostic(
+      `Motion ${motion}, ${count} frames × ${faces.length} triangles, mean ${mean.toFixed(2)} and peak ${worst} outside 0.3–3× rest area`,
+    );
+    assert.ok(worst < faces.length * 0.016, `Peak distortion on motion ${motion}: ${worst} triangles`);
+    assert.ok(mean < faces.length * 0.007, `Mean distortion on motion ${motion}: ${mean} triangles`);
+  }
+});
+
 // Integrate normal velocity over the actual moving triangles. The area
 // vector varies quadratically. Its average is its midpoint plus one
 // twelfth of the cross product of the two edge changes. This oracle uses

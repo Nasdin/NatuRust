@@ -14,7 +14,7 @@ The recording is also in **Guide** inside the app. Jump to [the motion map](http
 
 ## Try it in 30 seconds
 
-1. Open [Satin in split view](https://nasdin.github.io/NatuRust/?view=split&motion=satin&volume=750#lab). Scrub the 14-second reach, then drag the background to see the folds from another angle. Choose **Table** for the wrists and cloth. The amber section marks the middle 15 samples of a 75-point trim. **Trim gap** plots the simulated edge offsets before the display mesh resolves contact.
+1. Open [Satin in split view](https://nasdin.github.io/NatuRust/?view=split&motion=satin&volume=750#lab). Scrub the 14-second reach, then drag the background to see the folds from another angle. Choose **Table** to follow the wrists and towel. The amber section marks the middle 15 samples of a 75-point trim. **Trim gap** plots the simulated edge offsets before the display mesh resolves contact.
 2. Switch to **Torso**. Drag either side, hold both sides with two fingers, or press **Squeeze**. Try **Shake**, then **Rest**. Change the size per side and switch **Support** to compare the response.
 3. Try [Run](https://nasdin.github.io/NatuRust/?motion=run#lab), [Jump](https://nasdin.github.io/NatuRust/?motion=jump#lab) or [Push-up](https://nasdin.github.io/NatuRust/?motion=pushup#lab). **Pose** adjusts the torso. **Fit** controls softness, damping and drape. **CSV** downloads up to three seconds of point and gap history.
 
@@ -35,7 +35,7 @@ Motion Lab opens on **Satin** with the satin dress. Motion Lab, Live Film and th
 
 **Satin** is a 14-second table wipe. The [visual reference](https://x.com/YishenBuilds/status/2138623095468589199) plays its last four seconds at half speed. The lab restores that section to real time. Scrub 336 frames at 24 fps while the solver runs at 120 Hz. All movement and shading come from the 3D character, numerical pose controls and live lighting.
 
-Try **Table** to see the working hand and the braced hand. Switch to **Close-up** to see how the motion travels through the upper arms, soft tissue and satin. Open **Studio lighting** and move the light to inspect the same skin material on the face, shoulders and limbs. [How the rig, clothing and skin work](docs/validation.md#the-satin-reach).
+Try **Table** to see the working hand and the braced hand. Switch to **Close-up** to see how the motion travels through the upper arms, soft tissue and satin. Open **Studio lighting** and move the light to inspect the same skin material on the face, shoulders and limbs. [How the rig, clothing and skin work](docs/deformation.md) · [Shoulder and joint measurements](docs/validation.md#joint-shape-and-shoulder-checks)
 
 One skeleton and one mesh carry every pose. Try [Run in satin](https://nasdin.github.io/NatuRust/?motion=run&outfit=dress&view=split#lab) to see how the skirt clears a lifted knee, or [Jump with the map](https://nasdin.github.io/NatuRust/?motion=jump&map=1&view=split#lab) to see the limbs and torso settle after landing.
 

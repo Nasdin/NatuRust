@@ -107,8 +107,7 @@ export function weave(tint, grid, style) {
   const material = new MeshStandardMaterial({
     color: tint,
     side: DoubleSide,
-    roughness: satin ? 0.39 : 0.69,
-    metalness: satin ? 0.1 : 0,
+    roughness: satin ? 0.51 : 0.69,
   });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.nrGrid = grid;
@@ -133,36 +132,38 @@ export function weave(tint, grid, style) {
         vec3 tangent=normalize(strand+vec3(1.e-10));
         vec3 bitangent=normalize(cross(normal,tangent)+vec3(1.e-10));
         tangent=normalize(cross(bitangent,normal));
-        // Soft lightbox across the room and a narrow strip behind camera.
+        // A broad anisotropic reflection follows the bias of the weave.
+        // The key light moves with the studio controls. The room adds a
+        // softer grazing reflection across the shoulders and folded edge.
         vec3 refl=reflect(-view,normal);
-        float window=refl.y+.29*refl.x;
-        float soft=exp(-53.*pow(abs(window-.32),2.));
-        float strip=exp(-210.*pow(abs(refl.x-.38*refl.y+.56),2.));
-        float rim=pow(1.-clamp(abs(dot(normal,view)),0.,1.),3.);
-        vec3 sheen=mix(vec3(.41,.6,.88),vec3(1.,.956,.92),smoothstep(-.6,.96,refl.y));
+        float incidence=clamp(dot(normal,view),0.,1.);
+        float grazing=pow(1.-incidence,3.);
         float warp=0.;
         #if NUM_DIR_LIGHTS > 0
           vec3 toKey=directionalLights[0].direction;
           vec3 halfDir=normalize(view+toKey);
           vec2 axis=vec2(dot(halfDir,tangent),dot(halfDir,bitangent));
           float nh=clamp(dot(normal,halfDir),0.,1.);
-          warp=exp(-dot(axis*axis,vec2(11.,102.))/max(.04,nh*nh))*smoothstep(-.24,.45,dot(toKey,normal));
+          warp=exp(-dot(axis*axis,vec2(7.,62.))/max(.06,nh*nh))*smoothstep(-.14,.56,dot(toKey,normal));
         #endif
-        float light=.4+.6*smoothstep(-.95,.56,normal.y+.56*normal.z);
-        float ceiling=exp(-82.*pow(abs(refl.y+.24*refl.x+.58),2.));
-        float studio=exp(-105.*pow(abs(refl.y-.16*refl.x+.92),2.));
-        vec3 detail=normalize(cross(ex,ey)+vec3(1.e-10));
-        float cavity=clamp((dot(detail,normal)-.73)*3.8,.27,1.);
-        float curl=1.-smoothstep(.0,.056,abs(nrUV.y-.059));
-        // The skirt receives the same lightboxes at a shallower angle.
-        // Keep the weave colour under bright overhead reflections.
-        float skirt=smoothstep(.81,1.1,nrUV.y);
-        float high=mix(1.,.48,skirt);
-        outgoingLight*=.43+.09*normal.y;
-        outgoingLight+=high*sheen*(1.01*soft+.51*strip+.87*rim+.57*edge+1.2*warp+.38*ceiling+.21*studio)*light;
-        outgoingLight*=(1.-.55*curl)*(.76+.24*cavity);
-        outgoingLight/=1.+.31*max(outgoingLight-.57,0.);
-        if(!gl_FrontFacing) outgoingLight*=.16;
+        vec3 fibre=mix(sqrt(diffuseColor.rgb),vec3(1.),.53);
+        vec3 sheen=fibre*mix(vec3(.70,.81,.99),vec3(1.,.96,.93),smoothstep(-.72,.73,refl.y));
+        float soft=exp(-14.*pow(abs(refl.y+.28*refl.x-.27),2.));
+        float strip=exp(-42.*pow(abs(refl.x-.35*refl.y+.6),2.));
+        float ceiling=exp(-17.*pow(abs(refl.y+.19*refl.x+.56),2.));
+        float light=.32+.68*smoothstep(-.66,.73,normal.y+.67*normal.z);
+        float turn=1.-smoothstep(.0,.056,abs(nrUV.y-.059));
+        float glint=warp*.53+soft*.29+strip*.14+ceiling*.13+grazing*.45;
+        // Fade the thread detail before a pixel covers a complete thread.
+        vec2 thread=nrUV*vec2(1056.,325.);
+        vec2 detail=1.-smoothstep(vec2(.12),vec2(.54),fwidth(thread));
+        float weave=dot(detail,sin(6.2831853*thread))*0.035;
+        float bias=sin(39.*nrUV.x+2.8*nrUV.y)*.025;
+        outgoingLight*=.54+.08*normal.y+weave+bias;
+        outgoingLight+=sheen*((glint+.23*edge)*light)*(1.+1.9*weave);
+        outgoingLight*=1.-.27*turn-.12*stitch;
+        outgoingLight/=1.+.37*max(outgoingLight-.52,0.);
+        if(!gl_FrontFacing) outgoingLight*=.29;
       #else
         float hem=1.-smoothstep(.033,.044,1.-nrUV.y);
         float seam=smoothstep(.047,.06,1.-nrUV.y)*(1.-smoothstep(.06,.072,1.-nrUV.y));
@@ -305,7 +306,7 @@ export class Garment {
       // The free fold gradually fades into the fitted waist seam.
       const gap = !this.cowl && col < N && gaps ? gaps[col] : 2;
       const loose = this.style === "dress" ? 1 : 0.18;
-      const ripple = (0.5 + 0.5 * Math.sin(38 * v + 4 * c + 1.3 * s)) * Math.sin(Math.PI * v);
+      const ripple = (0.5 + 0.5 * Math.sin(12 * s + 7 * c + v * (1.8 + 5 * s))) * Math.sin(Math.PI * v);
       const depth = 3.8 + loose * 7 * ripple;
       const drape = smooth(1 - v / 0.72);
       const front = !this.cowl && col < N ? smooth((37 - Math.abs(col - 37)) / 4) : 0;

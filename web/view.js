@@ -2,7 +2,7 @@ import { Quaternion, Scene, Vector3, WebGLRenderer } from "three";
 import { Mannequin, positionAt } from "./mannequin.js";
 import { study } from "./pattern.js";
 import { points } from "./engine.js";
-import { Lenses, Paths, cameraState, place, readBody } from "./stage.js";
+import { Lenses, Paths, place, readBody } from "./stage.js";
 import { platform } from "./exercise.js";
 import { attachHands } from "./hands.js";
 
@@ -70,6 +70,8 @@ function drawScale(ctx, panel, h) {
 }
 
 export class Viewer {
+  panInPixels = true;
+
   constructor(engine, onPoint) {
     this.engine = engine;
     this.canvas = document.querySelector("#scene");
@@ -164,23 +166,19 @@ export class Viewer {
     const { path, phase } = this.paths.at(settings.motion, step);
     const body = readBody(api);
     this.translation.fromArray(body);
-    const view = cameraState(this);
-    view.panX = view.panY = 0;
     const { scale, orientation, offset } = place(
       camera,
       this.ground,
       panel,
       h,
       settings,
-      view,
+      this,
       body,
       path,
       dressed,
       dots,
     );
     this.scale = scale;
-    offset.x += this.panX / scale;
-    offset.y -= this.panY / scale;
     this.orientation.copy(orientation);
     this.pose = { path, phase };
     if (this.renderer) {
