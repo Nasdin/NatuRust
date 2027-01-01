@@ -1,0 +1,151 @@
+//! The browser supplies one RGBA frame at a time through a fixed-size upload
+//! buffer. No network requests, codecs or image models are part of this ABI.
+use naturust::{CONDITIONS, Config};
+use naturust_film::{Camera, Film, Pose, Tracker};
+use std::{cell::RefCell, ptr};
+
+struct Studio {
+    camera: Camera,
+    tracker: Tracker,
+    track: Vec<Pose>,
+    film: Option<Film>,
+    input: Vec<u8>,
+    output: Vec<u8>,
+}
+
+thread_local! {
+    static STUDIO:RefCell<Option<Studio>>=const{RefCell::new(None)};
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn film_start(
+    width: usize,
+    height: usize,
+    span_mm: f64,
+    u: f64,
+    v: f64,
+    adult: bool,
+) -> bool {
+    STUDIO.set(None);
+    let camera = Camera {
+        width,
+        height,
+        span_mm,
+    };
+    let Ok(n) = camera.byte_len() else {
+        return false;
+    };
+    if !adult || n > 4096 * 2160 * 4 {
+        return false;
+    }
+    let Ok(tracker) = Tracker::new(camera, Pose::centered(u, v)) else {
+        return false;
+    };
+    STUDIO.set(Some(Studio {
+        camera,
+        tracker,
+        track: Vec::new(),
+        film: None,
+        input: vec![0; n],
+        output: vec![0; n],
+    }));
+    true
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn film_pixels(result: bool) -> *const u8 {
+    STUDIO.with_borrow(|s| {
+        let Some(s) = s else {
+            return ptr::null();
+        };
+        if result {
+            s.output.as_ptr()
+        } else {
+            s.input.as_ptr()
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn film_observe() -> bool {
+    STUDIO.with_borrow_mut(|s| {
+        let Some(s) = s else {
+            return false;
+        };
+        let Ok(pose) = s.tracker.observe(&s.input) else {
+            return false;
+        };
+        s.track.push(pose);
+        s.film = None;
+        true
+    })
+}
+
+// Reuse an existing track when replaying one of the bundled clips. Computing
+// both the actual drive and the mesh still happens locally for every fit.
+#[unsafe(no_mangle)]
+pub extern "C" fn film_pose(u: f64, v: f64, scale: f64, roll: f64) -> bool {
+    STUDIO.with_borrow_mut(|s| {
+        let Some(s) = s else {
+            return false;
+        };
+        s.track.push(Pose { u, v, scale, roll });
+        s.film = None;
+        true
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn film_fit(
+    fps: f64,
+    volume: f64,
+    condition: usize,
+    softness: f64,
+    damping: f64,
+) -> bool {
+    STUDIO.with_borrow_mut(|s| {
+        let Some(s) = s else {
+            return false;
+        };
+        let Some(&label) = CONDITIONS.get(condition) else {
+            return false;
+        };
+        let config = Config {
+            softness,
+            damping,
+            ..Config::adult()
+        };
+        s.film = Film::new(s.camera, &s.track, fps, volume, label, config).ok();
+        s.film.is_some()
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn film_render(index: usize, overlay: bool) -> bool {
+    STUDIO.with_borrow_mut(|s| {
+        let Some(s) = s else {
+            return false;
+        };
+        s.film
+            .as_mut()
+            .is_some_and(|film| film.render(index, &s.input, &mut s.output, overlay).is_ok())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn film_tip(index: usize, side: usize, axis: usize) -> f64 {
+    STUDIO.with_borrow(|s| {
+        s.as_ref()
+            .and_then(|s| s.film.as_ref())
+            .and_then(|f| f.motion(index))
+            .and_then(|pair| pair.get(side))
+            .and_then(|points| points["N3"].get(axis))
+            .copied()
+            .unwrap_or(f64::NAN)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn film_clear() {
+    STUDIO.set(None);
+}

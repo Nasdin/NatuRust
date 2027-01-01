@@ -1,0 +1,274 @@
+//! Local, single-camera animation finishing for a clothed adult avatar.
+//! A similarity track estimates translation and roll. The same Rust model
+//! drives a curved 3D garment in both the browser and the native filter.
+//! A monocular image cannot recover true depth, scale or tissue properties.
+#![forbid(unsafe_code)]
+
+mod mesh;
+mod track;
+
+use mesh::Garment;
+use naturust::{Config, Frame, Side, SwayModel, drive_from_poses};
+use std::fmt;
+pub use track::Tracker;
+
+/// Centre in fractions of image width and height (top left is zero), apparent
+/// scale relative to the first frame and counterclockwise roll in radians.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pose {
+    pub u: f64,
+    pub v: f64,
+    pub scale: f64,
+    pub roll: f64,
+}
+
+impl Pose {
+    pub fn centered(u: f64, v: f64) -> Self {
+        Self {
+            u,
+            v,
+            scale: 1.0,
+            roll: 0.0,
+        }
+    }
+
+    fn valid(self) -> bool {
+        (0.0..=1.0).contains(&self.u)
+            && (0.0..=1.0).contains(&self.v)
+            && (0.25..=4.0).contains(&self.scale)
+            && self.roll.abs() <= std::f64::consts::PI
+    }
+    fn values(self) -> [f64; 4] {
+        [self.u, self.v, self.scale, self.roll]
+    }
+
+    fn from_values([u, v, scale, roll]: [f64; 4]) -> Self {
+        Self { u, v, scale, roll }
+    }
+}
+
+/// Width of the view at the character's torso, in mm, is a calibration input.
+#[derive(Clone, Copy, Debug)]
+pub struct Camera {
+    pub width: usize,
+    pub height: usize,
+    pub span_mm: f64,
+}
+
+impl Camera {
+    pub fn byte_len(self) -> Result<usize, Error> {
+        if !(64..=8192).contains(&self.width)
+            || !(64..=8192).contains(&self.height)
+            || !(300.0..=5000.0).contains(&self.span_mm)
+        {
+            return Err(Error::Camera);
+        }
+        Ok(4 * self.width * self.height)
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Error {
+    Camera,
+    Track,
+    Frame,
+    Model(naturust::Error),
+}
+impl From<naturust::Error> for Error {
+    fn from(value: naturust::Error) -> Self {
+        Self::Model(value)
+    }
+}
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Camera => f.write_str(
+                "expected dimensions from 64 to 8192 and a view width from 300 to 5000 mm",
+            ),
+            Self::Track => {
+                f.write_str("expected at least three valid poses at 5 to 240 frames per second")
+            }
+            Self::Frame => f.write_str("invalid RGBA buffer length or frame index"),
+            Self::Model(e) => e.fmt(f),
+        }
+    }
+}
+impl std::error::Error for Error {}
+
+/// Smooth the measured *pose*, before taking second derivatives. About 55 ms
+/// suppresses pixel jitter while retaining the timing of deliberate movement.
+fn smooth(track: &[Pose], fps: f64) -> Vec<Pose> {
+    let sigma = (fps * 0.055).max(0.65);
+    let radius = (sigma * 3.).ceil() as usize;
+    // Keep roll continuous when an imported track crosses ±π.
+    let mut continuous = track.to_vec();
+    for i in 1..continuous.len() {
+        let delta = track[i].roll - track[i - 1].roll;
+        continuous[i].roll = continuous[i - 1].roll + delta.sin().atan2(delta.cos());
+    }
+    (0..track.len())
+        .map(|i| {
+            // A local linear fit preserves constant velocity even at the
+            // asymmetric ends of a shot. A truncated mean would induce a jerk.
+            let mut zeroth = [0.; 4];
+            let mut first = [0.; 4];
+            let (mut a, mut b, mut c) = (0., 0., 0.);
+            for (j, p) in continuous
+                .iter()
+                .enumerate()
+                .take(i + radius + 1)
+                .skip(i.saturating_sub(radius))
+            {
+                let t = j as f64 - i as f64;
+                let w = (-0.5 * (t / sigma).powi(2)).exp();
+                for (k, x) in p.values().into_iter().enumerate() {
+                    zeroth[k] += w * x;
+                    first[k] += w * t * x;
+                }
+                a += w;
+                b += w * t;
+                c += w * t * t;
+            }
+            let det = a * c - b * b;
+            Pose::from_values(std::array::from_fn(|k| {
+                (c * zeroth[k] - b * first[k]) / det
+            }))
+        })
+        .collect()
+}
+
+/// Independent, seekable film. Replaying a frame does not advance any state.
+pub struct Film {
+    pub camera: Camera,
+    poses: Vec<Pose>,
+    moved: Vec<[Frame; 2]>,
+    garment: Garment,
+}
+
+impl Film {
+    pub fn new(
+        camera: Camera,
+        track: &[Pose],
+        fps: f64,
+        volume: f64,
+        condition: &str,
+        config: Config,
+    ) -> Result<Self, Error> {
+        camera.byte_len()?;
+        if track.len() < 3 || !(5.0..=240.0).contains(&fps) || !track.iter().all(|p| p.valid()) {
+            return Err(Error::Track);
+        }
+        let mut models = [
+            SwayModel::new(
+                volume,
+                condition,
+                Config {
+                    side: Side::Left,
+                    ..config
+                },
+            )?,
+            SwayModel::new(
+                volume,
+                condition,
+                Config {
+                    side: Side::Right,
+                    ..config
+                },
+            )?,
+        ];
+        let garment = Garment::new([models[0].rest(), models[1].rest()]);
+        let poses = smooth(track, fps);
+        let span = camera.span_mm / 1000.;
+        // The source has no measured optical-axis travel, yaw, pitch or arm
+        // signal. Leave those inputs zero. Scale affects only projection.
+        let positions = poses
+            .iter()
+            .map(|p| {
+                [
+                    (p.u - poses[0].u) * span,
+                    (poses[0].v - p.v) * span * camera.height as f64 / camera.width as f64,
+                    0.,
+                ]
+            })
+            .collect::<Vec<_>>();
+        let rotations = poses
+            .iter()
+            .map(|p| {
+                let (s, c) = p.roll.sin_cos();
+                [[c, -s, 0.], [s, c, 0.], [0., 0., 1.]]
+            })
+            .collect::<Vec<_>>();
+        let drives = drive_from_poses(&positions, &rotations, fps, false)?;
+        let mut moved = Vec::with_capacity(track.len());
+        for drive in drives {
+            moved.push([
+                models[0].step(1. / fps, drive, 0.)?,
+                models[1].step(1. / fps, drive, 0.)?,
+            ]);
+        }
+        Ok(Self {
+            camera,
+            poses,
+            moved,
+            garment,
+        })
+    }
+
+    pub fn motion(&self, index: usize) -> Option<&[Frame; 2]> {
+        self.moved.get(index)
+    }
+
+    /// Render into an equally sized RGBA destination. The texture source must
+    /// always be the unmodified source frame to avoid feedback across seeks.
+    pub fn render(
+        &mut self,
+        index: usize,
+        src: &[u8],
+        dest: &mut [u8],
+        overlay: bool,
+    ) -> Result<(), Error> {
+        if src.len() != self.camera.byte_len()? || src.len() != dest.len() {
+            return Err(Error::Frame);
+        }
+        let Some(moved) = self.moved.get(index) else {
+            return Err(Error::Frame);
+        };
+        dest.copy_from_slice(src);
+        if !overlay
+            && moved
+                .iter()
+                .all(|m| m.as_slice().iter().all(|v| v.abs() < 1e-10))
+        {
+            return Ok(());
+        }
+        self.garment
+            .draw(self.camera, self.poses[index], moved, src, dest, overlay);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod smoothing_tests {
+    use super::*;
+
+    #[test]
+    fn constant_velocity_and_wrapped_angles_remain_linear_at_both_ends() {
+        let track: Vec<_> = (0..24)
+            .map(|i| {
+                let t = i as f64;
+                let roll = 3. + 0.02 * t;
+                Pose {
+                    u: 0.4 + 0.003 * t,
+                    v: 0.5 - 0.012 * t,
+                    scale: 1.,
+                    roll: roll.sin().atan2(roll.cos()),
+                }
+            })
+            .collect();
+        for (i, p) in smooth(&track, 24.).iter().enumerate() {
+            assert!((p.u - track[i].u).abs() < 1e-12);
+            assert!((p.v - track[i].v).abs() < 1e-12);
+            assert!((p.roll - 3. - 0.02 * i as f64).abs() < 1e-12);
+        }
+    }
+}

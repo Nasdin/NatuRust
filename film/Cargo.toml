@@ -1,0 +1,21 @@
+[package]
+name = "naturust-film"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+publish = false
+description = "Track a synthetic adult character and apply NatuRust motion to a fitted 3D garment"
+
+[features]
+default = ["cli"]
+cli = ["dep:clap", "dep:csv"]
+
+[[bin]]
+name = "naturust-film"
+required-features = ["cli"]
+
+[dependencies]
+naturust = { path = "..", default-features = false }
+clap = { version = "4.6", features = ["derive"], optional = true }
+csv = { version = "1.4", optional = true }

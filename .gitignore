@@ -1,0 +1,8 @@
+/target/
+/dist/
+/web/public/naturust.wasm
+.DS_Store
+/web/node_modules/
+__pycache__/
+*.py[cod]
+/comfyui/naturust/naturust.wasm

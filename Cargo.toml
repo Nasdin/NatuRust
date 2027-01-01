@@ -1,0 +1,40 @@
+[package]
+name = "naturust"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+description = "Real-time, FEM-fitted breast surface motion for adult 3D avatars. A Rust port of NatuPy."
+repository = "https://github.com/Nasdin/NatuRust"
+keywords = ["animation", "biomechanics", "physics", "avatar", "wasm"]
+categories = ["simulation", "graphics", "command-line-utilities"]
+exclude = ["assets/", ".github/", "web/", "docs/", "dist/", "comfyui/", "tools/"]
+
+[workspace]
+members = ["web", "film"]
+default-members = ["."]
+resolver = "3"
+
+[features]
+default = ["cli"]
+cli = ["dep:clap", "dep:csv"]
+
+[[bin]]
+name = "naturust"
+required-features = ["cli"]
+
+[dependencies]
+clap = { version = "4.6", features = ["derive"], optional = true }
+csv = { version = "1.4", optional = true }
+
+[build-dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[dev-dependencies]
+csv = "1.4"
+serde_json = { version = "1", features = ["float_roundtrip"] }
+tempfile = "3"
+zip = { version = "8.6", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[profile.release]
+lto = "thin"

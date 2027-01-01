@@ -1,0 +1,12 @@
+[package]
+name = "naturust-web"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+naturust = { path = "..", default-features = false }
+naturust-film = { path = "../film", default-features = false }

@@ -1,0 +1,52 @@
+<img src="assets/icon.svg" width="52" alt="">
+
+# NatuRust
+
+**Real-time breast motion for adult 3D characters, in Rust and WebAssembly.**
+
+NatuRust ports [NatuPy](https://github.com/mino-minomushi/NatuPy) to Rust. Feed it the motion of a character’s chest bone and it returns 19 surface displacement vectors per side. Use them to drive a rig, plot a point, or animate a fitted garment on a generated video.
+
+[Five-second motion guide](assets/lean-guide.mp4) · [Character example](examples/character.rs) · [Reference results](validation/results.csv)
+
+## Try the native port
+
+Use Rust 1.88 or later. The 36 fitted coefficient sets compile into the binary. The library runs without Python, a graphics device or a network connection.
+
+```sh
+git clone https://github.com/Nasdin/NatuRust.git
+cd NatuRust
+cargo run --locked --release -- validation/run_unseen.csv --volume 400 --condition bra --adult -o motion.csv
+cargo run --locked --example character
+```
+
+The CSV command reads thorax motion and writes time plus 57 values in millimetres. Use `--side R` for the mirrored side. For engine integration, depend on `naturust` with `default-features = false`.
+
+```rust
+use naturust::{AT_REST, Config, SwayModel};
+
+fn main() -> Result<(), naturust::Error> {
+    let mut model = SwayModel::new(400.0, "bra", Config::adult())?;
+    model.step(1.0 / 60.0, AT_REST, 0.0)?;
+    let mut drive = AT_REST;
+    drive[1] = -14.0;
+    let moved = model.step(1.0 / 60.0, drive, 0.0)?;
+    println!("{:?} mm", moved["N3"].map(|x| x * 1000.0));
+    Ok(())
+}
+```
+
+## Verification
+
+The Rust and WebAssembly solvers each reproduce 16,416 reference coordinates within 0.000001 mm. The native tools also reproduce all 52 finite element comparison rows and 288 tuning rows. The fixtures and the commands to run them are included.
+
+```sh
+cargo test --locked --workspace --all-targets
+cargo run --locked --release --example validate -- --check
+cargo run --locked --release --example tuning -- --check
+```
+
+## Scope and credit
+
+An experimental animation model for adult avatars. It was fitted to finite element simulations of one body. It cannot measure a person or assess the performance of a garment. The sports support fit can underestimate running motion.
+
+Based on [NatuPy by るー](https://github.com/mino-minomushi/NatuPy/tree/1a670c3200bfa291daf37f8d082a164c81fd90ea). See the [original technical report](https://github.com/mino-minomushi/NatuPy/blob/1a670c3200bfa291daf37f8d082a164c81fd90ea/paper/NatuPy_paper_en.pdf), [MIT license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md). The portraits are AI-generated illustrations of a fictional 35-year-old woman.
