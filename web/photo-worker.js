@@ -13,6 +13,7 @@ const modelAssetPath = local("pose-lite.task");
 // A failed local WASM fetch should go to manual placement.
 self.XMLHttpRequest = undefined;
 const download = self.fetch.bind(self);
+let downloadFailed = false;
 self.fetch = async (input, options) => {
   const url = new URL(input.url || input, self.location.href).href;
   if (
@@ -20,15 +21,31 @@ self.fetch = async (input, options) => {
     (options?.method ?? input.method ?? "GET") !== "GET"
   )
     throw new Error("Unexpected network request in local detector");
-  return download(url, { credentials: "omit", redirect: "error", referrerPolicy: "no-referrer" });
+  try {
+    const response = await download(url, {
+      credentials: "omit",
+      redirect: "error",
+      referrerPolicy: "no-referrer",
+    });
+    if (!response.ok) throw new Error("Missing detector asset");
+    return response;
+  } catch (error) {
+    downloadFailed = true;
+    throw error;
+  }
 };
 
-self.onmessage = async ({ data: pic }) => {
+self.onmessage = async ({ data }) => {
   let detector, out;
   try {
+    // A worker has no document. The library's automatic canvas selection
+    // can try document.createElement on iOS browsers without a Version token.
+    const canvas = new OffscreenCanvas(1, 1);
+    const pic = data.pixels ? new ImageData(data.pixels, data.width, data.height) : data;
     detector = await PoseLandmarker.createFromOptions(
       { wasmLoaderPath, wasmBinaryPath },
       {
+        canvas,
         baseOptions: { modelAssetPath, delegate: "CPU" },
         runningMode: "IMAGE",
         numPoses: 3,
@@ -50,9 +67,9 @@ self.onmessage = async ({ data: pic }) => {
       mask ? [mask.values.buffer] : [],
     );
   } catch {
-    self.postMessage({ unavailable: true });
+    self.postMessage({ unavailable: true, downloadFailed });
   } finally {
-    pic.close();
+    data.close?.();
     out?.close();
     detector?.close();
   }

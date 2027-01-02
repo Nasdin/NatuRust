@@ -62,7 +62,10 @@ const files = new Map([
   ["../assets/skin.jpg", "skin.jpg"],
   ["media/athlete.glb", "athlete.glb"],
   ...examples.map((name) => ["media/" + name + ".png", name + ".png"]),
+  // Refresh the small picker images with cwebp -resize 256 0 -q 78 -m 6 -metadata none.
+  ...examples.map((name) => ["media/" + name + "-preview.webp", name + "-preview.webp"]),
   ["media/pose-lite.task", "pose-lite.task"],
+  ["node_modules/libheif-js/libheif-wasm/libheif-bundle.js", "libheif.js"],
   ...["vision_wasm_internal.js", "vision_wasm_internal.wasm"].map((name) => [
     "node_modules/@mediapipe/tasks-vision/wasm/" + name,
     name,
@@ -95,13 +98,18 @@ for (const pkg of [
 licenses +=
   "@mediapipe/tasks-vision and Pose Landmarker Lite\n" +
   (await readFile("../film/data/NeDO-LICENSE.txt", "utf8"));
+licenses +=
+  "\nlibheif-js and libheif\n" +
+  (await readFile("node_modules/libheif-js/LICENSE", "utf8")) +
+  "\n" +
+  (await readFile("node_modules/libheif-js/libheif-wasm/LICENSE", "utf8"));
 await writeFile(join(out, "WEB-LICENSES.txt"), licenses);
 
 // The classic worker loads the MediaPipe WASM glue via importScripts.
 // None of the detector runtime is a dependency of the default 3D viewer.
 await build({
-  entryPoints: ["photo-worker.js"],
-  outfile: join(out, "photo-worker.js"),
+  entryPoints: ["photo-worker.js", "photo-heif.js"],
+  outdir: out,
   minify: true,
   bundle: true,
   format: "iife",
@@ -169,6 +177,7 @@ const published = [
   ...files.values(),
   vectorModule,
   "photo-worker.js",
+  "photo-heif.js",
   "replay.zip",
   "motion-example.zip",
   ...Object.keys(result.metafile.outputs).map((p) => p.split(/[\\/]/).pop()),

@@ -156,6 +156,8 @@ test("every static preview and download resolves in the built site", async () =>
     "skin.vtt",
     "photo-take.mp4",
     "photo-worker.js",
+    "photo-heif.js",
+    "libheif.js",
   ])
     assert.ok(refs.has(path), path);
   for (const path of refs) assert.ok((await readFile(new URL(path, root))).length > 0, path);
@@ -220,11 +222,22 @@ test("the photo examples, local pose detector and five-second take ship together
     Array.from(html.matchAll(/data-portrait="([a-z]+)"/g), ([, name]) => name),
     examples,
   );
-  for (const name of examples) assert.ok((await file(name + ".png")).length > 0);
+  for (const name of examples) {
+    assert.ok((await file(name + ".png")).length > 0);
+    const preview = await file(name + "-preview.webp");
+    assert.equal(preview.toString("ascii", 8, 12), "WEBP");
+    assert.ok(preview.length < 32 * 1024);
+  }
   const model = await readFile(new URL("./media/pose-lite.task", import.meta.url));
   assert.ok(model.equals(await file("pose-lite.task")));
   assert.ok((await file("vision_wasm_internal.js")).length > 0);
   assert.equal((await file("vision_wasm_internal.wasm")).readUInt32BE(), 0x0061736d);
+  const decoder = await readFile(
+    new URL("./node_modules/libheif-js/libheif-wasm/libheif-bundle.js", import.meta.url),
+  );
+  assert.ok(decoder.equals(await file("libheif.js")));
+  assert.doesNotMatch(html, /libheif\.js|photo-heif\.js/);
+  assert.match((await file("WEB-LICENSES.txt")).toString(), /libheif-js/);
   const video = await videoInfo(await file("photo-take.mp4"));
   assert.equal(video.frames, 120);
   assert.equal(video.fps, 24);

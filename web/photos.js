@@ -26,6 +26,16 @@ export function bindPhotos(view, state, { recorder, activate, restore, update })
   const sceneLabel = canvas.getAttribute("aria-label");
   const mode = lab.querySelector('[data-mode="solid"]'),
     orbit = lab.querySelector('[data-tool="orbit"]');
+  const viewer = canvas.closest(".viewer");
+  function reveal() {
+    // Wait for the native picker/dialog to finish restoring focus and
+    // for the new toolbar to settle before measuring a sticky viewer.
+    requestAnimationFrame(() => {
+      if (lab.hidden || viewer.classList.contains("expanded")) return;
+      const rect = viewer.getBoundingClientRect();
+      if (rect.top < 0 || rect.bottom > window.innerHeight) viewer.scrollIntoView({ block: "start" });
+    });
+  }
   function linkExample(name) {
     const url = new URL(location.href);
     if (name) url.searchParams.set("photo", name);
@@ -38,12 +48,18 @@ export function bindPhotos(view, state, { recorder, activate, restore, update })
     display(grid.fit, photo.strength);
     $("photoMaskLabel").hidden = !grid.subject;
     $("photoMask").checked = grid.protect;
+    $("photoCoverage").textContent =
+      grid.subject && grid.protect
+        ? "Place both halves over the subject or turn off background protection."
+        : "Move both halves inside the photo.";
     $("photoCoverage").hidden = grid.usable;
     $("applyFit").disabled = !grid.usable;
     for (const button of lab.querySelectorAll('[data-tab]:not([data-tab="align"])'))
       button.disabled = photo.editing && !grid.usable;
   }
+  const graphicsLost = () => view.renderer.getContext().isContextLost();
   const portrait = photoInput((source) => {
+    if (graphicsLost()) throw new Error("Graphics unavailable");
     const photo = new PhotoView(view, source, showFit);
     const previous = view.photo;
     try {
@@ -65,10 +81,10 @@ export function bindPhotos(view, state, { recorder, activate, restore, update })
     $("csv").title = "Download the last 3 seconds of simulated displacement";
     linkExample(source.example);
     showFit();
-    if (matchMedia("(max-width:760px)").matches && scrollY > canvas.offsetHeight)
-      canvas.closest(".viewer").scrollIntoView({ block: "start" });
-  });
+    reveal();
+  }, graphicsLost);
   $("photoSource").hidden = !view.renderer;
+  $("photoUnavailable").hidden = !!view.renderer;
   function remove() {
     portrait.close();
     if (!view.photo) return;
@@ -87,7 +103,10 @@ export function bindPhotos(view, state, { recorder, activate, restore, update })
     linkExample(null);
     restore();
   }
-  $("photoRemove").onclick = remove;
+  $("photoRemove").onclick = () => {
+    remove();
+    reveal();
+  };
   for (const key of keys) {
     $(sliderId(key)).oninput = (e) => {
       const value = e.target.valueAsNumber / units(key),
@@ -115,9 +134,11 @@ export function bindPhotos(view, state, { recorder, activate, restore, update })
     view.home();
   };
   $("applyFit").onclick = () => {
+    if (!view.photo?.grid.usable) return;
     state.tab = "motion";
     update();
     canvas.focus({ preventScroll: true });
+    reveal();
   };
   function reset() {
     const photo = view.photo;
@@ -130,6 +151,8 @@ export function bindPhotos(view, state, { recorder, activate, restore, update })
     const photo = view.photo;
     const editing = !!photo && state.tab === "align";
     const still = !!photo && state.mode === "original";
+    $("photoFitBar").hidden = !editing;
+    lab.toggleAttribute("data-align", editing);
     for (const id of ["shake", "squeeze", "play", "restart", "shakePad"])
       $(id).disabled = editing || still;
     for (const b of lab.querySelectorAll("[data-tool]")) b.disabled = editing || still;
@@ -140,6 +163,7 @@ export function bindPhotos(view, state, { recorder, activate, restore, update })
       view.home();
       photo.editing = editing;
       showFit();
+      if (editing) reveal();
       view.revision++;
     }
     if (editing || still) recorder.stop();
@@ -160,6 +184,7 @@ export function bindPhotos(view, state, { recorder, activate, restore, update })
     remove,
     reset,
     sync,
+    reveal,
     openLinked() {
       const example = new URLSearchParams(location.search).get("photo");
       if (view.renderer && !view.photo && !lab.hidden && examples.includes(example))

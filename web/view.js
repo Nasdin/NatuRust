@@ -93,6 +93,7 @@ export class Viewer {
     if (context) {
       this.renderer = new WebGLRenderer({ canvas: this.canvas, context, alpha: true, antialias: true });
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      this.canvas.addEventListener("webglcontextrestored", () => this.revision++);
     } else {
       this.pointsOnly();
     }

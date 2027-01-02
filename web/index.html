@@ -258,6 +258,19 @@
             </div>
           </div>
           <div id="figureError" class="alert" role="alert" hidden></div>
+          <div id="photoFitBar" hidden>
+            <div class="fit-help">
+              <span>Drag to place. Pull a corner to resize.</span>
+              <label class="toggle" id="photoMaskLabel"
+                >Protect background<input id="photoMask" type="checkbox" checked /><span></span
+              ></label>
+            </div>
+            <p id="photoCoverage" role="status" hidden></p>
+            <div class="photo-actions">
+              <button class="secondary" id="restoreFit">Auto fit</button>
+              <button class="primary" id="applyFit">Apply fit</button>
+            </div>
+          </div>
           <div class="motion-strip">
             <label for="motionTime" id="motionLabel">Satin</label>
             <input type="range" id="motionTime" min="0" max="335" step="1" value="0" />
@@ -265,7 +278,7 @@
           </div>
           <div class="transport">
             <button id="play" class="circle" title="Play or pause (Space)" aria-label="Pause">
-              <svg><use href="#i-pause" /></svg>
+              <svg><use href="#i-pause" /></svg><span id="playText">Play</span>
             </button>
             <button class="icon" id="restart" title="Restart motion" aria-label="Restart motion">
               <svg><use href="#i-reset" /></svg>
@@ -323,6 +336,9 @@
           </button>
         </div>
 
+        <p id="photoUnavailable" role="status" hidden>
+          Photo animation needs WebGL 2. Open this page in Safari or Chrome with graphics enabled.
+        </p>
         <div id="photoSource" hidden>
           <button id="photoChoose" aria-haspopup="dialog">
             <svg><use href="#i-photo" /></svg><span>Upload photo</span>
@@ -368,16 +384,6 @@
           <div class="range-group">
             <label for="photoAngle">Rotation<output id="photoAngleOut" for="photoAngle"></output></label
             ><input id="photoAngle" type="range" min="-90" max="90" step="0.5" />
-          </div>
-          <label class="toggle" id="photoMaskLabel"
-            >Protect background<input id="photoMask" type="checkbox" checked /><span></span
-          ></label>
-          <p id="photoCoverage" role="status" hidden>
-            Place both halves over the subject. If the mask hides the fabric, turn off protection.
-          </p>
-          <div class="photo-actions">
-            <button class="secondary" id="restoreFit">Auto fit</button
-            ><button class="primary" id="applyFit">Apply fit</button>
           </div>
         </div>
         <div class="control-panel" id="motionPanel">
@@ -811,20 +817,27 @@
       </button>
       <h2 id="photoHeading">Animate a photo</h2>
       <p id="photoIntro">
-        Start with a front view showing both shoulders and the waist. Your photo stays in this tab. The
-        first fit downloads a 17 MB pose detector.
+        Show both shoulders and the waist. Your photo stays on this device. The first fit downloads a 17
+        MB detector.
       </p>
+      <div id="photoNotice" role="status" aria-live="polite" hidden></div>
       <div id="photoFields">
         <div id="photoDrop">
-          <label for="photoConsent"
+          <label class="permission" for="photoConsent"
             ><input type="checkbox" id="photoConsent" />This photo shows one clothed adult and I have
             permission to animate it.</label
           >
-          <input id="photoInput" type="file" hidden accept="image/jpeg,image/png,image/webp" disabled />
-          <button class="primary" type="button" id="browsePhoto" disabled>
-            <svg><use href="#i-photo" /></svg>Choose a photo
-          </button>
-          <p>Or drop a JPEG, PNG or WebP here · 16 MB max</p>
+          <label class="primary" id="browsePhoto">
+            <svg aria-hidden="true"><use href="#i-photo" /></svg>Choose a photo
+            <input
+              id="photoInput"
+              type="file"
+              accept="image/*"
+              aria-describedby="photoFormats"
+              disabled
+            />
+          </label>
+          <p id="photoFormats">JPEG, PNG, WebP, HEIC, HEIF or AVIF · 16 MB max</p>
         </div>
         <h3>Try an example</h3>
         <div class="photo-samples">
@@ -833,10 +846,12 @@
           <button data-portrait="silk"><img alt="" />Close-up</button>
         </div>
       </div>
-      <div id="photoNotice" role="status" aria-live="polite" hidden></div>
-      <div class="photo-actions" id="photoFallback" hidden>
-        <button class="secondary" id="retryPhoto">Choose another</button
-        ><button class="primary" id="manualFit">Place by hand</button>
+      <div id="photoFallback" hidden>
+        <button class="secondary" id="retryDetection" hidden>Retry detection</button>
+        <div class="photo-actions">
+          <button class="secondary" id="retryPhoto">Choose another</button>
+          <button class="primary" id="manualFit">Place by hand</button>
+        </div>
       </div>
     </dialog>
     <dialog id="guide" aria-labelledby="guideHeading">

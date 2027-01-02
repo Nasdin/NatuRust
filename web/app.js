@@ -237,6 +237,7 @@ function updateButtons() {
     .querySelector("use")
     .setAttribute("href", running ? "#i-pause" : "#i-play");
   byId("play").setAttribute("aria-label", running ? "Pause" : "Play");
+  byId("playText").textContent = running ? "Pause" : "Play";
   byId("liveText").textContent = viewer.photo?.editing ? "Align" : running ? "Live" : "Paused";
   byId("light").classList.toggle("paused", !running);
   byId("frames").textContent = Number((1 / engine.wasm.interval(state.motion)).toFixed(1)) + " Hz input";
@@ -450,7 +451,10 @@ function expandViewer(expand) {
   previousView = null;
   viewer.cancelHands();
   if (expand) byId("scene").focus({ preventScroll: true });
-  else button.focus({ preventScroll: true });
+  else {
+    button.focus({ preventScroll: true });
+    if (viewer.photo) photos.reveal();
+  }
 }
 
 function photoDefaults(manual) {
@@ -516,6 +520,7 @@ function bindLab() {
         updateButtons();
         // Exercise the real GPU path before giving up the previous texture.
         next.draw(state);
+        if (viewer.renderer.getContext().isContextLost()) throw new Error("Graphics unavailable");
         saved ??= before;
       } catch (error) {
         viewer.photo = previous;
@@ -584,7 +589,8 @@ function bindLab() {
       button.onclick = () => {
         const value = button.dataset[name];
         const next = typeof state[name] === "number" ? Number(value) : value;
-        if (state[name] === next && !(name === "motion" && !state.follow)) return;
+        const resumePhoto = viewer.photo && name === "motion" && state.mode === "original";
+        if (state[name] === next && !resumePhoto && !(name === "motion" && !state.follow)) return;
         const pointsChanged = name === "mode" && (next === "points" || state.mode === "points");
         if (name === "tool" || name === "mode") viewer.cancelHands();
         if (name !== "motion") state[name] = next;
@@ -602,6 +608,7 @@ function bindLab() {
             engine.wasm.glass_pause(false);
           }
           setMotion(next);
+          if (viewer.photo) photos.reveal();
         }
         updateButtons();
       };

@@ -232,7 +232,8 @@ test("jump, squeeze, shake and a strong diagonal drag keep all projected faces o
 test("a photo uses a fixed local example list and accepts bounded stills only", async () => {
   const { checkFile, examples } = await import("../photo-source.js");
   assert.ok(examples.includes("jersey") && !examples.includes("https://untrusted.example"));
-  for (const type of ["image/jpeg", "image/png", "image/webp"]) checkFile({ type, size: 15328 });
+  for (const type of ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/avif"])
+    checkFile({ type, size: 15328 });
   for (const type of ["image/svg+xml", "video/mp4", "image/gif", "text/html", ""])
     assert.throws(() => checkFile({ type, size: 50 }), /JPEG/);
   assert.throws(() => checkFile({ type: "image/png", size: 0 }), /empty/);

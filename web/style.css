@@ -2131,6 +2131,49 @@ dialog p {
 }
 
 /* Motion Lab · local portrait */
+#playText,
+.lab[data-align] .viewer :is(.motion-strip, .transport, #viewMode, .scene-bottom) {
+  display: none;
+}
+.lab[data-align] .viewer .viewport-tools {
+  display: flex;
+}
+.lab[data-align] .viewer #liveText {
+  display: inline;
+}
+#photoFitBar {
+  flex: none;
+  padding: 9px 12px max(10px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+  font-size: 12px;
+}
+#photoFitBar .fit-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+#photoMaskLabel {
+  font-size: 12px;
+  gap: 10px;
+  min-height: 30px;
+}
+#photoCoverage {
+  color: #ffb18e;
+  margin-top: 5px;
+}
+#photoFitBar .photo-actions {
+  margin-top: 7px;
+}
+.lab[data-align] .viewer.expanded {
+  padding-top: env(safe-area-inset-top);
+  overflow-y: auto;
+}
+.lab[data-align] .viewer.expanded .stage {
+  min-height: 150px;
+}
 .lab:not([data-photo]) .photo-only,
 .lab[data-photo]
   :is(
@@ -2226,7 +2269,7 @@ dialog p {
   border-color: var(--ice);
   background: #1b3947;
 }
-#photoDrop label {
+#photoDrop .permission {
   cursor: pointer;
   display: flex;
   gap: 10px;
@@ -2240,8 +2283,31 @@ dialog p {
   flex-shrink: 0;
   accent-color: var(--accent);
 }
-#photoDrop button {
+#browsePhoto {
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
   margin: 16px auto 7px;
+}
+#browsePhoto:has(:disabled) {
+  opacity: 0.5;
+}
+#browsePhoto:focus-within {
+  outline: 2px solid var(--ice);
+  outline-offset: 3px;
+}
+#photoInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+#photoInput:disabled {
+  cursor: not-allowed;
 }
 #photoDrop p {
   margin: 0;
@@ -2282,10 +2348,14 @@ dialog p {
   padding: 10px 6px;
   font-size: 13px;
 }
+#retryDetection {
+  width: 100%;
+  margin-bottom: 10px;
+}
 #photoNotice {
   font-size: 13px;
   color: var(--ice);
-  padding: 12px 0;
+  margin: 0 0 12px;
 }
 #photoNotice[data-error],
 .lab .settings #recordError {
@@ -2312,11 +2382,24 @@ dialog p {
   }
 }
 @media (max-width: 760px) {
-  #photoSource {
+  #photoSource,
+  #photoUnavailable {
     order: -2;
   }
   .lab[data-photo] .settings > .range-group {
     order: 0;
+  }
+}
+@media (max-width: 500px) {
+  .lab[data-photo] #play:enabled {
+    width: 75px;
+    border-radius: 22px;
+    font-size: 12px;
+    font-weight: 750;
+    gap: 4px;
+  }
+  .lab[data-photo] #play:enabled #playText {
+    display: inline;
   }
 }
 @media (max-width: 400px) {

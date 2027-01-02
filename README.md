@@ -98,12 +98,12 @@ Motion Lab starts at **750 mL per side**, **Support → None**, **Softness 1.50*
 
 The browser finds the shoulders, estimates the torso angle and fits a curved mesh. [Watch the mesh and shirt move together](assets/photo.gif) while the face and background stay still. The [sample portrait](web/media/jersey.png) depicts a fictional adult created with OpenAI ImageGen.
 
-1. **Bring a photo.** Choose **Upload photo** or **Replace photo** and confirm permission. Pick a JPEG, PNG or WebP up to 16 MB showing one clothed adult, ideally with both shoulders and the waist visible.
-2. **Check the mesh.** In **Align**, drag the centre, resize a corner or rotate the orange handle. Select **Apply fit**. If detection misses, choose **Place by hand**.
-3. **Make it move.** Switch from **Bounce** to **Rest**, drag one side and release. Try **Shake**, then **Run**. Adjust **Fit → Motion strength** or switch to **Original** for comparison.
+1. **Bring a photo.** Tap **Upload photo** or **Replace photo**, confirm permission and choose a photo of one clothed adult. A front view showing both shoulders and the waist works best. JPEG, PNG, WebP, HEIC, HEIF and AVIF are supported up to 16 MB.
+2. **Check the mesh.** In **Align**, drag the centre, resize a corner or rotate the orange handle. Tap **Apply fit** below the image. If the detector fails to load, tap **Retry detection** to keep the same photo or **Place by hand** to skip detection.
+3. **Make it move.** Tap **Play** if motion starts paused. Switch from **Bounce** to **Rest**, drag one side and release. Try **Shake**, then **Run**. Adjust **Fit → Motion strength** or switch to **Original** for comparison.
 4. **Keep the take.** Select **Photo → Record view · 5 s**. Keep the tab visible. Save the MP4 or WebM before replacing the photo, recording again or leaving the lab.
 
-Your photo stays in the tab. The first fit downloads about 17 MB of detector files. You set the size and softness. A single photo cannot establish cup size or tissue properties. [How the fit works](docs/deformation.md#fitting-one-photo) · [Download the sample MP4](assets/photo-take.mp4)
+Your photo stays in the tab. The first fit downloads about 17 MB of detector files. If your browser can't open a large HEIC, use a JPEG or a HEIC up to 13 MP. You set the size and softness. A single photo cannot establish cup size or tissue properties. [How the fit works](docs/deformation.md#fitting-one-photo) · [Download the sample MP4](assets/photo-take.mp4)
 
 ## One avatar, 11 motions
 

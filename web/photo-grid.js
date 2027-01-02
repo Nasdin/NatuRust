@@ -15,6 +15,7 @@ import {
   Vector4,
 } from "three";
 import { panelTransform, protection, usableFit } from "./photo-fit.js";
+import { releasePhoto } from "./photo-source.js";
 
 // Match film/src/mesh/photo.rs. Rows in the solver run from bottom to top.
 const cols = 49,
@@ -212,6 +213,6 @@ export class PhotoGrid {
       m.material.dispose();
     }
     this.texture.dispose();
-    this.texture.image.close();
+    releasePhoto(this.texture.image);
   }
 }
