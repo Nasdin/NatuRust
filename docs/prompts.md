@@ -1,10 +1,10 @@
 # Four scenes for a motion study
 
-[Open Video Studio](https://nasdin.github.io/NatuRust/#studio) · [Install the local workflows](../comfyui/README.md)
+[Open Video Studio](https://nasdin.github.io/NatuRust-Nedo/#studio) · [Install the local workflows](../comfyui/README.md)
 
 All four portraits depict fictional 35-year-old women created with OpenAI ImageGen. Each source PNG is included in the downloadable project. For a close shot, the hands can leave the frame while the shoulders show the reach. For a wider shot, give the camera a clear view of the hands, the cloth and the whole table edge.
 
-| [Satin close-up](https://nasdin.github.io/NatuRust/?shot=silk&view=split#film) | [Table wipe](https://nasdin.github.io/NatuRust/?shot=table#film) | [Forward lean](https://nasdin.github.io/NatuRust/?shot=ruby#film) | [Terrace turn](https://nasdin.github.io/NatuRust/?shot=terrace#film) |
+| [Satin close-up](https://nasdin.github.io/NatuRust-Nedo/?shot=silk&view=split#film) | [Table wipe](https://nasdin.github.io/NatuRust-Nedo/?shot=table#film) | [Forward lean](https://nasdin.github.io/NatuRust-Nedo/?shot=ruby#film) | [Terrace turn](https://nasdin.github.io/NatuRust-Nedo/?shot=terrace#film) |
 | --- | --- | --- | --- |
 | ![Lin in silver blue](../web/media/silk.png) | ![Mei at the table](../web/media/table.png) | ![Aria in ruby](../web/media/ruby.png) | ![Aria in emerald](../web/media/terrace.png) |
 | Wipe | Wipe | Lean | Turn |

@@ -6,47 +6,47 @@
 </p>
 
 <p align="center">
-  <a href="https://nasdin.github.io/NatuRust/?view=split&amp;motion=satin&amp;volume=750#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/avatar-still.webp"><img src="assets/demos/avatar.webp" width="32%" alt="3D avatar — move between the satin mesh and the dressed character in Motion Lab"></picture></a>
-  <a href="https://nasdin.github.io/NatuRust/?photo=jersey#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/photo-still.webp"><img src="assets/demos/photo.webp" width="32%" alt="One photo — try the fitted mesh on a jersey portrait"></picture></a>
-  <a href="https://nasdin.github.io/NatuRust/?shot=silk&amp;view=split#film"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/film-still.webp"><img src="assets/demos/film.webp" width="32%" alt="AI film — open the LTX-Video close-up with a tracked satin overlay"></picture></a>
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?view=split&amp;motion=satin&amp;volume=750#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/avatar-still.webp"><img src="assets/demos/avatar.webp" width="32%" alt="3D avatar — move between the satin mesh and the dressed character in Motion Lab"></picture></a>
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?photo=jersey#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/photo-still.webp"><img src="assets/demos/photo.webp" width="32%" alt="One photo — try the fitted mesh on a jersey portrait"></picture></a>
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?shot=silk&amp;view=split#film"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/film-still.webp"><img src="assets/demos/film.webp" width="32%" alt="AI film — open the LTX-Video close-up with a tracked satin overlay"></picture></a>
 </p>
 
 <p align="center">
-  <a href="https://nasdin.github.io/NatuRust/?view=split&amp;motion=satin&amp;volume=750#lab"><strong>Motion Lab</strong></a> ·
-  <a href="https://nasdin.github.io/NatuRust/?glass=loop&amp;motion=rest&amp;outfit=top&amp;frame=contact&amp;view=solid#lab"><strong>Glass</strong></a> ·
-  <a href="https://nasdin.github.io/NatuRust/?photo=jersey#lab"><strong>One photo</strong></a> ·
-  <a href="https://nasdin.github.io/NatuRust/?shot=silk&amp;view=split#film"><strong>Live Film</strong></a>
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?view=split&amp;motion=satin&amp;volume=750#lab"><strong>Motion Lab</strong></a> ·
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?glass=loop&amp;motion=rest&amp;outfit=top&amp;frame=contact&amp;view=solid#lab"><strong>Glass</strong></a> ·
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?photo=jersey#lab"><strong>One photo</strong></a> ·
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?shot=silk&amp;view=split#film"><strong>Live Film</strong></a>
 </p>
 
 Pick a scene. The same Rust solver drives all three in your browser, with no install, account or API key.
 
 <p align="center">
-  <a href="https://nasdin.github.io/NatuRust/walkthrough.mp4" title="Watch the 78-second tour">Video tour</a> ·
-  <a href="https://nasdin.github.io/NatuRust/naturust-comfyui.zip" title="Download the ComfyUI kit">ComfyUI kit</a> ·
+  <a href="https://nasdin.github.io/NatuRust-Nedo/walkthrough.mp4" title="Watch the 78-second tour">Video tour</a> ·
+  <a href="https://nasdin.github.io/NatuRust-Nedo/naturust-comfyui.zip" title="Download the ComfyUI kit">ComfyUI kit</a> ·
   <a href="#check-the-motion-against-the-source">Physics</a> ·
   <a href="#try-the-native-port">Rust</a>
 </p>
 
 ## Try it in 30 seconds
 
-**[Grab the mesh](https://nasdin.github.io/NatuRust/?motion=rest&outfit=bra&frame=close&view=split#lab)** and pull one side up. Let go. Press **Squeeze** once, then lower **Fit → Damping** and press it again. How many times does the surface rebound before it settles?
+**[Grab the mesh](https://nasdin.github.io/NatuRust-Nedo/?motion=rest&outfit=bra&frame=close&view=split#lab)** and pull one side up. Let go. Press **Squeeze** once, then lower **Fit → Damping** and press it again. How many times does the surface rebound before it settles?
 
 <p align="center">
-  <a href="https://nasdin.github.io/NatuRust/?motion=rest&amp;outfit=bra&amp;frame=close&amp;view=solid#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/touch-still.webp"><img src="assets/touch.gif" width="49%" alt="Change size, then drag and release a point on the 3D character"></picture></a>
-  <a href="https://nasdin.github.io/NatuRust/?motion=jump&amp;outfit=sports&amp;view=split&amp;map=area#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/motion-map-still.webp"><img src="assets/motion-map.gif" width="48%" alt="Running, jumping and doing a push-up with orange stretch and blue compression on the skin"></picture></a>
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?motion=rest&amp;outfit=bra&amp;frame=close&amp;view=solid#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/touch-still.webp"><img src="assets/touch.gif" width="49%" alt="Change size, then drag and release a point on the 3D character"></picture></a>
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?motion=jump&amp;outfit=sports&amp;view=split&amp;map=area#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/motion-map-still.webp"><img src="assets/motion-map.gif" width="48%" alt="Running, jumping and doing a push-up with orange stretch and blue compression on the skin"></picture></a>
 </p>
 
-**[Catch a landing](https://nasdin.github.io/NatuRust/?motion=jump&view=split&outfit=sports&map=area#lab).** Scrub across touchdown to freeze the pose. Orange shows stretch and blue shows compression. Toggle **Fit → NeDO** to see what the learned correction changes on that frame.
+**[Catch a landing](https://nasdin.github.io/NatuRust-Nedo/?motion=jump&view=split&outfit=sports&map=area#lab).** Scrub across touchdown to freeze the pose. Orange shows stretch and blue shows compression. Toggle **Fit → NeDO** to see what the learned correction changes on that frame.
 
-**[Follow the satin](https://nasdin.github.io/NatuRust/?motion=satin&view=split&volume=750#lab).** Watch the [amber neckline](assets/interactive.gif) as the hand changes direction. Drag the background to see the folds from the side.
+**[Follow the satin](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&view=split&volume=750#lab).** Watch the [amber neckline](assets/interactive.gif) as the hand changes direction. Drag the background to see the folds from the side.
 
-**[Press the glass](https://nasdin.github.io/NatuRust/?glass=1&motion=rest&outfit=top&frame=contact&view=solid#lab).** Hold the pane against the character, slide it to one side and let go. Watch the contact patch flatten and the fabric rebound. Try **Split** to see the same press on the mesh and the finished surface.
+**[Press the glass](https://nasdin.github.io/NatuRust-Nedo/?glass=1&motion=rest&outfit=top&frame=contact&view=solid#lab).** Hold the pane against the character, slide it to one side and let go. Watch the contact patch flatten and the fabric rebound. Try **Split** to see the same press on the mesh and the finished surface.
 
 <p align="center">
-  <a href="https://nasdin.github.io/NatuRust/?glass=loop&amp;motion=rest&amp;outfit=top&amp;frame=contact&amp;view=solid#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/glass-still.webp"><img src="assets/demos/glass.webp" width="508" alt="A clear pane presses the fitted top from the front, then from the left and right. The fabric springs back between presses."></picture></a><br>
-  <a href="https://nasdin.github.io/NatuRust/?glass=loop&amp;motion=rest&amp;outfit=top&amp;frame=contact&amp;view=solid#lab"><strong>Play the loop</strong></a> ·
-  <a href="https://nasdin.github.io/NatuRust/?glass=1&amp;motion=rest&amp;outfit=top&amp;frame=contact&amp;view=split#lab">Move the glass</a> ·
-  <a href="https://nasdin.github.io/NatuRust/glass.mp4">Watch the 5 s MP4</a> ·
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?glass=loop&amp;motion=rest&amp;outfit=top&amp;frame=contact&amp;view=solid#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/glass-still.webp"><img src="assets/demos/glass.webp" width="508" alt="A clear pane presses the fitted top from the front, then from the left and right. The fabric springs back between presses."></picture></a><br>
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?glass=loop&amp;motion=rest&amp;outfit=top&amp;frame=contact&amp;view=solid#lab"><strong>Play the loop</strong></a> ·
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?glass=1&amp;motion=rest&amp;outfit=top&amp;frame=contact&amp;view=split#lab">Move the glass</a> ·
+  <a href="https://nasdin.github.io/NatuRust-Nedo/glass.mp4">Watch the 5 s MP4</a> ·
   <a href="docs/deformation.md#press-a-glass-pane">How contact works</a>
 </p>
 
@@ -59,8 +59,8 @@ Pick a scene. The same Rust solver drives all three in your browser, with no ins
 | Glass | In a 3D view, click **Glass** or focus the viewer and press **G**. Set **Depth** and **Angle**. **Press** holds the pane until **Release**. Shift + arrows slide it in 10 mm steps. |
 | Camera | Shift-drag to pan. Pinch or scroll to zoom up to 4×. Select **Reset camera** or press **Home**. |
 | Keyboard | Focus the viewer. Use **J** to shake, **K** to squeeze, **Space** to pause, arrows to orbit and **+** or **−** to zoom. |
-| Motion map | [Travel](https://nasdin.github.io/NatuRust/?motion=satin&view=split&map=1#lab) shows displacement in mm before skeletal rotation. [Area](https://nasdin.github.io/NatuRust/?motion=jump&view=split&outfit=sports&map=area#lab) shows local stretch and compression up to ±30%. |
-| Wardrobe | Try a satin dress, plunge bra, sports bra, bikini or fitted top. [Mannequin](https://nasdin.github.io/NatuRust/?outfit=form&view=solid&frame=close&motion=rest#lab) shows the clay surface. [Tape](https://nasdin.github.io/NatuRust/?outfit=tape&view=split&frame=close&motion=lean#lab) marks two landmarks without adding support. |
+| Motion map | [Travel](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&view=split&map=1#lab) shows displacement in mm before skeletal rotation. [Area](https://nasdin.github.io/NatuRust-Nedo/?motion=jump&view=split&outfit=sports&map=area#lab) shows local stretch and compression up to ±30%. |
+| Wardrobe | Try a satin dress, plunge bra, sports bra, bikini or fitted top. [Mannequin](https://nasdin.github.io/NatuRust-Nedo/?outfit=form&view=solid&frame=close&motion=rest#lab) shows the clay surface. [Tape](https://nasdin.github.io/NatuRust-Nedo/?outfit=tape&view=split&frame=close&motion=lean#lab) marks two landmarks without adding support. |
 | Plot | Track one point or compare median neckline gaps at the centre (15 samples) and sides (60). **CSV** saves up to three seconds before display corrections. |
 
 Motion Lab opens on **Satin**. The 14-second reach has 336 frames at 24 fps, with 120 solver steps per second. The final four seconds of the [visual reference](https://x.com/YishenBuilds/status/2138623095468589199) play at half speed. The lab plays the whole motion at normal speed.
@@ -71,7 +71,7 @@ Motion Lab, Live Film and the ComfyUI node start at **750 mL per side**, **Suppo
 
 ## Animate one photo
 
-[**Try Jersey**](https://nasdin.github.io/NatuRust/?photo=jersey#lab) · [Lean](https://nasdin.github.io/NatuRust/?photo=table#lab) · [Close-up](https://nasdin.github.io/NatuRust/?photo=silk#lab) · [5 s export](https://nasdin.github.io/NatuRust/photo-take.mp4)
+[**Try Jersey**](https://nasdin.github.io/NatuRust-Nedo/?photo=jersey#lab) · [Lean](https://nasdin.github.io/NatuRust-Nedo/?photo=table#lab) · [Close-up](https://nasdin.github.io/NatuRust-Nedo/?photo=silk#lab) · [5 s export](https://nasdin.github.io/NatuRust-Nedo/photo-take.mp4)
 
 The browser finds the shoulders, estimates the torso angle and fits a curved mesh. [Watch the mesh and shirt move together](assets/photo.gif) while the face and background stay still. The [sample portrait](web/media/jersey.png) depicts a fictional adult created with OpenAI ImageGen.
 
@@ -84,24 +84,24 @@ Your photo stays in the tab. The first fit downloads about 17 MB of detector fil
 
 ## One avatar, 11 motions
 
-[**55-second reel**](https://nasdin.github.io/NatuRust/motions.mp4) · [Captions](assets/motions.vtt) · [Camera setup](docs/film.md#compare-two-cameras)
+[**55-second reel**](https://nasdin.github.io/NatuRust-Nedo/motions.mp4) · [Captions](assets/motions.vtt) · [Camera setup](docs/film.md#compare-two-cameras)
 
-Switch between [Satin](https://nasdin.github.io/NatuRust/?motion=satin&view=solid#lab) and [Wipe](https://nasdin.github.io/NatuRust/?motion=wipe&view=solid#lab) in Close-up. Both start at the same table with the same lens, fitted body and shoulder rig. Watch how a wider reach changes the folds. Your fit, outfit and fabric settings stay with you across all 11 motions.
+Switch between [Satin](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&view=solid#lab) and [Wipe](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&view=solid#lab) in Close-up. Both start at the same table with the same lens, fitted body and shoulder rig. Watch how a wider reach changes the folds. Your fit, outfit and fabric settings stay with you across all 11 motions.
 
-Follow the towel in [Table view](https://nasdin.github.io/NatuRust/?motion=wipe&outfit=top&frame=table&view=solid&fabric=lagoon&orbit=-6#lab), catch both feet off the ground in [Run](https://nasdin.github.io/NatuRust/?motion=run&outfit=sports&frame=full&view=solid&fabric=ruby&orbit=57#lab), then [run in satin](https://nasdin.github.io/NatuRust/?motion=run&outfit=dress&view=split#lab) to see the hem swing over the knees.
+Follow the towel in [Table view](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&outfit=top&frame=table&view=solid&fabric=lagoon&orbit=-6#lab), catch both feet off the ground in [Run](https://nasdin.github.io/NatuRust-Nedo/?motion=run&outfit=sports&frame=full&view=solid&fabric=ruby&orbit=57#lab), then [run in satin](https://nasdin.github.io/NatuRust-Nedo/?motion=run&outfit=dress&view=split#lab) to see the hem swing over the knees.
 
 <details>
 <summary><strong>Explore the lighting, jump to a chapter or download the films</strong></summary>
 
-Pause the [walk](https://nasdin.github.io/NatuRust/?motion=walk&outfit=top&frame=face&view=solid&fabric=lagoon&tab=light&light=window&sweep=1&lightDirection=-69&elevation=22#lab) with **Sweep light** on. Lower **Subsurface scattering** and watch the cheek. Turn **Skin detail** down to see how the highlights change.
+Pause the [walk](https://nasdin.github.io/NatuRust-Nedo/?motion=walk&outfit=top&frame=face&view=solid&fabric=lagoon&tab=light&light=window&sweep=1&lightDirection=-69&elevation=22#lab) with **Sweep light** on. Lower **Subsurface scattering** and watch the cheek. Turn **Skin detail** down to see how the highlights change.
 
 **GIFs** · [Moving light](assets/skin.gif) · [Table wipe](assets/wipe.gif) · [Running stride](assets/stride.gif)
 
 | Film | Jump straight to a scene | Download |
 | --- | --- | --- |
-| [Walkthrough](https://nasdin.github.io/NatuRust/walkthrough.mp4) | [Motion map](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=8.417) · [Record](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=35.167) · [MiniMax inputs](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=50.75) · [Validation](https://nasdin.github.io/NatuRust/walkthrough.mp4#t=65.708) | [MP4](assets/walkthrough.mp4) · [Captions](assets/walkthrough.vtt) |
-| [11 motions](https://nasdin.github.io/NatuRust/motions.mp4) | [Push-up](https://nasdin.github.io/NatuRust/motions.mp4#t=15) · [Bounce](https://nasdin.github.io/NatuRust/motions.mp4#t=20) · [Dance](https://nasdin.github.io/NatuRust/motions.mp4#t=25) · [Satin](https://nasdin.github.io/NatuRust/motions.mp4#t=50) | [MP4](assets/motions.mp4) · [Captions](assets/motions.vtt) |
-| [Lighting study](https://nasdin.github.io/NatuRust/skin.mp4) | [Three lights](https://nasdin.github.io/NatuRust/skin.mp4#t=0) · [Skin detail](https://nasdin.github.io/NatuRust/skin.mp4#t=5) · [Moving fabric](https://nasdin.github.io/NatuRust/skin.mp4#t=10) | [MP4](assets/skin.mp4) · [Captions](assets/skin.vtt) |
+| [Walkthrough](https://nasdin.github.io/NatuRust-Nedo/walkthrough.mp4) | [Motion map](https://nasdin.github.io/NatuRust-Nedo/walkthrough.mp4#t=8.417) · [Record](https://nasdin.github.io/NatuRust-Nedo/walkthrough.mp4#t=35.167) · [MiniMax inputs](https://nasdin.github.io/NatuRust-Nedo/walkthrough.mp4#t=50.75) · [Validation](https://nasdin.github.io/NatuRust-Nedo/walkthrough.mp4#t=65.708) | [MP4](assets/walkthrough.mp4) · [Captions](assets/walkthrough.vtt) |
+| [11 motions](https://nasdin.github.io/NatuRust-Nedo/motions.mp4) | [Push-up](https://nasdin.github.io/NatuRust-Nedo/motions.mp4#t=15) · [Bounce](https://nasdin.github.io/NatuRust-Nedo/motions.mp4#t=20) · [Dance](https://nasdin.github.io/NatuRust-Nedo/motions.mp4#t=25) · [Satin](https://nasdin.github.io/NatuRust-Nedo/motions.mp4#t=50) | [MP4](assets/motions.mp4) · [Captions](assets/motions.vtt) |
+| [Lighting study](https://nasdin.github.io/NatuRust-Nedo/skin.mp4) | [Three lights](https://nasdin.github.io/NatuRust-Nedo/skin.mp4#t=0) · [Skin detail](https://nasdin.github.io/NatuRust-Nedo/skin.mp4#t=5) · [Moving fabric](https://nasdin.github.io/NatuRust-Nedo/skin.mp4#t=10) | [MP4](assets/skin.mp4) · [Captions](assets/skin.vtt) |
 
 [Recreate the nine lighting shots](docs/film.md#compare-lighting) or open **Guide** in Motion Lab for the chapter controls.
 
@@ -109,19 +109,19 @@ Pause the [walk](https://nasdin.github.io/NatuRust/?motion=walk&outfit=top&frame
 
 ## Change the motion in a film
 
-[Open the satin close-up](https://nasdin.github.io/NatuRust/?shot=silk&motion=bounce&view=split#film). Switch **Motion source** between **Bounce** and **Rest**. The face and camera follow the same footage. Watch the centre of the neckline to see what the simulation adds. **Track this film** drives the mesh from the movement of the upper torso.
+[Open the satin close-up](https://nasdin.github.io/NatuRust-Nedo/?shot=silk&motion=bounce&view=split#film). Switch **Motion source** between **Bounce** and **Rest**. The face and camera follow the same footage. Watch the centre of the neckline to see what the simulation adds. **Track this film** drives the mesh from the movement of the upper torso.
 
 <p align="center">
-  <a href="https://nasdin.github.io/NatuRust/?shot=table&amp;view=split#film"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/poses-still.webp"><img src="assets/poses.gif" width="680" alt="Three LTX-Video scenes with simulated motion. A table wipe, a forward lean and a terrace turn."></picture></a>
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?shot=table&amp;view=split#film"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/poses-still.webp"><img src="assets/poses.gif" width="680" alt="Three LTX-Video scenes with simulated motion. A table wipe, a forward lean and a terrace turn."></picture></a>
 </p>
 
 <p align="center">
-  <a href="https://nasdin.github.io/NatuRust/?shot=table&amp;view=split#film">Table wipe</a> ·
-  <a href="https://nasdin.github.io/NatuRust/?shot=ruby&amp;view=split#film">Forward lean</a> ·
-  <a href="https://nasdin.github.io/NatuRust/?shot=terrace&amp;view=split#film">Terrace turn</a>
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?shot=table&amp;view=split#film">Table wipe</a> ·
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?shot=ruby&amp;view=split#film">Forward lean</a> ·
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?shot=terrace&amp;view=split#film">Terrace turn</a>
 </p>
 
-We made these four scenes with LTX-Video and fictional adults. The [close-up grid](assets/silk.gif) follows visible satin by colour. [Get the prompts and seeds](docs/prompts.md) or compare with a [rendered 3D control clip](https://nasdin.github.io/NatuRust/?shot=bounce&view=split#film).
+We made these four scenes with LTX-Video and fictional adults. The [close-up grid](assets/silk.gif) follows visible satin by colour. [Get the prompts and seeds](docs/prompts.md) or compare with a [rendered 3D control clip](https://nasdin.github.io/NatuRust-Nedo/?shot=bounce&view=split#film).
 
 **[Try your own clip](docs/film.md#apply-it-to-a-clip).** Mark the garment, select **Track locally** and export a silent MP4 or point history as CSV. Use one continuous shot. Cuts or obscured shoulders can throw off the tracker.
 
@@ -130,10 +130,10 @@ We made these four scenes with LTX-Video and fictional adults. The [close-up gri
 Capture your pose, lighting, camera moves and gestures without the interface. The recording includes the glass even if you add it halfway through a shot.
 
 1. **Perform the shot.** In Motion Lab, return to **3D avatar** if a photo is open. Choose **Record 5 s for MiniMax** and move the model with the tab visible.
-2. **Watch the take.** [Video Studio](https://nasdin.github.io/NatuRust/#studio) opens your recording. Choose **Render 5 s guide locally**, then **Download** under the preview for a 576 × 768 MP4 at 30 fps.
+2. **Watch the take.** [Video Studio](https://nasdin.github.io/NatuRust-Nedo/#studio) opens your recording. Choose **Render 5 s guide locally**, then **Download** under the preview for a 576 × 768 MP4 at 30 fps.
 3. **Pair it with a portrait.** Choose a portrait and select **Build kit with this pose**. Unzip the project, follow the [ComfyUI setup](comfyui/README.md) and open workflow **03**. [Bring the result back to Live Film](docs/film.md#apply-it-to-a-clip).
 
-**Start without model weights.** [Download the starter kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip) and run [workflow 01](comfyui/README.md#run-the-included-example) on the supplied clip. For generation, **02** uses LTX-Video and **04** creates a new portrait with H3 Image. Those models download separately.
+**Start without model weights.** [Download the starter kit](https://nasdin.github.io/NatuRust-Nedo/naturust-comfyui.zip) and run [workflow 01](comfyui/README.md#run-the-included-example) on the supplied clip. For generation, **02** uses LTX-Video and **04** creates a new portrait with H3 Image. Those models download separately.
 
 ### MiniMax H3 on your GPU
 
@@ -150,7 +150,7 @@ Workflow **03** uses `input/motion-24.mp4` from the custom kit. The browser rend
 <details>
 <summary><strong>Hardware, timing and optional cloud generation</strong></summary>
 
-The original close-up took 94.6 seconds on an RTX 4070 Ti with 12 GB of VRAM at 576 × 864 and four Turbo steps. That test used the [original wipe guide](https://github.com/Nasdin/NatuRust/blob/213c807a13aca255dba3aa597996f1c170c7f6b2/assets/silk-guide-24.mp4). The kit now includes fresh recordings.
+The original close-up took 94.6 seconds on an RTX 4070 Ti with 12 GB of VRAM at 576 × 864 and four Turbo steps. That test used the [original wipe guide](https://github.com/Nasdin/NatuRust-Nedo/blob/213c807a13aca255dba3aa597996f1c170c7f6b2/assets/silk-guide-24.mp4). The kit now includes fresh recordings.
 
 **MiniMax Cloud** is optional and paid. Submitting sends the selected portrait, guide and scene direction to MiniMax using your own API key. The browser clears the key field when you leave Video Studio.
 
@@ -162,9 +162,9 @@ The original close-up took 94.6 seconds on an RTX 4070 Ti with 12 GB of VRAM at 
 
 **Does the port match Python?** Rust and NatuPy produced 216 byte-identical CSVs across 42,048 frames. Both native Rust and WebAssembly matched 16,416 reference coordinates within 0.000001 mm.
 
-**Where does the prediction miss?** [Scrub the unseen run to 0.204 s](https://nasdin.github.io/NatuRust/?case=run_unseen&volume=400&support=none#validation). At point **N3**, Rust predicts 7.21 mm below rest while the finite element reference puts it 8.19 mm above. That’s the biggest vertical gap for this point in the run.
+**Where does the prediction miss?** [Scrub the unseen run to 0.204 s](https://nasdin.github.io/NatuRust-Nedo/?case=run_unseen&volume=400&support=none#validation). At point **N3**, Rust predicts 7.21 mm below rest while the finite element reference puts it 8.19 mm above. That’s the biggest vertical gap for this point in the run.
 
-[![Vertical displacement of N3. The solid orange Rust trace and dashed cyan reference differ by 15.40 mm at 0.204 seconds.](assets/demos/unseen-run.png)](https://nasdin.github.io/NatuRust/?case=run_unseen&volume=400&support=none#validation)
+[![Vertical displacement of N3. The solid orange Rust trace and dashed cyan reference differ by 15.40 mm at 0.204 seconds.](assets/demos/unseen-run.png)](https://nasdin.github.io/NatuRust-Nedo/?case=run_unseen&volume=400&support=none#validation)
 
 Over the full lap, vertical travel is **61.08 mm** in Rust and **57.37 mm** in the reference. The root-mean-square error across all 57 coordinates is 2.891 mm.
 
@@ -182,8 +182,8 @@ The study simulated one body and supplied no measured human trajectories. Six of
 The workspace selects [Rust 1.101.0](https://doc.rust-lang.org/stable/releases.html#version-11010-2026-12-24) through rustup. The 36 fitted coefficient sets compile into the binary. The library runs without Python, a graphics device or a network connection.
 
 ```sh
-git clone https://github.com/Nasdin/NatuRust.git
-cd NatuRust
+git clone https://github.com/Nasdin/NatuRust-Nedo.git
+cd NatuRust-Nedo
 cargo run --locked --release -- validation/run_unseen.csv --volume 400 --condition none --adult -o motion.csv
 cargo run --locked --example character
 ```

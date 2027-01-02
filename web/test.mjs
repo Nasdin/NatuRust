@@ -574,7 +574,7 @@ test("film presets match the exact 3D guide samples and do not depend on seek or
 
 test("public film links replay an example, motion and comparison without local file names", async () => {
   const { filmOptions, filmUrl, defaultClip } = await import("./shots.js");
-  const url = "https://nasdin.github.io/NatuRust/?v=215#film";
+  const url = "https://nasdin.github.io/NatuRust-Nedo/?v=215#film";
   const link = new URL(filmUrl(url, "ruby", 1, "mesh"));
   assert.equal(link.searchParams.get("motion"), "bounce");
   assert.equal(link.hash, "#film");

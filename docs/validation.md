@@ -4,7 +4,7 @@ NatuRust uses the coefficients and reference data from [NatuPy 0.1.0](https://gi
 
 ## Interactive replay
 
-[Open the browser comparison](https://nasdin.github.io/NatuRust/#validation). Choose an input, size and support, then select a point on the diagram or use the menu. The orange dots and trace show Rust. The cyan rings and trace show the source simulation. Drag the graph to pause and scrub. The source data download only when this view opens.
+[Open the browser comparison](https://nasdin.github.io/NatuRust-Nedo/#validation). Choose an input, size and support, then select a point on the diagram or use the menu. The orange dots and trace show Rust. The cyan rings and trace show the source simulation. Drag the graph to pause and scrub. The source data download only when this view opens.
 
 The browser runs the WebAssembly solver with unit softness and damping, using [the native example’s protocol](../examples/validate.rs). For a run it ramps from gravity over half a lap and scores lap four. For dance it scores the 330 samples at or after 0.12 s. Travel and zero-lag Pearson correlation follow the selected point and axis. RMSE pools the squared coordinate errors across all 19 left-side points, all three axes and every scored frame before taking the square root. The CSV contains time and 57 paired displacement columns in millimetres. The browser tests recompute all 52 sets of scores against the native table to 0.001 mm.
 
@@ -43,7 +43,7 @@ The [shoulder test](../web/test/deform.test.mjs) examines 10,833 triangles acros
 | Satin | 336 | 158.09 | 56.46 | 159 |
 | Run | 111 | 64.86 | 21.39 | 95 |
 
-The comparison uses the [previous skin binding](https://github.com/Nasdin/NatuRust/tree/be81c46a20fd393aa965436a919f67404bf71b4d/web) and the same motion input. These thresholds catch large local distortions that a landmark test can miss. They allow some folding at the armpit. They do not detect every intersection or estimate a human tissue property.
+The comparison uses the [previous skin binding](https://github.com/Nasdin/NatuRust-Nedo/tree/be81c46a20fd393aa965436a919f67404bf71b4d/web) and the same motion input. These thresholds catch large local distortions that a landmark test can miss. They allow some folding at the armpit. They do not detect every intersection or estimate a human tissue property.
 
 ## Checks across all 11 presets
 
@@ -71,7 +71,7 @@ The [diffusion pass](../web/diffusion.js) spreads diffuse illumination farther i
 
 The [skin tests](../web/test/skin.test.mjs) check continuity at tile boundaries, filtering of fine surface variation and conservation of a uniform light field. The [lighting tests](../web/test/lighting.test.mjs) check the focus distance, render-target limits, a complete light sweep, interpolation of recorded settings and restoration of renderer state. Where floating-point targets or 4× multisampling are unavailable, the camera can use an 8-bit target or a single sample. The composition target is capped at 2,457,600 pixels. The motion and picking buffers keep their original resolution.
 
-To check the separation visually, open [Walk with its area map](https://nasdin.github.io/NatuRust/?motion=walk&outfit=top&orbit=-17&view=split&frame=face&fabric=lagoon&tab=light&map=area#lab), pause and compare the same frame. Set scattering to zero, restore it, then try zero skin detail, camera finish off and −1 EV separately. In a 1680 × 892 browser capture at sample 32, all four changes affected the shaded panel. The left panel stayed pixel-identical. **Reset lighting** reproduced the original frame on both sides. Different graphics hardware may round pixel values differently.
+To check the separation visually, open [Walk with its area map](https://nasdin.github.io/NatuRust-Nedo/?motion=walk&outfit=top&orbit=-17&view=split&frame=face&fabric=lagoon&tab=light&map=area#lab), pause and compare the same frame. Set scattering to zero, restore it, then try zero skin detail, camera finish off and −1 EV separately. In a 1680 × 892 browser capture at sample 32, all four changes affected the shaded panel. The left panel stayed pixel-identical. **Reset lighting** reproduced the original frame on both sides. Different graphics hardware may round pixel values differently.
 
 ## Interpreting the results
 

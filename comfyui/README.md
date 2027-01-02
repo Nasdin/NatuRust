@@ -1,6 +1,6 @@
 # NatuRust for ComfyUI
 
-[Download the ComfyUI kit](https://nasdin.github.io/NatuRust/naturust-comfyui.zip) · [Try it in a browser](https://nasdin.github.io/NatuRust/#film)
+[Download the ComfyUI kit](https://nasdin.github.io/NatuRust-Nedo/naturust-comfyui.zip) · [Try it in a browser](https://nasdin.github.io/NatuRust-Nedo/#film)
 
 ## Which workflow do I need?
 
@@ -40,7 +40,7 @@ Restart ComfyUI, load workflow 02 and choose **ruby.png**. Set a consistent scen
 
 Workflows **02b** and **02c** render at 512 × 768 with the same 121-to-120 frame trim. A masked end image guides the background while the subject moves. The example seeds are 42 and 873, respectively. These are the public films. The MP4 guide is an input to H3 only. LTX-Video gets its movement from text and image conditioning.
 
-[Scene prompts, settings and source portraits](https://github.com/Nasdin/NatuRust/blob/main/docs/prompts.md) · [Try the comparison viewer](https://nasdin.github.io/NatuRust/?shot=silk&view=split#film)
+[Scene prompts, settings and source portraits](https://github.com/Nasdin/NatuRust-Nedo/blob/main/docs/prompts.md) · [Try the comparison viewer](https://nasdin.github.io/NatuRust-Nedo/?shot=silk&view=split#film)
 
 ## Tracking a new render
 
@@ -67,11 +67,11 @@ For instance, our local **03d** output aligned at (0.535, 0.85) and 645 mm. We u
 
 This path uses ComfyUI’s built-in [MiniMax H3 nodes](https://docs.comfy.org/tutorials/video/minimax/minimax-h3). It runs on your machine without an API key. The browser makes the guide and packages your shot. Your local installation runs the video model.
 
-Review the [H3 video license](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) and [H3 Image terms](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image) before downloading weights. The video license, sections I and V, excludes the EU, UK, Republic of Korea and US, including use, distribution and display of outputs there. Keep generated clips in permitted territories, label them as AI-generated and check commercial terms separately. The kit contains no MiniMax weights, inference code or model outputs. [Report an issue](https://github.com/Nasdin/NatuRust/issues).
+Review the [H3 video license](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) and [H3 Image terms](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image) before downloading weights. The video license, sections I and V, excludes the EU, UK, Republic of Korea and US, including use, distribution and display of outputs there. Keep generated clips in permitted territories, label them as AI-generated and check commercial terms separately. The kit contains no MiniMax weights, inference code or model outputs. [Report an issue](https://github.com/Nasdin/NatuRust-Nedo/issues).
 
 ### Make a five-second video from a portrait
 
-1. Open [Motion Lab](https://nasdin.github.io/NatuRust/?motion=wipe&frame=table&view=split#lab), set the camera and choose **Record 5 s for MiniMax**. Move the model, press a point, or change pose. After five seconds [Video Studio](https://nasdin.github.io/NatuRust/#studio) opens the clean guide. Pick a portrait and click **Build kit with this pose**. For a ready-made guide, open Video Studio directly and choose a preset. Both paths run locally and produce a ZIP with a `SHOT.md` summary.
+1. Open [Motion Lab](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&frame=table&view=split#lab), set the camera and choose **Record 5 s for MiniMax**. Move the model, press a point, or change pose. After five seconds [Video Studio](https://nasdin.github.io/NatuRust-Nedo/#studio) opens the clean guide. Pick a portrait and click **Build kit with this pose**. For a ready-made guide, open Video Studio directly and choose a preset. Both paths run locally and produce a ZIP with a `SHOT.md` summary.
 2. Unzip and copy the files under `input/` into ComfyUI’s input folder. Load `workflows/03-minimax-h3-reference.json`. Update ComfyUI if it cannot find **MiniMax H3 Reference to Video**. The graph uses only core nodes.
 3. Put the following files in the matching folders under `ComfyUI/models/`. Download from [Comfy-Org’s H3 repository](https://huggingface.co/Comfy-Org/MiniMax-H3/tree/main). The five files total about 37 GB. Allow extra space for ComfyUI, caches and video output.
 
@@ -85,7 +85,7 @@ Review the [H3 video license](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/m
 
 4. Refresh the model list and check the portrait and guide previews. The prompt uses `<Picture 1>` for the subject and `<Video 1>` for movement. The guide is sampled at 24 fps. Four extra hold frames bring 120 frames to 124, the required 17k + 5 shape.
 5. Run the graph. The Turbo LoRA pairs with **4 steps** and **res_multistep**. The graph decodes the picture stream, keeps the first 120 frames and saves a silent five-second MP4 under `output/NatuRust`. If you bypass the LoRA, also change the scheduler to 20 steps.
-6. Review the model’s interpretation. To add a calibrated layer, open the clip in [Live Film](https://nasdin.github.io/NatuRust/#film) or workflow 01. Start with low motion, view the mesh and adjust the centre. A video model can already add secondary motion. Avoid doubling it.
+6. Review the model’s interpretation. To add a calibrated layer, open the clip in [Live Film](https://nasdin.github.io/NatuRust-Nedo/#film) or workflow 01. Start with low motion, view the mesh and adjust the centre. A video model can already add secondary motion. Avoid doubling it.
 
 ### Fixed H3 examples
 
@@ -103,7 +103,7 @@ We ran the original graphs in ComfyUI 0.50.0 on a GeForce RTX 4070 Ti with 12 GB
 | 03c | Table | `lean-guide-24.mp4` | 0 | 576 × 864 | 94.6 s |
 | 03d | Silk | `silk-guide-24.mp4` | 0 | 576 × 864 | 94.6 s |
 
-To repeat the timed runs, use the [original graphs](https://github.com/Nasdin/NatuRust/tree/213c807a13aca255dba3aa597996f1c170c7f6b2/comfyui/workflows) and download the [lean guide](https://github.com/Nasdin/NatuRust/blob/213c807a13aca255dba3aa597996f1c170c7f6b2/assets/lean-guide-24.mp4) for 03b and 03c or the [close-up guide](https://github.com/Nasdin/NatuRust/blob/213c807a13aca255dba3aa597996f1c170c7f6b2/assets/silk-guide-24.mp4) for 03d. Place the MP4 in a separate copy of the kit’s `input` folder so you can keep both sets of recordings.
+To repeat the timed runs, use the [original graphs](https://github.com/Nasdin/NatuRust-Nedo/tree/213c807a13aca255dba3aa597996f1c170c7f6b2/comfyui/workflows) and download the [lean guide](https://github.com/Nasdin/NatuRust-Nedo/blob/213c807a13aca255dba3aa597996f1c170c7f6b2/assets/lean-guide-24.mp4) for 03b and 03c or the [close-up guide](https://github.com/Nasdin/NatuRust-Nedo/blob/213c807a13aca255dba3aa597996f1c170c7f6b2/assets/silk-guide-24.mp4) for 03d. Place the MP4 in a separate copy of the kit’s `input` folder so you can keep both sets of recordings.
 
 This is the launch command for the tested Python environment on Windows. Run it inside the ComfyUI folder after installing ComfyUI and its dependencies. The optional flags make use of fast local storage and reserve GPU headroom. The server listens only on your machine.
 
@@ -123,4 +123,4 @@ The four included portraits let you skip this download. For an original characte
 | `text_encoders` | [qwen3vl_32b_minimax_h3_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/tree/main/text_encoders) |
 | `vae` | [minimax_h3_image_vae_fp16.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/tree/main/vae) |
 
-Run it, inspect the saved PNG, then select that image in workflow 03. This is a direct prompt graph. It omits the optional automatic prompt-expansion model. See the [portrait prompts and scene notes](https://github.com/Nasdin/NatuRust/blob/main/docs/prompts.md).
+Run it, inspect the saved PNG, then select that image in workflow 03. This is a direct prompt graph. It omits the optional automatic prompt-expansion model. See the [portrait prompts and scene notes](https://github.com/Nasdin/NatuRust-Nedo/blob/main/docs/prompts.md).

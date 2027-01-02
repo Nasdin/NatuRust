@@ -1,6 +1,6 @@
 # From skeleton to satin
 
-[Inspect the reach](https://nasdin.github.io/NatuRust/?motion=satin&view=split&map=1#lab) · [Inspect a run](https://nasdin.github.io/NatuRust/?motion=run&outfit=sports&view=split&map=area#lab) · [Compare against the source simulations](validation.md)
+[Inspect the reach](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&view=split&map=1#lab) · [Inspect a run](https://nasdin.github.io/NatuRust-Nedo/?motion=run&outfit=sports&view=split&map=area#lab) · [Compare against the source simulations](validation.md)
 
 The shoulder, the soft surface and the hanging edge can reach their turning points at different times. To see the difference, pause **Satin** near two seconds. Open **Fit** and enable **Motion map**. Drag the background to inspect the same instant from the side. Switch **NeDO** off and on to isolate the learned correction. Then press **Shake** while the pose is held. Release and watch the motion settle.
 
@@ -14,7 +14,7 @@ The graph and CSV sample the Rust motion controls and trim before display correc
 
 ## Press a glass pane
 
-[Move the pane](https://nasdin.github.io/NatuRust/?glass=1&motion=rest&outfit=top&frame=contact&view=split#lab) · [Play the five-second loop](https://nasdin.github.io/NatuRust/?glass=loop&motion=rest&outfit=top&frame=contact&view=solid#lab) · [Watch the exported guide](https://nasdin.github.io/NatuRust/glass.mp4)
+[Move the pane](https://nasdin.github.io/NatuRust-Nedo/?glass=1&motion=rest&outfit=top&frame=contact&view=split#lab) · [Play the five-second loop](https://nasdin.github.io/NatuRust-Nedo/?glass=loop&motion=rest&outfit=top&frame=contact&view=solid#lab) · [Watch the exported guide](https://nasdin.github.io/NatuRust-Nedo/glass.mp4)
 
 1. Choose **Glass** in Solid, Mesh or Split. In **Touch**, hold the pane to press and drag to slide. Let go to return to the selected depth. A two-finger pinch cancels the grab and zooms the camera.
 2. Use **Press** for steady contact. Set **Angle** anywhere from −90° to +90° and drag the background to orbit. When the pane is edge-on, drag across its thickness to vary pressure. Focus the viewer and use Shift + arrows to slide it in 10 mm steps.
@@ -28,7 +28,7 @@ The [regression tests](../web/test/glass.test.mjs) check release across all ten 
 
 ## Fitting one photo
 
-Open [Jersey](https://nasdin.github.io/NatuRust/?photo=jersey#lab), choose **Rest** and let the graph settle. Compare **Original** with **Photo**. A settled surface samples the original texture at its original coordinates. Press one side in **Split** to see the same correction on the mesh and on the shirt.
+Open [Jersey](https://nasdin.github.io/NatuRust-Nedo/?photo=jersey#lab), choose **Rest** and let the graph settle. Compare **Original** with **Photo**. A settled surface samples the original texture at its original coordinates. Press one side in **Split** to see the same correction on the mesh and on the shirt.
 
 1. **Locate the torso.** The [worker](../web/photo-worker.js) runs a local pose detector on a copy with a 768 px long edge. The application uses shoulder, arm, hand and hip landmarks and a person mask. It discards the detector after one inference. The display texture can be up to 2,560 px on its long edge.
 2. **Fit a local frame.** The [placement code](../web/photo-fit.js) computes the shoulder midpoint, span and roll in source pixels. For an upright frontal pose with shoulder span *s*, the initial centre lies 0.397 × *s* below the midpoint. Its width is 1.02 × *s* and its height is 0.78 × *s*. These are adjustable starting proportions. Estimated yaw compensates for the shorter projected shoulder line. Pitch and hip position shift the centre during a lean.

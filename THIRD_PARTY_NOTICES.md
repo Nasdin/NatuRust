@@ -49,7 +49,7 @@ The original model, data, motion examples, validation tables and point map are a
 
 ## Browser distribution
 
-The site serves its own copy of [Three.js](https://github.com/mrdoob/three.js) and [fflate](https://github.com/101arrowz/fflate) under MIT, plus Manrope and IBM Plex Mono from [Fontsource](https://fontsource.org/) under the SIL Open Font License. [Mediabunny 1.66.8](https://www.npmjs.com/package/mediabunny/v/1.66.8) is bundled from the unmodified [MPL 2.0 source package](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz). Exact versions and integrity values are in the web package lockfile. The [complete web dependency license texts](https://nasdin.github.io/NatuRust/WEB-LICENSES.txt) accompany the site.
+The site serves its own copy of [Three.js](https://github.com/mrdoob/three.js) and [fflate](https://github.com/101arrowz/fflate) under MIT, plus Manrope and IBM Plex Mono from [Fontsource](https://fontsource.org/) under the SIL Open Font License. [Mediabunny 1.66.8](https://www.npmjs.com/package/mediabunny/v/1.66.8) is bundled from the unmodified [MPL 2.0 source package](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz). Exact versions and integrity values are in the web package lockfile. The [complete web dependency license texts](https://nasdin.github.io/NatuRust-Nedo/WEB-LICENSES.txt) accompany the site.
 
 ## Local photo fitting
 
@@ -63,4 +63,4 @@ The head, limbs, skeleton, walk and run cycles derive from [Woman Base Mesh by G
 
 The portraits are original, AI-generated depictions of fictional adults made with OpenAI ImageGen. The Jersey GIF and MP4 were recorded in Motion Lab from a single generated portrait of a 35-year-old woman. The four AI video examples in Live Film use Lightricks [LTX-Video](https://huggingface.co/Lightricks/LTX-Video) under the [LTXV Open Weights License 0.X](https://huggingface.co/Lightricks/LTX-Video/blob/main/LTX-Video-Open-Weights-License-0.X.txt). Motion guides and mesh overlays are rendered by NatuRust.
 
-ComfyUI, MiniMax H3, MiniMax H3 Image, LTX-Video, text encoders and model adapters are separate downloads. Their terms apply independently. The site and kit do not distribute generative model weights or MiniMax H3 outputs. See the [workflow notes](https://github.com/Nasdin/NatuRust/blob/main/comfyui/README.md).
+ComfyUI, MiniMax H3, MiniMax H3 Image, LTX-Video, text encoders and model adapters are separate downloads. Their terms apply independently. The site and kit do not distribute generative model weights or MiniMax H3 outputs. See the [workflow notes](https://github.com/Nasdin/NatuRust-Nedo/blob/main/comfyui/README.md).
