@@ -21,7 +21,9 @@ const graph = JSON.parse(await read("comfyui/" + graphFile));
 test("the Wipe ZIP is the real lab take with an importable graph and matching portrait", async () => {
   const files = unzipSync(await read("dist/motion-example.zip"));
   assert.deepEqual(JSON.parse(strFromU8(files[graphFile])), graph);
-  assert.equal(Object.keys(files).length, 4);
+  assert.equal(Object.keys(files).length, 5);
+  assert.ok((await read("comfyui/get_models.py")).equals(files["get_models.py"]));
+  assert.ok(!("run.py" in files));
   for (const [type, source] of [
     ["LoadImage", "web/media/table.png"],
     ["LoadVideo", "assets/demos/naturust-mesh.mp4"],
@@ -32,6 +34,7 @@ test("the Wipe ZIP is the real lab take with an importable graph and matching po
   const instructions = strFromU8(files["README.txt"]);
   const models = graph.nodes.flatMap((n) => n.properties.models ?? []);
   assert.equal(models.length, 5);
+  assert.match(instructions, /get_models\.py "MODELS" --download/);
   assert.doesNotMatch(instructions, /undefined|refine\/|--hd/);
   for (const model of models) {
     assert.ok(instructions.includes("models/" + model.directory + "/" + model.name));
@@ -377,6 +380,8 @@ test("the 226-frame starter and personal ZIPs have equivalent editor and API gra
   );
   assert.ok((await read("web/media/counter.png")).equals(starter["input/naturust-counter-satin.png"]));
   assert.ok((await read("comfyui/run.py")).equals(starter["run.py"]));
+  assert.ok((await read("comfyui/get_models.py")).equals(starter["get_models.py"]));
+  assert.match(strFromU8(starter["README.txt"]), /Add --hd to both/);
   assert.match(strFromU8(starter["README.txt"]), /python run\.py --run/);
   const demo = packTake(new Uint8Array([1, 2]), new Uint8Array([3]), "user.webm", "jersey", 226);
   const personal = checkLongGraph(
@@ -402,6 +407,8 @@ test("the Wan starter is the browser export with the same inputs in both graphs"
   assert.deepEqual(workflow, JSON.parse(await read("comfyui/counter-wan.json")));
   assert.deepEqual(api, JSON.parse(await read("comfyui/counter-wan.api.json")));
   assert.ok((await read("comfyui/run.py")).equals(starter["run.py"]));
+  assert.ok((await read("comfyui/get_models.py")).equals(starter["get_models.py"]));
+  assert.doesNotMatch(strFromU8(starter["README.txt"]), /--hd/);
   assert.equal(weights.length, 3);
   for (const [key, field, original] of [
     [7, "image", "web/media/counter.png"],
@@ -433,8 +440,10 @@ test("the Wan starter is the browser export with the same inputs in both graphs"
 test("a personal Wan kit uses the new clip and a matching portrait, with no Counter instructions", async () => {
   const outline = Uint8Array.of(1, 2, 3),
     portrait = Uint8Array.of(4, 5);
-  const zip = await packWan(outline, portrait, "webm", "jersey", "runner");
+  const zip = await packWan(outline, portrait, "webm", "jersey", { runner: "runner", models: "helper" });
   const files = unzipSync(new Uint8Array(await zip.arrayBuffer()));
+  assert.equal(strFromU8(files["run.py"]), "runner");
+  assert.equal(strFromU8(files["get_models.py"]), "helper");
   const { api, nodes } = checkPair(files, "motion-wan.json", "api/motion-wan.api.json", 18, 23);
   assert.equal(api[8].inputs.file, "naturust-outline-039058c6f2c0cb492c53.webm");
   assert.deepEqual(files["input/" + api[8].inputs.file], outline);

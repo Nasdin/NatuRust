@@ -32,7 +32,7 @@ jobs:
           fi
           ffmpeg -version
           ffprobe -version
-          python3 -m unittest comfyui.test_run tools.test_compare_counter
+          python3 -m unittest comfyui.test_run comfyui.test_get_models tools.test_compare_counter
       - name: Check code and examples
         env:
           NATURUST_REQUIRE_FFMPEG: "1"

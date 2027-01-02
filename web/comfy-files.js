@@ -3,7 +3,7 @@ import { strToU8, zipSync } from "fflate";
 import { asset } from "./assets.js";
 import { tableMotion } from "./path.js";
 
-export const localRunner = typeof __MOTION_RUNNER__ === "string" ? __MOTION_RUNNER__ : null;
+export const localScripts = typeof __MOTION_SCRIPTS__ === "object" ? __MOTION_SCRIPTS__ : {};
 export const json = (value) => strToU8(JSON.stringify(value, null, 2));
 export const modelInfo = (m) =>
   "  models/" + m.directory + "/" + m.name + "\n  " + m.url + "\n  SHA-256 " + m.hash;
@@ -23,7 +23,20 @@ export async function examplePortrait(motion, signal) {
   return { sample, portrait };
 }
 
-export function archive(files) {
+export function archive(files, instructions, { models, runner }) {
+  if (models) {
+    files["get_models.py"] = strToU8(models);
+    const hd = files["refine/motion-h3-refine.json"];
+    instructions += `
+Optional model setup (Python 3.10+ and curl). Review the model terms first.
+Replace MODELS with the path to your existing ComfyUI/models folder.
+  python get_models.py "MODELS"             Check files and disk space offline.
+  python get_models.py "MODELS" --download  Fetch and verify missing weights.
+${hd ? "Add --hd to both commands for the second pass.\n" : ""}Repeat an interrupted download to resume. Refresh the model list in ComfyUI.
+`;
+  }
+  files["README.txt"] = strToU8(instructions);
+  if (runner) files["run.py"] = strToU8(runner);
   const bytes = zipSync(files, { level: 0, mtime: new Date(2000, 0, 1) });
   return new Blob([bytes], { type: "application/zip" });
 }

@@ -1,11 +1,10 @@
-import { strToU8 } from "fflate";
 import workflow from "../comfyui/counter-wan.json" with { type: "json" };
 import template from "../comfyui/counter-wan.api.json" with { type: "json" };
-import { archive, examplePortrait, json, localRunner, modelInfo, pictureName } from "./comfy-files.js";
+import { archive, examplePortrait, json, localScripts, modelInfo, pictureName } from "./comfy-files.js";
 
 // Derive the name from the recording so a second take in ComfyUI's input
 // folder cannot silently reuse the first. The site ships a real browser take.
-export async function packWan(control, portrait, ext, sample, runner = localRunner) {
+export async function packWan(control, portrait, ext, sample, scripts = localScripts) {
   if (ext !== "mp4" && ext !== "webm") throw new Error("Unsupported outline video");
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", control));
   const hash = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -57,14 +56,12 @@ https://github.com/Nasdin/NatuRust-Nedo/blob/main/comfyui/wan.md
 ${weights.map(modelInfo).join("\n")}
 `;
   const files = {
-    "README.txt": strToU8(instructions),
     "motion-wan.json": json(graph),
     "api/motion-wan.api.json": json(api),
     ["input/" + filename]: control,
     ["input/" + picture]: portrait,
   };
-  if (runner) files["run.py"] = strToU8(runner);
-  return archive(files);
+  return archive(files, instructions, scripts);
 }
 
 export async function wanBundle(engine, blob, motion, signal, progress) {

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { examples } from "./photo-source.js";
 import { packTake } from "./motion-bundle.js";
 import { packWan } from "./wan-bundle.js";
-import { longFrames } from "./take.js";
+import { longFrames, shortFrames } from "./take.js";
 import { zipSync, unzipSync } from "fflate";
 import { build } from "esbuild";
 
@@ -120,11 +120,14 @@ await build({
   target: "es2022",
   legalComments: "inline",
 });
-// Inline the optional offline runner in the on-demand ZIP module only.
-const localRunner = await readFile("../comfyui/run.py", "utf8");
+// Include the Python tools only in the on-demand ZIP module.
+const localScripts = {
+  runner: await readFile("../comfyui/run.py", "utf8"),
+  models: await readFile("../comfyui/get_models.py", "utf8"),
+};
 const result = await build({
   metafile: true,
-  define: { __MOTION_RUNNER__: JSON.stringify(localRunner) },
+  define: { __MOTION_SCRIPTS__: JSON.stringify(localScripts) },
   entryPoints: ["app.js", "style.css"],
   outdir: out,
   minify: true,
@@ -175,6 +178,8 @@ const starter = packTake(
   await readFile("media/table.png"),
   "naturust-mesh.mp4",
   "table",
+  shortFrames,
+  localScripts,
 );
 await writeFile(join(out, "motion-example.zip"), new Uint8Array(await starter.arrayBuffer()));
 const counter = packTake(
@@ -183,7 +188,7 @@ const counter = packTake(
   "naturust-counter-satin.mp4",
   "counter",
   longFrames,
-  localRunner,
+  localScripts,
 );
 await writeFile(join(out, "counter-example.zip"), new Uint8Array(await counter.arrayBuffer()));
 const outlines = await packWan(
@@ -191,7 +196,7 @@ const outlines = await packWan(
   await readFile("media/counter.png"),
   "mp4",
   "counter",
-  localRunner,
+  localScripts,
 );
 await writeFile(join(out, "counter-wan.zip"), new Uint8Array(await outlines.arrayBuffer()));
 

@@ -1,18 +1,24 @@
 // Loaded only for an explicit ComfyUI export. No photos supplied by the
 // visitor, project paths or credentials are needed to run this workflow.
-import { strToU8 } from "fflate";
 import workflow from "../comfyui/motion-h3.json" with { type: "json" };
 import extended from "../comfyui/counter-h3.json" with { type: "json" };
 import extendedApi from "../comfyui/counter-h3.api.json" with { type: "json" };
 import refinement from "../comfyui/counter-h3-refine.json" with { type: "json" };
 import refinementApi from "../comfyui/counter-h3-refine.api.json" with { type: "json" };
-import { archive, examplePortrait, json, localRunner, modelInfo, pictureName } from "./comfy-files.js";
+import { archive, examplePortrait, json, localScripts, modelInfo, pictureName } from "./comfy-files.js";
 import { longFrames, shortFrames, takeSize } from "./take.js";
 
 const upscaler = refinement.nodes.find((n) => n.type === "LatentUpscaleModelLoader").properties
   .models[0];
 
-export function packTake(video, portrait, filename, sample, frames = shortFrames, runner = localRunner) {
+export function packTake(
+  video,
+  portrait,
+  filename,
+  sample,
+  frames = shortFrames,
+  scripts = localScripts,
+) {
   const [width, height] = takeSize(frames);
   const long = frames === longFrames;
   const graph = structuredClone(long ? extended : workflow);
@@ -46,7 +52,6 @@ export function packTake(video, portrait, filename, sample, frames = shortFrames
     apiFiles["api/motion-h3.api.json"] = json(api);
     apiFiles["api/motion-h3-refine.api.json"] = json(hdApi);
     apiFiles["refine/motion-h3-refine.json"] = json(hd);
-    if (runner) apiFiles["run.py"] = strToU8(runner);
   }
   const weights = graph.nodes.flatMap((n) => n.properties.models ?? []);
   const models = weights.map(modelInfo).join("\n");
@@ -78,7 +83,7 @@ Check the MiniMax H3 license before use. Section V.4 also restricts where
 outputs may be displayed. https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
 The portrait was created with OpenAI ImageGen.
 ${
-  long && runner
+  long && scripts.runner
     ? `
 Optional local command (Python 3.10 or later, ComfyUI already running)
   python run.py           Check this starter and list any missing models.
@@ -98,13 +103,16 @@ https://github.com/Nasdin/NatuRust-Nedo/blob/main/comfyui/README.md
 ${models}
 ${long ? "\nOnly for the optional HD pass\n" + modelInfo(upscaler) : ""}
 `;
-  return archive({
-    "README.txt": strToU8(instructions),
-    "motion-h3.json": json(graph),
-    ...apiFiles,
-    ["input/" + filename]: video,
-    ["input/" + picture]: portrait,
-  });
+  return archive(
+    {
+      "motion-h3.json": json(graph),
+      ...apiFiles,
+      ["input/" + filename]: video,
+      ["input/" + picture]: portrait,
+    },
+    instructions,
+    long ? scripts : { models: scripts.models },
+  );
 }
 
 export async function motionBundle(blob, kind, motion, signal, frames = shortFrames) {

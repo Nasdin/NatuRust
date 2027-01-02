@@ -11,6 +11,28 @@ One [satin performance](../assets/demos/counter-guide.mp4), one [kitchen portrai
 
 Extract each ZIP into its own folder. Both include `python run.py` to check for missing nodes and model files without starting a render. The [optional H3 pass at 992 × 1472](counter.md#refine-a-take) reuses the first take’s saved latent. Check [MiniMax’s restrictions on use and display of H3 clips](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) first.
 
+## Install the models
+
+Every ZIP contains an optional [model installer](get_models.py). Open a terminal **inside the extracted folder**. Substitute the path to your existing `ComfyUI/models` folder. Use Python 3.10 or later and replace `python` with `python3` if needed.
+
+```sh
+python get_models.py "path/to/ComfyUI/models"
+python get_models.py "path/to/ComfyUI/models" --download
+```
+
+The first command works offline. It checks existing files by SHA-256 and reports the space still needed. Review the model terms in the linked recipes first. The second command uses curl to download missing weights from the pinned Hugging Face releases. Once a complete file passes the checksum, the tool installs it. Run the same command again to resume a partial transfer.
+
+| Kit | Files | Download from an empty folder |
+| --- | ---: | ---: |
+| [Wan · Counter](wan.md) | 3 | 11.30 GB |
+| [MiniMax H3 · Counter](counter.md) | 7 | 37.35 GB |
+| [MiniMax H3 · Counter with HD](counter.md#refine-a-take) | 8 | 38.04 GB |
+| [MiniMax H3 · Wipe](#wipe--5-s) | 5 | 35.24 GB |
+
+For HD, add `--hd` to **both** commands. The sizes cover weights only. Leave room for ComfyUI, the saved video and any intermediate files. If you already keep weights under a different model root, check that folder first. The helper leaves existing files in place and stops on a size or checksum mismatch.
+
+Refresh ComfyUI. For either **Counter** kit, run `python run.py` and then `python run.py --run`. The runner sends the portrait, guide and graph to local ComfyUI. The five-second **Wipe** kit opens in the editor as described below.
+
 ## Wipe · 5 s
 
 [**Record a mesh**](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&view=mesh&frame=table&outfit=top&fabric=lagoon#lab) · [**Try the Wipe ZIP**](https://nasdin.github.io/NatuRust-Nedo/motion-example.zip) · [Raw mesh MP4](../assets/demos/naturust-mesh.mp4) · [Workflow JSON](motion-h3.json)

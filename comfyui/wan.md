@@ -11,7 +11,7 @@ Follow the moving hand across the counter. The browser traces its position, the 
 ## Try it on your GPU
 
 1. Unzip the [Wan starter](https://nasdin.github.io/NatuRust-Nedo/counter-wan.zip) into a new folder. It contains two inputs, an editor workflow, an API graph and an optional Python runner. All three model files are separate downloads.
-2. Put the files below in the listed folders under `ComfyUI/models/`. Copy the **two files** in the ZIP’s `input/` folder to `ComfyUI/input/`. Refresh the model list or restart ComfyUI.
+2. Use the [model installer](README.md#install-the-models) or put the files below in the listed folders under `ComfyUI/models/`. Copy the **two files** in the ZIP’s `input/` folder to `ComfyUI/input/`. Refresh the model list or restart ComfyUI.
 3. Drop **motion-wan.json** onto the ComfyUI canvas. Check the portrait in **02** and the moving lines in **03**. If either looks wrong, select the files you just copied. The portrait should show a fictional adult in ice-blue satin. The other preview should be white outlines on black.
 4. Press **Run**. Look in `ComfyUI/output/NatuRust/` for the silent MP4. The intermediate latent goes in `latents/`. Compare the moving hand, the planted hand and the neckline with the guide. Label the video as AI-generated when sharing.
 
