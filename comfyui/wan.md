@@ -25,7 +25,7 @@ The ZIP’s `README.txt` includes filenames and SHA-256 checksums. See the [mode
 
 ## Record your own take
 
-Open [Counter in satin](https://nasdin.github.io/NatuRust-Nedo/?motion=counter&outfit=dress&view=solid&light=window#lab). Select **Solid → Full cycle · 9.4 s → Export avatar · 9.4 s**. For a camera move, a touch or a different pose, use **Live · 9.4 s**. Keep the tab visible. Choose **Wan ZIP** when the take is ready. Save the original MP4 or WebM separately if you want to compare it later.
+Open [Counter in satin](https://nasdin.github.io/NatuRust-Nedo/?motion=counter&outfit=dress&view=solid&light=window#lab). Select **Solid → Full cycle · 9.4 s → Export avatar · 9.4 s**. For a camera move, a touch or a different pose, use **Live · 9.4 s**. Keep the tab visible. Choose **Wan ZIP** when the take is ready. Your original MP4 or WebM stays in the ZIP under `review/`. Use the included [offline comparison](README.md#compare-the-result-offline) to check the result against that recording.
 
 The browser [traces the video](../web/src/outline.rs) on your device. Solid gives clean lines. Mesh adds a grid that the video model may reproduce. Five-second takes and photo recordings do not offer a Wan ZIP.
 

@@ -4,8 +4,10 @@ import { archive, examplePortrait, json, localScripts, modelInfo, pictureName } 
 
 // Derive the name from the recording so a second take in ComfyUI's input
 // folder cannot silently reuse the first. The site ships a real browser take.
-export async function packWan(control, portrait, ext, sample, scripts = localScripts) {
+export async function packWan(control, portrait, ext, sample, original, scripts = localScripts) {
   if (ext !== "mp4" && ext !== "webm") throw new Error("Unsupported outline video");
+  if (!original?.bytes?.byteLength || !["mp4", "webm"].includes(original.ext))
+    throw new Error("Missing original recording");
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", control));
   const hash = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
   const filename = "naturust-outline-" + hash.slice(0, 20) + "." + ext;
@@ -60,6 +62,9 @@ ${weights.map(modelInfo).join("\n")}
     "api/motion-wan.api.json": json(api),
     ["input/" + filename]: control,
     ["input/" + picture]: portrait,
+    // Preserve the exact recording for review. Only the two files in input/
+    // go to ComfyUI. The outline encoder may use a different container.
+    ["review/original." + original.ext]: original.bytes,
   };
   return archive(files, instructions, scripts);
 }
@@ -70,7 +75,11 @@ export async function wanBundle(engine, blob, motion, signal, progress) {
   const { outlineClip } = await import("./outline-clip.js");
   const control = await outlineClip(engine, blob, signal, progress);
   const video = new Uint8Array(await control.arrayBuffer());
+  const bytes = new Uint8Array(await blob.arrayBuffer());
   signal.throwIfAborted();
   const ext = control.type === "video/mp4" ? "mp4" : "webm";
-  return packWan(video, portrait, ext, sample);
+  return packWan(video, portrait, ext, sample, {
+    bytes,
+    ext: blob.type === "video/mp4" ? "mp4" : "webm",
+  });
 }

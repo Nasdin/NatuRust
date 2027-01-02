@@ -33,6 +33,20 @@ For HD, add `--hd` to **both** commands. The sizes cover weights only. Leave roo
 
 Refresh ComfyUI. For either **Counter** kit, run `python run.py` and then `python run.py --run`. The runner sends the portrait, guide and graph to local ComfyUI. The five-second **Wipe** kit opens in the editor as described below.
 
+## Compare the result offline
+
+Both 9.4 s ZIPs keep the original recording. The H3 workflow uses it in `input/`. Wan uses a separate outline in `input/` and keeps the original in `review/`. Only the two files in `input/` go to ComfyUI.
+
+From the extracted folder, replace `RESULT.mp4` with the path to ComfyUI’s finished video. Use the standalone 226-frame clip at 24 fps. You need Python 3.10+, FFmpeg with libx264 and ffprobe.
+
+```sh
+python review/compare.py "RESULT.mp4" --visual --report check.html
+```
+
+Open `check.html` in your browser. Both views share one video clock. Step through the frames, drag the slider or slow playback to inspect cloth and contact. The file embeds both clips and works offline. The same sharing restrictions apply as for the original result.
+
+For **Counter in blue satin** at the default camera angle, replace `--visual` with `--satin` to estimate [hand and neckline motion](counter.md#check-the-timing-of-a-new-take). Use `--visual` for other poses, camera moves or outfits. Choose a fresh report filename each time.
+
 ## Wipe · 5 s
 
 [**Record a mesh**](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&view=mesh&frame=table&outfit=top&fabric=lagoon#lab) · [**Try the Wipe ZIP**](https://nasdin.github.io/NatuRust-Nedo/motion-example.zip) · [Raw mesh MP4](../assets/demos/naturust-mesh.mp4) · [Workflow JSON](motion-h3.json)

@@ -261,6 +261,15 @@
       outline: 2px solid var(--a);
       outline-offset: 5px;
     }
+    .timeline {
+      display: block;
+      position: static;
+      opacity: 1;
+      accent-color: var(--a);
+      width: 100%;
+      height: 44px;
+      margin: 18px 0 0;
+    }
     .scale {
       display: flex;
       justify-content: space-between;
@@ -514,26 +523,42 @@
   </script>
   <script>
     const $ = (id) => document.getElementById(id);
-    const { samples, fps, turns } = JSON.parse($("data").textContent);
+    const { samples, fps, frames, turns } = JSON.parse($("data").textContent);
     const movie = $("movie"),
       metric = $("metric"),
       seek = $("seek");
-    const last = samples.wipe[0].length - 1;
+    const last = frames - 1;
     let current = 0;
-    if (!samples.neckline) metric.options[2].remove();
+    if (!samples.wipe) {
+      document.title = "Frame comparison · NatuRust × NeDO";
+      $("title").textContent = "Side by side";
+      movie.setAttribute("aria-label", "Motion Lab recording on the left and AI video on the right");
+      $("axis").textContent = "Time";
+      seek.className = "timeline";
+      document.querySelector(".chart").replaceWith(seek);
+      for (const el of document.querySelectorAll(".metric, .legend, #turns, footer a")) el.remove();
+      document.querySelector("aside p").textContent =
+        "Drag to scrub both views. Step one frame at a time with the arrow buttons.";
+      document.querySelector("footer p").textContent =
+        "The two views share one video clock. Playback speed changes both together.";
+    } else if (!samples.neckline) metric.options[2].remove();
     else $("title").textContent = "Counter in satin";
 
     function paint(index) {
       current = Math.min(last, Math.max(0, index));
+      $("frame").value = "Frame " + String(current).padStart(3, "0");
+      $("time").textContent = (current / fps).toFixed(2) + " s";
+      seek.value = current;
+      if (!samples.wipe) {
+        seek.setAttribute("aria-valuetext", "Frame " + current);
+        return;
+      }
       const [a, b] = samples[metric.value];
       const x = (360 * current) / last;
       $("needle").setAttribute("x1", x);
       $("needle").setAttribute("x2", x);
       $("sim").textContent = a[current].toFixed(1) + "%";
       $("ai").textContent = b[current].toFixed(1) + "%";
-      $("frame").value = "Frame " + String(current).padStart(3, "0");
-      $("time").textContent = (current / fps).toFixed(2) + " s";
-      seek.value = current;
       seek.setAttribute(
         "aria-valuetext",
         `Frame ${current}, simulation ${$("sim").textContent}, AI video ${$("ai").textContent}`,
@@ -598,7 +623,8 @@
       button.onclick = () => jump(index);
       $("turns").append(button);
     });
-    plot();
+    if (samples.wipe) plot();
+    else paint(0);
     movie.controls = false;
     movie.onerror = () => {
       $("failure").hidden = false;
@@ -623,6 +649,10 @@
       return bytes;
     }
     const video = new Blob([unpack($("mp4").textContent.trim())], { type: "video/mp4" });
+    // The feature tour links directly to the matching source frame.
+    const link = /^#frame=(\d{1,3})$/.exec(location.hash);
+    if (link && Number(link[1]) <= last)
+      movie.addEventListener("loadedmetadata", () => jump(Number(link[1])), { once: true });
     movie.src = URL.createObjectURL(video);
     $("mp4").remove();
   </script>

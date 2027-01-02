@@ -53,17 +53,22 @@ The [editor graph](counter-h3-refine.json) and [API graph](counter-h3-refine.api
 
 We used the [reference post](https://x.com/onanidevil/status/2139151487062429992) and [original write-up](https://x.com/fanju_ai/status/2137035747269988580) as a shot and workflow reference. The [Rust performance](../film/src/counter.rs), portrait and set were created for Motion Lab. The native ComfyUI graph uses Ref2VA W6A8, Character Swap v1.5 at 0.80, Motion Repair V2 at 0.45 and Ref2V Turbo at 1.0, in that order. It uses `res_multistep`, the simple schedule, four steps, full denoise and seed `27182818`. We used native nodes in place of Mie-Tela. We left out the unspecified oil-removal adapter.
 
-In the [earlier knit study](https://github.com/Nasdin/NatuRust-Nedo/blob/10815667b29ea668379789e9dce61340d11f932b/comfyui/counter.md#local-test), the first pass took **11 min 39 s** on a 12 GB RTX 4070 Ti. It decoded to 226 distinct 608 × 896 frames at 24 fps. The stationary hand stayed on the counter and the character looked up during the middle pass. The approximate rightmost towel positions give a quick timing check.
+We ran the [satin inputs](#source-files) on a 12 GB RTX 4070 Ti with 32 GB system RAM, Windows 11, [ComfyUI 0.50.0](https://github.com/Comfy-Org/ComfyUI/tree/908b255d84823bcd8449ce149bdd1ef3706a6490), Python 3.12.6 and PyTorch 2.14.1+cu130. The first pass took **73 min 7 s** and produced 226 distinct frames at 608 × 896. We split long attention into blocks of 1,024 queries with full keys and values and paused between GPU bursts for cooling. This is one machine’s runtime with those pauses.
 
-| Wipe | Browser guide | Generated take | Timing difference |
-| --- | ---: | ---: | ---: |
-| First | 1.42 s | 1.54 s | +0.12 s |
-| Second | 4.71 s | 4.92 s | +0.21 s |
-| Third | 8.04 s | 8.00 s | −0.04 s |
+| Measurement | Motion Lab | MiniMax H3 · first pass |
+| --- | ---: | ---: |
+| Moving palm turns right to left, by frame | 34, 111, 192 | 36, 114, 192 |
+| Moving palm travel, % of image width | 44.2 | 45.8 |
+| Planted palm travel, % of image width | 0.3 | 0.2 |
+| Bottom of the visible neckline, % from the top | 68.0–76.6 | 62.8–69.9 |
+
+The first two turns came **2 and 3 frames late**. The third landed on the same frame. The character looked up in the middle of the shot, the towel grazed the left edge and the bracing hand looked unusually still. The neckline sat higher than in the guide. Across the 226 frames the horizontal palm positions had a correlation of 0.965 and the visible neckline heights 0.907. These are [image measurements](#check-the-timing-of-a-new-take) from a single shot.
 
 The video model redraws the scene. It can change timing, anatomy, material response and contact. Use the [frame data](../assets/demos/counter.csv) and [measurement notes](../docs/clothing.md#follow-the-satin-cowl-through-three-wipes) to assess the simulated motion. Use the video to assess the shot.
 
 ## Check the timing of a new take
+
+If you downloaded a 9.4 s ZIP, use the [included comparison tool](README.md#compare-the-result-offline). The commands below use the same tool from the source repository.
 
 From the repository root, use Python 3.10 or newer with FFmpeg and FFprobe. Give the script the original, silent, 226-frame output before editing it into a reel.
 

@@ -23,7 +23,7 @@ export async function examplePortrait(motion, signal) {
   return { sample, portrait };
 }
 
-export function archive(files, instructions, { models, runner }) {
+export function archive(files, instructions, { models, runner, review }) {
   if (models) {
     files["get_models.py"] = strToU8(models);
     const hd = files["refine/motion-h3-refine.json"];
@@ -33,6 +33,21 @@ Replace MODELS with the path to your existing ComfyUI/models folder.
   python get_models.py "MODELS"             Check files and disk space offline.
   python get_models.py "MODELS" --download  Fetch and verify missing weights.
 ${hd ? "Add --hd to both commands for the second pass.\n" : ""}Repeat an interrupted download to resume. Refresh the model list in ComfyUI.
+`;
+  }
+  if (review) {
+    files["review/compare.py"] = strToU8(review.compare);
+    files["review/counter-report.html"] = strToU8(review.template);
+    files["review/icon.svg"] = strToU8(review.icon);
+    instructions += `
+Compare your result with the original 226-frame recording
+  python review/compare.py "RESULT.mp4" --visual --report check.html
+Replace RESULT.mp4 with the path to the finished 24 fps clip. Run this from
+the extracted folder with Python 3.10+, ffmpeg (libx264) and ffprobe.
+For the default fixed-camera Counter shot in blue satin, replace --visual
+with --satin to estimate the hand and neckline paths by colour.
+Open check.html in your browser. It works offline and embeds both videos.
+Keep the report subject to the same sharing restrictions as the result.
 `;
   }
   files["README.txt"] = strToU8(instructions);

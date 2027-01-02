@@ -8,6 +8,7 @@ import re
 from shutil import which
 from statistics import correlation
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -16,6 +17,7 @@ from tools.compare_counter import (
     FRAMES,
     GUIDE,
     check_clock,
+    default_guide,
     measured,
     neckline,
     neckline_height,
@@ -25,6 +27,31 @@ from tools.compare_counter import (
 
 
 class ClockTests(unittest.TestCase):
+    def test_kit_uses_the_recording_even_when_the_control_is_a_different_format(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tools = root / "review"
+            inputs = root / "input"
+            tools.mkdir()
+            inputs.mkdir()
+            self.assertEqual(default_guide(tools), GUIDE)
+            wan = root / "motion-wan.json"
+            wan.touch()
+            (inputs / "outline.mp4").touch()
+            with self.assertRaisesRegex(ValueError, "--guide"):
+                default_guide(tools)
+            original = tools / "original.webm"
+            original.touch()
+            self.assertEqual(default_guide(tools), original)
+            wan.rename(root / "motion-h3.json")
+            self.assertEqual(default_guide(tools), inputs / "outline.mp4")
+            (inputs / "extra.webm").touch()
+            with self.assertRaisesRegex(ValueError, "--guide"):
+                default_guide(tools)
+            wan.touch()
+            with self.assertRaisesRegex(ValueError, "separate folders"):
+                default_guide(tools)
+
     def test_rejects_irregular_or_missing_times_even_when_average_is_24_fps(self):
         frames = [
             {"best_effort_timestamp_time": round(5 + i / 24, 3)} for i in range(FRAMES)
@@ -143,6 +170,30 @@ class TimingTests(unittest.TestCase):
                 ]
             )
             self.assertEqual(size.strip(), b"960,704")
+
+    def test_visual_review_omits_tracking_and_preserves_existing_reports(self):
+        with TemporaryDirectory() as tmp:
+            page = Path(tmp) / "check.html"
+            cmd = [
+                sys.executable,
+                str(Path(__file__).with_name("compare_counter.py")),
+                str(GUIDE),
+                "--visual",
+                "--report",
+                str(page),
+            ]
+            subprocess.run(cmd, check=True)
+            text = page.read_text(encoding="utf8")
+            data = json.loads(
+                re.search(r'<script id="data"[^>]*>([^<]+)</script>', text)[1]
+            )
+            self.assertEqual(
+                data, {"fps": 24, "frames": 226, "turns": [], "samples": {}}
+            )
+            again = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertNotEqual(again.returncode, 0)
+            self.assertIn("already exists", again.stderr)
+            self.assertEqual(text, page.read_text(encoding="utf8"))
 
     def test_wrong_duration_fails(self):
         with self.assertRaisesRegex(ValueError, "226-frame"):

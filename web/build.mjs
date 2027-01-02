@@ -124,6 +124,11 @@ await build({
 const localScripts = {
   runner: await readFile("../comfyui/run.py", "utf8"),
   models: await readFile("../comfyui/get_models.py", "utf8"),
+  review: {
+    compare: await readFile("../tools/compare_counter.py", "utf8"),
+    template: await readFile("../tools/counter-report.html", "utf8"),
+    icon: await readFile("../assets/icon.svg", "utf8"),
+  },
 };
 const result = await build({
   metafile: true,
@@ -182,8 +187,9 @@ const starter = packTake(
   localScripts,
 );
 await writeFile(join(out, "motion-example.zip"), new Uint8Array(await starter.arrayBuffer()));
+const guide = await readFile("../assets/demos/counter-guide.mp4");
 const counter = packTake(
-  await readFile("../assets/demos/counter-guide.mp4"),
+  guide,
   await readFile("media/counter.png"),
   "naturust-counter-satin.mp4",
   "counter",
@@ -196,6 +202,7 @@ const outlines = await packWan(
   await readFile("media/counter.png"),
   "mp4",
   "counter",
+  { bytes: guide, ext: "mp4" },
   localScripts,
 );
 await writeFile(join(out, "counter-wan.zip"), new Uint8Array(await outlines.arrayBuffer()));

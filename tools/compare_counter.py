@@ -11,10 +11,33 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-GUIDE = Path(__file__).resolve().parents[1] / "assets/demos/counter-guide.mp4"
+HERE = Path(__file__).resolve().parent
+GUIDE = HERE.parent / "assets/demos/counter-guide.mp4"
 W, H = 320, 32
 FPS = 24
 FRAMES = 226
+
+
+def default_guide(folder):
+    """Use the original recording, never the 225-frame Wan outline."""
+    wan = (folder.parent / "motion-wan.json").is_file()
+    h3 = (folder.parent / "motion-h3.json").is_file()
+    if wan and h3:
+        raise ValueError("Extract the Wan and H3 ZIPs into separate folders.")
+    if wan:
+        directory = folder
+    elif h3:
+        directory = folder.parent / "input"
+    else:
+        return GUIDE
+    clips = [
+        p
+        for p in directory.iterdir()
+        if p.is_file() and p.suffix.lower() in {".mp4", ".webm"}
+    ]
+    if len(clips) != 1:
+        raise ValueError("Use --guide FILE to choose the original recording.")
+    return clips[0]
 
 
 def read(cmd):
@@ -189,9 +212,11 @@ def measured(path):
 
 def save_report(output, sources, tracks, folds):
     """One file, one video clock. Both panels always show the same frame index."""
-    data = {"fps": FPS, "samples": {}, "turns": reversals(tracks["guide"][0])}
-    for key, index in [("wipe", 0), ("anchor", 1)]:
-        data["samples"][key] = [pair[index] for pair in tracks.values()]
+    data = {"fps": FPS, "frames": FRAMES, "samples": {}, "turns": []}
+    if tracks:
+        data["turns"] = reversals(tracks["guide"][0])
+        for key, index in [("wipe", 0), ("anchor", 1)]:
+            data["samples"][key] = [pair[index] for pair in tracks.values()]
     if folds:
         data["samples"]["neckline"] = list(folds.values())
     for pair in data["samples"].values():
@@ -248,10 +273,11 @@ def save_report(output, sources, tracks, folds):
         )
         check_clock(movie)
         video = b64encode(movie.read_bytes()).decode("ascii")
-    template = (
-        Path(__file__).with_name("counter-report.html").read_text(encoding="utf8")
-    )
-    icon = b64encode((GUIDE.parents[1] / "icon.svg").read_bytes()).decode("ascii")
+    template = (HERE / "counter-report.html").read_text(encoding="utf8")
+    logo = HERE / "icon.svg"
+    if not logo.is_file():
+        logo = GUIDE.parents[1] / "icon.svg"
+    icon = b64encode(logo.read_bytes()).decode("ascii")
     html = template.replace("{{DATA}}", json.dumps(data, separators=(",", ":")))
     with output.open("x", encoding="utf8") as page:
         page.write(html.replace("{{ICON}}", icon).replace("{{MOVIE}}", video))
@@ -263,7 +289,7 @@ def main():
         "result", type=Path, nargs="?", help="the standalone 24 fps, 226-frame result"
     )
     p.add_argument(
-        "--guide", type=Path, default=GUIDE, help="the original fixed-camera guide"
+        "--guide", type=Path, help="override the original 226-frame recording"
     )
     p.add_argument(
         "--csv",
@@ -278,15 +304,27 @@ def main():
     p.add_argument(
         "--report", type=Path, help="save a standalone, frame-synced HTML comparison"
     )
+    p.add_argument(
+        "--visual",
+        action="store_true",
+        help="compare any 9.4 s take visually without Counter-specific tracking",
+    )
     args = p.parse_args()
     if args.report:
         if not args.result or args.report.suffix.lower() != ".html":
             p.error("--report needs a result clip and a new .html filename")
         if args.report.exists():
             p.error(f"{args.report} already exists. Choose a new report filename.")
-    sources = {"guide": args.guide}
+    if args.visual and (not args.report or args.satin or args.csv):
+        p.error("Use --visual with --report and without --satin or --csv.")
+    sources = {"guide": args.guide or default_guide(HERE)}
     if args.result:
         sources["result"] = args.result
+    if args.visual:
+        for path in sources.values():
+            check_clock(path)
+        save_report(args.report, sources, {}, {})
+        return
     tracks = {k: measured(path) for k, path in sources.items()}
     folds = {k: neckline(path) for k, path in sources.items()} if args.satin else {}
     if args.report:

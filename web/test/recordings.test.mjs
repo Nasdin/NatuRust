@@ -363,8 +363,21 @@ function checkLongGraph(files, filename, portrait) {
   return { workflow, api, hd };
 }
 
+async function checkReview(files) {
+  for (const [source, name] of [
+    ["tools/compare_counter.py", "compare.py"],
+    ["tools/counter-report.html", "counter-report.html"],
+    ["assets/icon.svg", "icon.svg"],
+  ]) {
+    assert.ok((await read(source)).equals(files["review/" + name]), name);
+  }
+  assert.match(strFromU8(files["README.txt"]), /python review\/compare\.py/);
+}
+
 test("the 226-frame starter and personal ZIPs have equivalent editor and API graphs", async () => {
   const starter = unzipSync(await read("dist/counter-example.zip"));
+  await checkReview(starter);
+  assert.ok(!Object.keys(starter).some((name) => name.startsWith("review/original.")));
   const { workflow, api, hd } = checkLongGraph(
     starter,
     "naturust-counter-satin.mp4",
@@ -397,6 +410,8 @@ test("the 226-frame starter and personal ZIPs have equivalent editor and API gra
 
 test("the Wan starter is the browser export with the same inputs in both graphs", async () => {
   const starter = unzipSync(await read("dist/counter-wan.zip"));
+  await checkReview(starter);
+  assert.ok((await read("assets/demos/counter-guide.mp4")).equals(starter["review/original.mp4"]));
   const { api, nodes, workflow, weights } = checkPair(
     starter,
     "motion-wan.json",
@@ -440,8 +455,13 @@ test("the Wan starter is the browser export with the same inputs in both graphs"
 test("a personal Wan kit uses the new clip and a matching portrait, with no Counter instructions", async () => {
   const outline = Uint8Array.of(1, 2, 3),
     portrait = Uint8Array.of(4, 5);
-  const zip = await packWan(outline, portrait, "webm", "jersey", { runner: "runner", models: "helper" });
+  const original = { bytes: new Uint8Array([4, 8, 2, 1]), ext: "mp4" };
+  const zip = await packWan(outline, portrait, "webm", "jersey", original, {
+    runner: "runner",
+    models: "helper",
+  });
   const files = unzipSync(new Uint8Array(await zip.arrayBuffer()));
+  assert.deepEqual(files["review/original.mp4"], original.bytes);
   assert.equal(strFromU8(files["run.py"]), "runner");
   assert.equal(strFromU8(files["get_models.py"]), "helper");
   const { api, nodes } = checkPair(files, "motion-wan.json", "api/motion-wan.api.json", 18, 23);
@@ -452,6 +472,10 @@ test("a personal Wan kit uses the new clip and a matching portrait, with no Coun
   assert.equal(nodes.get(5).widgets_values[0], api[5].inputs.text);
   assert.doesNotMatch(api[5].inputs.text, /kitchen|towel|counter|satin/i);
   await assert.rejects(packWan(outline, portrait, "../../", "table"), /Unsupported outline/);
+  await assert.rejects(
+    packWan(outline, portrait, "mp4", "table", { ...original, ext: "../" }),
+    /Missing original recording/,
+  );
 });
 
 test("the two WebAssembly builds agree on the outline and never carry a frame into the next one", async () => {
