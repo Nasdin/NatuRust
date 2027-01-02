@@ -132,30 +132,52 @@ pub extern "C" fn wipe_joint(index: usize, arm: usize, joint: usize, axis: usize
     WipeFrame::at(index).arms[arm][joint][axis]
 }
 
-/// Wrist positions, head angles and facial controls of the satin study.
+/// World targets followed by the local-space shoulder and elbow solve.
+/// Always read the base solve here. The live pane correction is applied
+/// separately to both arms, including when replaying a recorded pose.
 #[unsafe(no_mangle)]
-pub extern "C" fn sweep_pose(index: usize, axis: usize) -> f64 {
-    if index >= naturust_film::SWEEP_FRAMES {
+pub extern "C" fn table_pose(clip: usize, index: usize, axis: usize) -> f64 {
+    let Some(&preset @ (Preset::Satin | Preset::Wipe)) = Preset::ALL.get(clip) else {
         return f64::NAN;
-    }
-    match axis {
-        0..=5 => naturust_film::sweep(index).arms[axis / 3][2][axis % 3],
-        6..=8 => naturust_film::sweep_head(index)[axis - 6],
-        9..=11 => naturust_film::sweep_expression(index)[axis - 9],
-        12..=21 => {
-            let arm = CLIPS.with(|clips| {
-                clips[Preset::Satin as usize]
-                    .reach(index)
-                    .expect("valid satin frame")[(axis - 12) / 5]
-            });
+    };
+    if (12..=21).contains(&axis) {
+        return CLIPS.with(|clips| {
+            let Some(arms) = clips[clip].reach(index) else {
+                return f64::NAN;
+            };
+            let arm = arms[(axis - 12) / 5];
             match (axis - 12) % 5 {
                 0 => arm.turn,
                 1 => arm.rise,
                 k => arm.elbow[k - 2],
             }
+        });
+    }
+    let Some(pose) = preset.table_frame(index) else {
+        return f64::NAN;
+    };
+    match axis {
+        0..=5 => pose.arms[axis / 3][2][axis % 3],
+        6..=8 if preset == Preset::Wipe => {
+            let [_, _, _, pitch, yaw, roll] = pose.torso;
+            let [p, y, r] = naturust_film::sweep_head(0);
+            let [_, _, _, start, turn, tilt] = naturust_film::sweep(0).torso;
+            [
+                p + 0.5 * (pitch - start),
+                y + 0.65 * (yaw - turn),
+                r + 0.5 * (roll - tilt),
+            ][axis - 6]
         }
+        6..=8 => naturust_film::sweep_head(index)[axis - 6],
+        9..=11 => expression::face_cue(clip, index as f64 / 120., axis - 9),
         _ => f64::NAN,
     }
+}
+
+/// Preserve the original Satin sampling API for standalone WASM users.
+#[unsafe(no_mangle)]
+pub extern "C" fn sweep_pose(index: usize, axis: usize) -> f64 {
+    table_pose(Preset::Satin as usize, index, axis)
 }
 
 #[unsafe(no_mangle)]

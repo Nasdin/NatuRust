@@ -35,6 +35,19 @@ impl Preset {
         Self::PushUp,
         Self::Satin,
     ];
+
+    /// Table actions differ in their hand path and timing. Both drive the
+    /// same shoulder, elbow and contact rig from targets in world space.
+    pub fn table_frame(self, index: usize) -> Option<crate::WipeFrame> {
+        if index >= exercise::period(self) {
+            return None;
+        }
+        match self {
+            Self::Satin => Some(crate::sweep(index)),
+            Self::Wipe => Some(crate::WipeFrame::at(index)),
+            _ => None,
+        }
+    }
 }
 
 /// One periodic drive and its solver time step in seconds.
@@ -82,7 +95,6 @@ impl Clip {
         let poses: Option<&[u8]> = match preset {
             Preset::Run => Some(include_bytes!("../data/arms/run.i16")),
             Preset::Walk => Some(include_bytes!("../data/arms/walk.i16")),
-            Preset::Wipe => Some(include_bytes!("../data/arms/wipe.i16")),
             Preset::PushUp => Some(include_bytes!("../data/arms/pushup.i16")),
             _ => None,
         };
@@ -190,8 +202,12 @@ impl Clip {
         let mut positions = Vec::with_capacity(frames);
         let mut rotations = Vec::with_capacity(frames);
         let mut swings = Vec::with_capacity(frames);
+        let mut reaches = Vec::new();
         for frame in 0..frames {
             let key = rig_frame(preset, frame).expect("complete rigged clip");
+            if let Some(pose) = preset.table_frame(frame) {
+                reaches.push(std::array::from_fn(|i| crate::Reach::solve(&pose, i)));
+            }
             swings.push(key.swing);
             let [x, y, z, pitch, yaw, roll] = key.torso;
             positions.push([x, y, z]);
@@ -209,16 +225,6 @@ impl Clip {
                 }
             }
         }
-        let reaches = if preset == Preset::Satin {
-            (0..frames)
-                .map(|frame| {
-                    let pose = crate::sweep(frame);
-                    std::array::from_fn(|i| crate::Reach::solve(&pose, i))
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
         Self {
             reaches,
             samples: drives.into_iter().zip(swings).collect(),

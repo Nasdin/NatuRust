@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Vector3 } from "three";
 import { unzipSync, strFromU8 } from "fflate";
-import { initialShot, labSettings } from "../lab-settings.js";
+import { initialShot, labSettings, selectMotion } from "../lab-settings.js";
 import { Athlete } from "../athlete.js";
 import { Engine, defaultFit } from "../engine.js";
 import { loadFigure } from "./figure.mjs";
@@ -59,10 +59,27 @@ test("Satin and its dress are selected on arrival and reset, with deep links kep
     const link = labSettings({ hash: "#lab", search: "?motion=run&outfit=dress" }, compact);
     assert.equal(link.motion, 0);
     assert.equal(link.outfit, "dress");
-    assert.equal(labSettings({ search: "?motion=run" }, compact).outfit, "sports");
+    assert.equal(labSettings({ search: "?motion=run" }, compact).outfit, "dress");
     assert.equal(labSettings({ search: "?outfit=form&motion=rest" }, compact).outfit, "form");
     assert.deepEqual(labSettings({}, compact), initial);
   }
+});
+
+test("switching actions preserves the chosen character, material and manual framing", () => {
+  const state = labSettings({ search: "?outfit=top&frame=portrait&volume=400&support=bra" });
+  Object.assign(state, { softness: 1.23, damping: 0.85, slack: 0.31 });
+  const before = { ...state };
+  for (const motion of [6, 4, 1, 2, 7, 0, 8, 9, 3, 5, 10]) {
+    selectMotion(state, motion);
+    assert.deepEqual(state, { ...before, motion });
+  }
+  const table = labSettings({ search: "?frame=table" });
+  selectMotion(table, 6);
+  assert.equal(table.frame, "table");
+  selectMotion(table, 8);
+  assert.equal(table.frame, "full");
+  selectMotion(table, 6);
+  assert.equal(table.frame, "beauty");
 });
 
 test("a linked shot opens at the chosen orbit and only uses available swatches", () => {

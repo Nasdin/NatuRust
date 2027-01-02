@@ -463,7 +463,7 @@ test("body impulses, gravity changes and relaxation survive recording and interp
 
 // A localized collapse can hide behind accurate marker positions. Track
 // the same triangles in mm², including the transition from chest to arm.
-test("the shoulder mesh limits extreme area changes through Satin and Run", async (t) => {
+test("the shoulder mesh limits extreme area changes through Satin, Wipe and Run", async (t) => {
   const { engine, actor, draw } = await rig(t);
   const mesh = actor.mesh,
     { attributes, index } = mesh.geometry;
@@ -493,8 +493,8 @@ test("the shoulder mesh limits extreme area changes through Satin and Run", asyn
   assert.ok(faces.length > 10000);
   const u = new Vector3(),
     v = new Vector3();
-  for (const motion of [10, 0]) {
-    const stride = motion === 10 ? 5 : 1;
+  for (const motion of [10, 6, 0]) {
+    const stride = motion === 0 ? 1 : 5;
     const steps = engine.wasm.clip_len(motion),
       dt = engine.wasm.interval(motion);
     const warm = Math.ceil(3.6 / dt / steps) * steps;
@@ -521,7 +521,7 @@ test("the shoulder mesh limits extreme area changes through Satin and Run", asyn
       sum += outliers;
       count++;
     }
-    if (process.env.NATURUST_SWEEP) assert.equal(count, motion === 10 ? 336 : 111);
+    if (process.env.NATURUST_SWEEP) assert.equal(count, motion === 10 ? 336 : motion === 6 ? 120 : 111);
     const mean = sum / count;
     t.diagnostic(
       `Motion ${motion}, ${count} frames × ${faces.length} triangles, mean ${mean.toFixed(2)} and peak ${worst} outside 0.3–3× rest area`,

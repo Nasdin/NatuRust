@@ -640,8 +640,8 @@ test("the Ruby lean kit anchors the portrait on frame 47 only for the tested tim
 });
 
 test("the table guide keeps both hands on their surfaces throughout the five-second loop", async () => {
-  const { Vector3 } = await import("three");
-  const { Table, tableY } = await import("./table.js");
+  const { Box3, Vector3 } = await import("three");
+  const { Table, tableY, worktop } = await import("./table.js");
   const api = new WebAssembly.Instance(module).exports;
   const height = 1000 * api.table_height();
   const table = new Table();
@@ -663,7 +663,12 @@ test("the table guide keeps both hands on their surfaces throughout the five-sec
     assert.equal(stationary.distanceTo(brace), 0);
     assert.ok(Math.abs(table.cloth.position.x - wrist.x - 10) < 1e-6);
     assert.equal(table.cloth.position.y, tableY);
-    assert.ok(table.cloth.position.z > 254 && table.cloth.position.z < 650);
+    assert.ok(Math.abs(table.cloth.position.z - wrist.z - 94) < 1e-6);
+    // The rotation and both towel layers must fit on the actual work surface.
+    const towel = new Box3().setFromObject(table.cloth);
+    assert.ok(towel.min.z > worktop.center - worktop.depth / 2);
+    assert.ok(towel.max.z < worktop.center + worktop.depth / 2);
+    assert.ok(Math.max(-towel.min.x, towel.max.x) < worktop.width / 2);
     stroke.push(table.cloth.position.x);
   }
   assert.ok(Math.max(...stroke) - Math.min(...stroke) > 260);

@@ -1,10 +1,10 @@
 import { Group, Mesh, MeshStandardMaterial } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
-// Retarget the canonical 285 + 250 mm arm chains to this slightly shorter
-// skeleton. Raising the top 62 mm keeps both wrists within reach throughout
-// the stroke. X and Z follow the Rust paths without scaling or time warps.
-export const tableY = -275;
+// The Rust guide and the skinned avatar share a worktop. Apply each
+// palm's thickness and the towel offset only once.
+export const tableY = -304;
+export const worktop = { width: 1040, depth: 516, center: 610 };
 const clothHeight = 12;
 export function countertopWrist(path, sign) {
   const [x, , z] = path.hands[sign > 0 ? 1 : 0];
@@ -67,7 +67,15 @@ export class Table {
     const height = 1193 + tableY;
     this.bench = new Group();
     this.group.add(this.bench);
-    this.top = block(this.bench, [1040, 41, 516], [0, tableY - 20.5, 430], 0x493838, 9, 0.64);
+    this.bench.position.z = worktop.center - 430;
+    this.top = block(
+      this.bench,
+      [worktop.width, 41, worktop.depth],
+      [0, tableY - 20.5, 430],
+      0x493838,
+      9,
+      0.64,
+    );
     surface(this.top, false);
     block(this.bench, [1018, 24, 494], [0, tableY - 49, 430], 0x402a22, 5);
     for (const x of [-456, 456])
@@ -93,10 +101,7 @@ export class Table {
     this.cloth.rotation.y = 0.11;
   }
 
-  follow(path, motion) {
-    // Both paths use the same table. The longer reach needs the work
-    // surface farther forward to support the towel through the whole pass.
-    this.bench.position.z = motion === 10 ? 180 : 0;
+  follow(path) {
     const [x, , z] = countertopWrist(path, -1);
     this.cloth.position.x = x + 10;
     this.cloth.position.z = z + 94;

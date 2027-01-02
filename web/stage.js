@@ -2,7 +2,7 @@
 // All world-space coordinates are millimetres, including the floor and the
 // displacement returned by the input controller.
 import { Euler, Quaternion, Vector3, OrthographicCamera, PerspectiveCamera } from "three";
-import { rigPath } from "./path.js";
+import { rigPath, tableMotion } from "./path.js";
 import { lightingDefaults } from "./lighting.js";
 
 const vec = (...a) => new Vector3(...a);
@@ -84,9 +84,7 @@ export class Lenses {
   headshot = new PerspectiveCamera();
   for(settings, actor) {
     if (actor && settings.frame === "face") return this.headshot;
-    return actor && settings.frame === "beauty" && settings.motion === 10 && settings.follow
-      ? this.portrait
-      : this.orthographic;
+    return actor && settings.frame === "beauty" ? this.portrait : this.orthographic;
   }
 }
 
@@ -98,8 +96,7 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
   const full = actor && frame === "full",
     portrait = actor && frame === "portrait",
     face = actor && frame === "face";
-  const wiping = follow && (motion === 6 || motion === 10) && actor;
-  const satin = camera.isPerspectiveCamera && !face;
+  const wiping = follow && tableMotion(motion) && actor;
   const counter = wiping && frame === "table";
   const closeup = actor && frame === "beauty";
   const contact = actor && frame === "contact";
@@ -124,11 +121,9 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
             ? [835, 1195]
             : portrait
               ? [618, 965]
-              : satin
+              : closeup
                 ? [404, 728]
-                : closeup
-                  ? [486, 720]
-                  : [560, 502];
+                : [560, 502];
   const scale = Math.min(w / width, h / height) * view.zoom;
   if (camera.isPerspectiveCamera) {
     const distance = face ? faceDistance : 470;
@@ -166,21 +161,7 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
   const angle = new Quaternion().setFromEuler(
     new Euler(
       view.pitch +
-        (face
-          ? push
-            ? -0.92
-            : 0
-          : push
-            ? 0.19
-            : counter
-              ? 0.25
-              : full
-                ? 0.11
-                : satin
-                  ? 0.139
-                  : closeup
-                    ? 0.17
-                    : 0),
+        (face ? (push ? -0.92 : 0) : push ? 0.19 : counter ? 0.25 : full ? 0.11 : closeup ? 0.139 : 0),
       view.yaw + (push ? (face ? 0.41 : 1.14) : 0),
       0,
       "XYZ",
@@ -202,16 +183,20 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
       ? -2
       : portrait
         ? 110
-        : satin
-          ? 48
-          : closeup
-            ? 123
-            : actor
-              ? -20
-              : 0;
-  const anchor = vec(0, -center, satin ? -368 : 0).applyQuaternion(angle);
-  if (!full && !centered && Math.abs(state.tilt) + Math.abs(state.lean) > 40)
-    anchor.copy(vec(0, -center, 0).applyQuaternion(orientation));
+        : closeup
+          ? wiping
+            ? 31
+            : 106
+          : actor
+            ? -20
+            : 0;
+  // Keep the lens fixed. The table is farther along the floor than the
+  // standing mark. Orbit around the performer, not the camera's near plane.
+  const pivot = closeup && wiping ? 268 : 0;
+  const rotated = !full && !centered && Math.abs(state.tilt) + Math.abs(state.lean) > 40;
+  const anchor = vec(0, -center, 0).applyQuaternion(rotated ? orientation : angle);
+  if (pivot) anchor.sub(vec(0, 0, pivot).applyQuaternion(angle));
+  if (closeup) anchor.z -= 100;
   // Live pointer deltas use CSS pixels. A recorded camera already
   // contains millimetres, independent of the export resolution.
   const perMM = view.panInPixels ? scale : 1;
@@ -228,7 +213,7 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
     ground.group.visible = !!(full || wiping);
     ground.side.visible = ground.shadow.visible = !!full;
     ground.table.group.visible = !!wiping;
-    if (wiping) ground.table.follow(path, motion);
+    if (wiping) ground.table.follow(path);
     ground.group.quaternion.copy(angle);
     ground.group.position.copy(anchor);
     ground.shadow.scale.set(push ? 412 : 365, push ? 1150 : 275, 1);

@@ -7,7 +7,7 @@ import { zoomAt } from "../hands.js";
 import { platform } from "../exercise.js";
 import { panelStrain } from "../satin.js";
 import { cameraState, Lenses, Paths, place } from "../stage.js";
-import { Table } from "../table.js";
+import { Table, tableY } from "../table.js";
 
 const { instance } = await WebAssembly.instantiate(
   await readFile(new URL("../../dist/naturust.wasm", import.meta.url)),
@@ -49,7 +49,52 @@ test("the bias-cut panel separates compression and shear from rigid motion", () 
   assert.ok(strain.every((x) => x === 0));
 });
 
+test("the close-up lens is shared and both strokes begin at the same mark", () => {
+  const lenses = new Lenses(),
+    settings = labSettings();
+  const view = { yaw: 0, pitch: 0.026, zoom: 1, panX: 0, panY: 0 };
+  for (const follow of [true, false]) {
+    for (let motion = 0; motion < 11; motion++) {
+      const camera = lenses.for({ ...settings, motion, follow }, true);
+      assert.equal(camera, lenses.portrait);
+      assert.ok(camera.isPerspectiveCamera);
+    }
+  }
+  for (const [w, h] of [
+    [840, 446],
+    [320, 480],
+    [576, 768],
+  ]) {
+    const shot = (motion) => {
+      const { path } = paths.at(motion, 1);
+      const camera = lenses.for({ ...settings, motion }, true);
+      const { orientation, offset, scale } = place(
+        camera,
+        null,
+        w,
+        h,
+        { ...settings, motion },
+        view,
+        [0, 0, 0],
+        path,
+        true,
+      );
+      return {
+        orientation,
+        offset,
+        scale,
+        lens: camera.projectionMatrix.clone(),
+        gaze: [path.headPitch, path.headYaw, path.headRoll],
+      };
+    };
+    assert.deepEqual(shot(6), shot(10));
+  }
+  assert.ok(Number.isNaN(api.table_pose(0, 0, 0)));
+  assert.ok(Number.isNaN(api.table_pose(6, 600, 12)));
+});
+
 test("both complete wipe paths keep the towel inside the tabletop", (t) => {
+  assert.equal(tableY, 1000 * api.table_height());
   const table = new Table();
   const cloth = new Box3(),
     surface = new Box3();
@@ -57,7 +102,7 @@ test("both complete wipe paths keep the towel inside the tabletop", (t) => {
     margin = Infinity;
   for (const motion of [10, 6]) {
     for (let n = 0; n < api.clip_len(motion); n++) {
-      table.follow(paths.at(motion, n + 1).path, motion);
+      table.follow(paths.at(motion, n + 1).path);
       table.group.updateMatrixWorld(true);
       surface.setFromObject(table.top);
       cloth.setFromObject(table.cloth);

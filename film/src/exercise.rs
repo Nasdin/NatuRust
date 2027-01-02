@@ -1,6 +1,6 @@
 //! Synthetic exercise paths in metres and radians, sampled at 120 Hz.
 //! All positions are relative to the upright thorax of the 1.68 m figure.
-use crate::{Preset, WipeFrame, gesture_pose};
+use crate::{Preset, gesture_pose};
 use naturust::{GRAVITY, arm_swing};
 use std::f64::consts::TAU;
 
@@ -101,11 +101,7 @@ pub fn rig_frame(clip: Preset, frame: usize) -> Option<RigFrame> {
             }
         }
         Preset::Wipe | Preset::Satin => {
-            let sample = if clip == Preset::Satin {
-                crate::sweep(frame)
-            } else {
-                WipeFrame::at(frame)
-            };
+            let sample = clip.table_frame(frame)?;
             RigFrame {
                 torso: sample.torso,
                 swing: sample.swing,

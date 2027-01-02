@@ -1,7 +1,8 @@
 // Arm contact in the moving thorax frame (mm). Rust moves the landmarks.
 // The display surface and garment have many more vertices, skinned to
 // different joints. Project the actual bent arm onto a pair of YZ grids.
-import { Matrix4, Vector3 } from "three";
+import { Euler, Matrix4, Vector3 } from "three";
+import { tableY, worktop } from "./table.js";
 
 const step = 2.5,
   wide = 148,
@@ -93,11 +94,19 @@ export class ArmContact {
       arm.add(a).add(b).add(c);
     }
     this.arm = Uint32Array.from(arm);
+    // The blended wrist lies outside the rigid finger fit. Keep both
+    // copies of UV seams, including points below the sleeve cutoff.
+    const wrist = [];
+    for (let i = 0; i < bind.count; i++) {
+      const y = bind.getY(i);
+      if (trunk[i] < 0.54 && y > 850 && y < 960) wrist.push(i);
+    }
+    this.wrist = Uint32Array.from(wrist);
     for (const i of arm) this.posed[i] = new Vector3();
     this.palette = skeleton.bones.map(() => new Matrix4());
     this.mesh = mesh;
   }
-  update(chest) {
+  update(chest, tablePose, group) {
     const { mesh, palette, arm, fields, posed, triangle } = this;
     const { skeleton, geometry } = mesh;
     const inv = chest.clone().invert();
@@ -107,6 +116,7 @@ export class ArmContact {
         .multiply(skeleton.boneInverses[i])
         .multiply(mesh.bindMatrix);
     }
+    if (tablePose) this.seatWrists(tablePose, group, chest);
     for (const i of arm) {
       this.skin(geometry.attributes, i);
       posed[i].fromBufferAttribute(geometry.attributes.position, i).applyMatrix4(this.matrix);
@@ -118,6 +128,36 @@ export class ArmContact {
     }
     for (const f of fields) f.close();
     return this;
+  }
+  seatWrists(pose, group, chest) {
+    const { matrix, p } = this;
+    const attrs = this.mesh.geometry.attributes;
+    const { position } = attrs;
+    // Undo the camera and recover the same world space as the worktop.
+    const world = new Matrix4()
+      .makeRotationFromEuler(new Euler(pose.pitch, pose.yaw, pose.roll, "YXZ"))
+      .setPosition(pose.x, pose.y, pose.z)
+      .multiply(group.matrixWorld.clone().invert())
+      .multiply(chest);
+    for (const i of this.wrist) {
+      this.skin(attrs, i);
+      matrix.premultiply(world);
+      p.fromBufferAttribute(position, i).applyMatrix4(matrix);
+      if (
+        Math.abs(p.x) > worktop.width / 2 ||
+        Math.abs(p.z - worktop.center) > worktop.depth / 2 ||
+        p.y >= tableY
+      )
+        continue;
+      const height = tableY - p.y;
+      const q = matrix.invert().elements;
+      position.setXYZ(
+        i,
+        position.getX(i) + height * q[4],
+        position.getY(i) + height * q[5],
+        position.getZ(i) + height * q[6],
+      );
+    }
   }
   // The garment inherits the body skeleton and bind matrix, but may use
   // other weights at a seam. Resolve each point after its own skinning.

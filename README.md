@@ -86,7 +86,9 @@ Your photo stays in the tab. The first fit downloads about 17 MB of detector fil
 
 [**55-second reel**](https://nasdin.github.io/NatuRust/motions.mp4) · [Captions](assets/motions.vtt) · [Camera setup](docs/film.md#compare-two-cameras)
 
-The same skeleton, skin and Rust solver drive every pose. Follow the towel in [Table view](https://nasdin.github.io/NatuRust/?motion=wipe&outfit=top&frame=table&view=solid&fabric=lagoon&orbit=-6#lab), catch both feet off the ground in [Run](https://nasdin.github.io/NatuRust/?motion=run&outfit=sports&frame=full&view=solid&fabric=ruby&orbit=57#lab), then [run in satin](https://nasdin.github.io/NatuRust/?motion=run&outfit=dress&view=split#lab) to see the hem swing over the knees.
+Switch between [Satin](https://nasdin.github.io/NatuRust/?motion=satin&view=solid#lab) and [Wipe](https://nasdin.github.io/NatuRust/?motion=wipe&view=solid#lab) in Close-up. Both start at the same table with the same lens, fitted body and shoulder rig. Watch how a wider reach changes the folds. Your fit, outfit and fabric settings stay with you across all 11 motions.
+
+Follow the towel in [Table view](https://nasdin.github.io/NatuRust/?motion=wipe&outfit=top&frame=table&view=solid&fabric=lagoon&orbit=-6#lab), catch both feet off the ground in [Run](https://nasdin.github.io/NatuRust/?motion=run&outfit=sports&frame=full&view=solid&fabric=ruby&orbit=57#lab), then [run in satin](https://nasdin.github.io/NatuRust/?motion=run&outfit=dress&view=split#lab) to see the hem swing over the knees.
 
 <details>
 <summary><strong>Explore the lighting, jump to a chapter or download the films</strong></summary>

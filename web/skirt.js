@@ -1,15 +1,7 @@
 // Pick support points on the hips and thighs in the neutral rig. Project
 // their skinned positions onto a succession of planes normal to the skirt.
 // The upper ring follows the actual waist edge, including its joint blend.
-import {
-  BufferGeometry,
-  Float32BufferAttribute,
-  Matrix4,
-  Mesh,
-  Quaternion,
-  Vector3,
-  Euler,
-} from "three";
+import { BufferGeometry, Float32BufferAttribute, Matrix4, Mesh, Quaternion, Vector3 } from "three";
 import { MovingHem } from "./hem.js";
 import { weave, angleAt, columns, rows } from "./garment.js";
 
@@ -71,7 +63,7 @@ export class Skirt extends Mesh {
     geo.setIndex(index);
   }
 
-  update(garment, pose, panel, exercise = false, pane) {
+  update(garment, bend, panel, exercise = false, pane) {
     this.material.color.copy(garment.material.color);
     const inverse = new Matrix4().copy(this.parent.matrixWorld).invert();
     const p = new Vector3();
@@ -88,9 +80,8 @@ export class Skirt extends Mesh {
     }
     if (exercise) this.hem.update(this, panel);
     else {
-      const q = pose
-        ? new Quaternion().setFromEuler(new Euler(pose.pitch, pose.yaw, pose.roll, "YXZ"))
-        : new Quaternion();
+      const waist = bend?.section(heights[0]) ?? new Quaternion();
+      const upright = bend?.upright ?? waist;
       const rot = new Quaternion(),
         unrotate = new Quaternion(),
         center = new Vector3();
@@ -99,8 +90,7 @@ export class Skirt extends Mesh {
       const drape = panel?.[23] ?? 0;
       for (let i = 1; i < heights.length; i++) {
         const t = clamp((977 - heights[i]) / 345);
-        const lumbar = pose?.headPitch != null ? 0.67 : 0;
-        rot.identity().slerp(q, lumbar + (1 - lumbar) * t * t * (3 - 2 * t));
+        rot.slerpQuaternions(waist, upright, t * t * (3 - 2 * t));
         unrotate.copy(rot).invert();
         let x0 = Infinity,
           x1 = -Infinity,

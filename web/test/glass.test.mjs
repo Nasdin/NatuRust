@@ -281,7 +281,8 @@ test("the same finite plane contains the skinned torso, cloth and straps with a 
     for (let k = 0; k < 90; k++) e.hold(1 / 120, path);
     draw();
     checkArms(a, e.wasm, motion, n);
-    assert.ok(inspect(a.mesh, a.pane, a.trunk) > 25, "missing flat patch");
+    const patches = inspect(a.mesh, a.pane, a.trunk);
+    assert.ok(patches > 25, `missing flat patch on ${motion} at ${angle}°, ${patches} vertices`);
     assert.ok(inspect(a.garment.mesh, a.pane) > 5, "missing cloth contact");
     inspect(a.garment.straps.mesh, a.pane);
     if (outfit === "dress") checkSatin(a);

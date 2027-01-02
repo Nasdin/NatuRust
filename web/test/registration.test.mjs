@@ -8,6 +8,7 @@ import { Athlete } from "../athlete.js";
 import { Engine, conditions, animationVolumes, points } from "../engine.js";
 import { styles } from "../pattern.js";
 import { Paths } from "../stage.js";
+import { tableY } from "../table.js";
 import { loadFigure } from "./figure.mjs";
 
 const bytes = await readFile(new URL("../../dist/naturust.wasm", import.meta.url));
@@ -406,7 +407,7 @@ function checkReach(a, path) {
     const wrist = arm.tip.getWorldPosition(new Vector3());
     const [x, , z] = path.hands[sign > 0 ? 1 : 0];
     assert.ok(
-      wrist.distanceTo(new Vector3(x, sign > 0 ? -256 : -235, z)) < 0.01,
+      wrist.distanceTo(new Vector3(x, tableY + (sign > 0 ? 19 : 40), z)) < 0.01,
       "Wrist slipped off the table",
     );
     const foot = leg.tip.getWorldPosition(new Vector3());
@@ -590,100 +591,120 @@ test("the five strap cuts follow the posed shoulders between their seams", async
   );
 });
 
-test("Satin has a continuous waist and anchored straps throughout the reach", async () => {
-  const a = await actor(engine.wasm);
-  const fit = {
-    ...settings,
-    motion: 10,
-    outfit: "dress",
-    arms: 24,
-    volume: 750,
-    condition: "none",
-    softness: 1.5,
-    damping: 1,
-    slack: 1,
-  };
-  engine.configure(fit);
-  a.fit(engine.rest, fit.volume);
-  const p = new Vector3(),
-    q = new Vector3();
-  let waist = 0,
-    seamAngle = 0,
-    strap = 0;
-  const period = engine.wasm.clip_len(10);
-  assert.equal(period, 14 * 120);
-  for (let n = 0; n < 2 * period; n++) {
-    engine.advance(10, n);
-    if (n < period || n % 30) continue;
-    const { path, phase } = paths.at(10, n + 1);
-    a.group.rotation.set(path.pitch, path.yaw, path.roll, "YXZ");
-    a.group.position.set(path.x, path.y, path.z);
-    a.update(engine.moved, fit, path, phase, engine.gaps, engine.panel, engine.contact);
-    a.group.updateMatrixWorld(true);
-    const garment = a.garment.mesh;
-    const skirt = a.skirt.geometry.attributes.position;
-    assert.ok(skirt.array.every(Number.isFinite));
-    checkReach(a, path);
-    if ([570, 960, 1200].includes(n % period)) checkArm(a);
-    if (n % 120 === 0 || n % period === 1470) checkSkirt(a);
-    for (let i = 0; i < skirt.count; i += 149) {
-      assert.ok(
-        p.fromBufferAttribute(skirt, i).distanceTo(q.fromBufferAttribute(skirt, i + 148)) < 0.001,
-        "Open dress seam",
-      );
-    }
-    for (let i = 0; i < 149; i++) {
-      skinned(garment, 33 * i + 32, p);
-      q.fromBufferAttribute(skirt, i).applyMatrix4(a.skirt.matrixWorld);
-      waist = Math.max(waist, p.distanceTo(q));
-      // Independently transform a normal by the weighted joint rotations.
-      const j = 33 * i + 32;
-      const { normal, skinIndex, skinWeight } = garment.geometry.attributes;
-      p.set(0, 0, 0);
-      for (let k = 4 * j; k < 4 * j + 4; k++) {
-        const weight = skinWeight.array[k];
-        if (!weight) continue;
-        const b = skinIndex.array[k];
-        q.fromBufferAttribute(normal, j)
-          .transformDirection(garment.bindMatrix)
-          .transformDirection(garment.skeleton.boneInverses[b])
-          .transformDirection(garment.skeleton.bones[b].matrixWorld);
-        p.addScaledVector(q, weight);
+for (const [motion, label] of [
+  [10, "Satin"],
+  [6, "Wipe"],
+])
+  test(label + " keeps the waist, straps and arms registered throughout the reach", async (t) => {
+    const a = await actor(engine.wasm);
+    const fit = {
+      ...settings,
+      motion,
+      outfit: "dress",
+      arms: 24,
+      volume: 750,
+      condition: "none",
+      softness: 1.5,
+      damping: 1,
+      slack: 1,
+    };
+    engine.configure(fit);
+    a.fit(engine.rest, fit.volume);
+    const p = new Vector3(),
+      q = new Vector3();
+    let waist = 0,
+      seamAngle = 0,
+      strap = 0;
+    const period = engine.wasm.clip_len(motion);
+    assert.equal(period, (motion === 10 ? 14 : 5) * 120);
+    let clearance = Infinity;
+    const arm = a.armSurface.arm;
+    for (let n = 0; n < 2 * period; n++) {
+      engine.advance(motion, n);
+      if (n < period || n % 30) continue;
+      const { path, phase } = paths.at(motion, n + 1);
+      a.group.rotation.set(path.pitch, path.yaw, path.roll, "YXZ");
+      a.group.position.set(path.x, path.y, path.z);
+      a.update(engine.moved, fit, path, phase, engine.gaps, engine.panel, engine.contact);
+      a.group.updateMatrixWorld(true);
+      const garment = a.garment.mesh;
+      const skirt = a.skirt.geometry.attributes.position;
+      assert.ok(skirt.array.every(Number.isFinite));
+      checkReach(a, path);
+      for (const i of arm) {
+        skinned(a.mesh, i, p);
+        if (p.z > 352 && p.z < 868 && Math.abs(p.x) < 520) clearance = Math.min(clearance, p.y - tableY);
       }
-      q.fromBufferAttribute(a.skirt.geometry.attributes.normal, i).transformDirection(
-        a.skirt.matrixWorld,
-      );
-      seamAngle = Math.max(seamAngle, p.angleTo(q));
-    }
-    const straps = a.garment.straps;
-    for (const { front, back, base } of straps.ribbons) {
-      for (const [endpoint, idx] of [
-        [front, base + 2],
-        [back, base + 182],
-      ]) {
-        skinned(garment, endpoint, p);
-        skinned(straps.mesh, idx, q);
-        strap = Math.max(strap, p.distanceTo(q));
+      const angles = a.exercise.sides.map(({ arm }) => {
+        const direction = a.group
+          .worldToLocal(arm.mid.getWorldPosition(new Vector3()))
+          .sub(a.group.worldToLocal(arm.root.getWorldPosition(new Vector3())));
+        return (Math.atan2(direction.z, -direction.y) * 180) / Math.PI;
+      });
+      const swing = Math.max(-1, Math.min(1, (angles[0] - angles[1]) / 62));
+      assert.ok(Math.abs(path.arm - swing) < 0.00001, "input arm drive and posed skeleton differ");
+      if ((motion === 10 ? [570, 960, 1200] : [0, 240, 360]).includes(n % period)) checkArm(a);
+      if (n % 120 === 0 || n % period === 1470) checkSkirt(a);
+      for (let i = 0; i < skirt.count; i += 149) {
+        assert.ok(
+          p.fromBufferAttribute(skirt, i).distanceTo(q.fromBufferAttribute(skirt, i + 148)) < 0.001,
+          "Open dress seam",
+        );
+      }
+      for (let i = 0; i < 149; i++) {
+        skinned(garment, 33 * i + 32, p);
+        q.fromBufferAttribute(skirt, i).applyMatrix4(a.skirt.matrixWorld);
+        waist = Math.max(waist, p.distanceTo(q));
+        // Independently transform a normal by the weighted joint rotations.
+        const j = 33 * i + 32;
+        const { normal, skinIndex, skinWeight } = garment.geometry.attributes;
+        p.set(0, 0, 0);
+        for (let k = 4 * j; k < 4 * j + 4; k++) {
+          const weight = skinWeight.array[k];
+          if (!weight) continue;
+          const b = skinIndex.array[k];
+          q.fromBufferAttribute(normal, j)
+            .transformDirection(garment.bindMatrix)
+            .transformDirection(garment.skeleton.boneInverses[b])
+            .transformDirection(garment.skeleton.bones[b].matrixWorld);
+          p.addScaledVector(q, weight);
+        }
+        q.fromBufferAttribute(a.skirt.geometry.attributes.normal, i).transformDirection(
+          a.skirt.matrixWorld,
+        );
+        seamAngle = Math.max(seamAngle, p.angleTo(q));
+      }
+      const straps = a.garment.straps;
+      for (const { front, back, base } of straps.ribbons) {
+        for (const [endpoint, idx] of [
+          [front, base + 2],
+          [back, base + 182],
+        ]) {
+          skinned(garment, endpoint, p);
+          skinned(straps.mesh, idx, q);
+          strap = Math.max(strap, p.distanceTo(q));
+        }
       }
     }
-  }
-  assert.ok(waist < 0.001, `Waist detached by ${waist} mm`);
-  assert.ok(seamAngle < 0.001, `Waist normals diverged by ${seamAngle} radians`);
-  assert.ok(strap < 5, `Strap is more than its seam allowance from dress: ${strap} mm`);
-  // Changing to a study surface removes the entire garment and keeps the
-  // unmodified underlying geometry. Re-entering Satin has no painted layer.
-  const { path, phase } = paths.at(10, period);
-  const render = (outfit) =>
-    a.update(engine.moved, { ...fit, outfit }, path, phase, engine.gaps, engine.panel);
-  render("dress");
-  const body = a.mesh.geometry.attributes.position.array.slice();
-  for (const outfit of ["tape", "form", "dress"]) {
-    render(outfit);
-    assert.deepEqual(a.mesh.geometry.attributes.position.array, body);
-    assert.equal(a.garment.mesh.visible, outfit === "dress");
-    assert.equal(a.skirt.visible, outfit === "dress");
-    assert.equal(a.uniforms.nrForm.value, { form: 1, tape: 2, dress: 0 }[outfit]);
-    assert.ok(a.mesh.geometry.attributes.nrLining.array.every((v) => v === 0));
-  }
-  a.dispose();
-});
+    t.diagnostic(`Minimum forearm clearance ${clearance.toFixed(2)} mm`);
+    assert.ok(clearance > -0.01 && Number.isFinite(clearance));
+    assert.ok(waist < 0.001, `Waist detached by ${waist} mm`);
+    assert.ok(seamAngle < 0.001, `Waist normals diverged by ${seamAngle} radians`);
+    assert.ok(strap < 5, `Strap is more than its seam allowance from dress: ${strap} mm`);
+    // Changing to a study surface removes the entire garment and keeps the
+    // unmodified underlying geometry. Re-entering Satin has no painted layer.
+    const { path, phase } = paths.at(motion, period);
+    const render = (outfit) =>
+      a.update(engine.moved, { ...fit, outfit }, path, phase, engine.gaps, engine.panel);
+    render("dress");
+    const body = a.mesh.geometry.attributes.position.array.slice();
+    for (const outfit of ["tape", "form", "dress"]) {
+      render(outfit);
+      assert.deepEqual(a.mesh.geometry.attributes.position.array, body);
+      assert.equal(a.garment.mesh.visible, outfit === "dress");
+      assert.equal(a.skirt.visible, outfit === "dress");
+      assert.equal(a.uniforms.nrForm.value, { form: 1, tape: 2, dress: 0 }[outfit]);
+      assert.ok(a.mesh.geometry.attributes.nrLining.array.every((v) => v === 0));
+    }
+    a.dispose();
+  });

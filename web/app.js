@@ -2,7 +2,8 @@ import { bindGuide } from "./guide-player.js";
 import { loadEngine, points, animationVolumes } from "./engine.js";
 import { attachPad, zoomAt } from "./hands.js";
 import { study } from "./pattern.js";
-import { dress, exercise, initialShot, labSettings } from "./lab-settings.js";
+import { dress, initialShot, labSettings, selectMotion } from "./lab-settings.js";
+import { tableMotion } from "./path.js";
 import { lightingAt, lightingDefaults } from "./lighting.js";
 import { Take } from "./take.js";
 import { Viewer, drawPlot } from "./view.js";
@@ -168,7 +169,7 @@ function updateButtons() {
       ? "Blue shows compression and orange shows stretch. The scale compares local surface area with the fitted pose."
       : "Travel shows how far each point moves from the fitted pose before the skeleton rotates.";
   for (const name of ["point", "axis"]) byId(name).value = state[name];
-  const table = [6, 10].includes(state.motion) && state.follow;
+  const table = tableMotion(state.motion) && state.follow;
   const slider = byId("motionTime");
   const label = document.querySelector(`[data-motion="${state.motion}"]`).textContent.trim();
   byId("motionLabel").textContent = label;
@@ -178,12 +179,8 @@ function updateButtons() {
   showTime();
   byId("stage").dataset.surface = state.mode;
   byId("stage").classList.toggle(
-    "satin-camera",
-    !viewer.photo &&
-      state.motion === 10 &&
-      state.frame === "beauty" &&
-      state.follow &&
-      state.mode !== "points",
+    "closeup-camera",
+    !viewer.photo && state.frame === "beauty" && state.mode !== "points",
   );
   byId("frame").querySelector('[value="table"]').disabled = !table;
   if (!table && state.frame === "table") state.frame = "portrait";
@@ -413,8 +410,9 @@ function stopTake() {
   byId("captureTake").querySelector("span").textContent = "Record 5 s for MiniMax";
 }
 function setMotion(motion) {
-  const keepFrame = state.frame === "face" || state.frame === "contact" ? state.frame : null;
-  state.motion = motion;
+  const previous = state.frame;
+  if (viewer.photo) state.motion = motion;
+  else selectMotion(state, motion);
   state.follow = true;
   engine.armPose(state);
   state.lean = state.turn = state.tilt = 0;
@@ -422,16 +420,7 @@ function setMotion(motion) {
   engine.pose(state);
   if (viewer.photo) {
     if (state.mode === "original") state.mode = "solid";
-  } else if (motion === 10) {
-    state.frame = "beauty";
-    dress(state, "dress");
-    engine.setDrape(state.slack);
-  } else if (exercise(motion)) {
-    state.frame = "full";
-    state.graph = "motion";
-  } else if (state.frame === "full") state.frame = "portrait";
-  if (keepFrame) state.frame = keepFrame;
-  if (!viewer.photo) viewer.home();
+  } else if (previous !== state.frame) viewer.home();
   // Rest leaves the current displacement in place so it can decay.
   if (motion === 3) {
     stepIndex = 0;
@@ -577,6 +566,7 @@ function bindLab() {
       } else {
         state[key] = e.target.value;
         if (key === "frame") {
+          state.autoFrame = false;
           viewer.glass.frameChanged();
           viewer.home();
         }
@@ -598,11 +588,10 @@ function bindLab() {
       button.onclick = () => {
         const value = button.dataset[name];
         const next = typeof state[name] === "number" ? Number(value) : value;
-        if (state[name] === next && !(name === "motion" && next === 10 && state.outfit !== "dress"))
-          return;
+        if (state[name] === next) return;
         const pointsChanged = name === "mode" && (next === "points" || state.mode === "points");
         if (name === "tool" || name === "mode") viewer.cancelHands();
-        state[name] = next;
+        if (name !== "motion") state[name] = next;
         if (name === "tab" && next === "align" && state.mode === "original") state.mode = "solid";
         if (take && state.mode === "points") stopTake();
         if (pointsChanged && state.glass) {

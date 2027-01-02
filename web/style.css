@@ -1801,21 +1801,21 @@ dialog p {
     font-size: 10px;
   }
 }
-.stage.satin-camera {
+.stage.closeup-camera {
   --studio: radial-gradient(ellipse at 56% 50%, #7395ac 0%, #4d6c85 46%, #192e42 87%);
   --grid: radial-gradient(ellipse at 50% 49%, #173342, #0a1d29 68%, #07131d);
   background: var(--studio);
 }
-.stage.satin-camera[data-surface="mesh"] {
+.stage.closeup-camera[data-surface="mesh"] {
   background: var(--grid);
 }
-.stage.satin-camera[data-surface="split"] {
+.stage.closeup-camera[data-surface="split"] {
   background:
     var(--grid) left/50% 100% no-repeat,
     var(--studio) right/50% 100% no-repeat;
 }
-.stage.satin-camera::before,
-.stage.satin-camera::after {
+.stage.closeup-camera::before,
+.stage.closeup-camera::after {
   display: none;
 }
 #motions button {

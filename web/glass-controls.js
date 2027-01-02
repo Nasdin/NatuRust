@@ -68,7 +68,7 @@ export function bindGlass(view, state, update, play) {
     if (!state.glass) {
       state.tool = "touch";
       previousFrame = null;
-      if (state.frame === "face" || (state.frame === "beauty" && state.motion === 10)) {
+      if (state.frame === "face" || state.frame === "beauty") {
         previousFrame = state.frame;
         state.frame = "contact";
         view.home();

@@ -14,6 +14,7 @@ import {
 } from "three";
 
 import { Table, countertopWrist } from "./table.js";
+import { tableMotion } from "./path.js";
 import { Sole, gaitClearance } from "./sole.js";
 
 const vec = (...v) => new Vector3(...v);
@@ -198,10 +199,22 @@ class Lumbar {
     });
     this.local = this.chain[0].bone.parent.matrixWorld.clone().invert();
   }
+  // Orientation of the fitted waist seam between the hips and lower spine.
+  // Return the rotation into the cross-section plane, in figure space.
+  section(height) {
+    const [hip, lower] = this.chain;
+    const fraction = (lower.p.y - rootY - height) / (lower.p.y - hip.p.y);
+    return q()
+      .slerpQuaternions(this.waist, this.rotation, Math.max(0, Math.min(1, fraction)))
+      .invert();
+  }
   place(inverse) {
     const [hip, lower, chest] = this.chain;
     const rotation = q().slerp(inverse, 0.82);
     const waist = q().slerp(inverse, 0.43);
+    this.rotation = rotation;
+    this.waist = waist;
+    this.upright = inverse.clone().invert();
     const position = lower.p
       .clone()
       .sub(chest.p)
@@ -279,6 +292,7 @@ export class Exercise {
   }
 
   apply(motion, phase, pose) {
+    this.bend = null;
     if (this.baseline != null) {
       this.hips.position.y = this.baseline;
       this.baseline = null;
@@ -330,14 +344,16 @@ export class Exercise {
       }
       return true;
     }
-    const stance = [1, 2, 4, 5, 6].includes(motion);
-    if (!stance && ![8, 9, 10].includes(motion)) return false;
+    const table = tableMotion(motion);
+    const stance = table || [1, 2, 4, 5].includes(motion);
+    if (!stance && motion !== 8 && motion !== 9) return false;
     const inverse = q()
       .setFromEuler(new Euler(pose.pitch, pose.yaw, pose.roll, "YXZ"))
       .invert();
     const local = (v) => v.sub(vec(pose.x, pose.y, pose.z)).applyQuaternion(inverse);
-    const pelvis = motion === 10 || stance ? this.lumbar.place(inverse) : null;
-    if (motion === 10) {
+    const pelvis = stance ? this.lumbar.place(inverse) : null;
+    if (stance) this.bend = this.lumbar;
+    if (table) {
       // Split the world-space target between the cervical joints. Looking
       // at the working hand must not twist the whole neck from one point.
       const gaze = q().setFromEuler(new Euler(pose.headPitch, pose.headYaw, pose.headRoll, "YXZ"));
@@ -354,24 +370,23 @@ export class Exercise {
         .multiply(this.neckFrame)
         .multiply(correction)
         .multiply(this.headFrame);
-    } else if (motion === 4 || motion === 6) {
-      const lookDown = motion === 6 ? 0.09 - 0.17 * Math.cos(phase * 2 * Math.PI) : -0.36 * pose.pitch;
+    } else if (motion === 4) {
+      const lookDown = -0.36 * pose.pitch;
       this.head.quaternion.copy(this.headRest).multiply(q().setFromAxisAngle(vec(1, 0, 0), lookDown));
     }
     for (const { sign, arm, leg, sole } of this.sides) {
       if (motion !== 9) {
-        const step = motion === 10 || motion === 6 ? 84 : stance ? 40 : 0;
+        const step = table ? 84 : stance ? 40 : 0;
         const foot = local(leg.end.clone().add(vec(0, pose.lift || 0, step)));
         const pole = vec(0, 0, 1).applyQuaternion(inverse);
-        if (stance) sole.support(leg, pelvis, foot, pole, inverse);
-        else if (pelvis) leg.plant(foot, pole, inverse, pelvis);
+        if (table) leg.plant(foot, pole, inverse, pelvis);
+        else if (stance) sole.support(leg, pelvis, foot, pole, inverse);
         else leg.aim(foot, pole, inverse);
       }
-      if (motion === 6 || motion === 10) {
+      if (table) {
         const wrist = local(vec(...countertopWrist(pose, sign)));
         const palm = inverse.clone().multiply(palmDown(sign));
-        if (motion === 10) arm.reach(pose, sign, wrist, palm);
-        else arm.aim(wrist, vec(sign * 0.63, -0.52, -1).applyQuaternion(inverse), palm);
+        arm.reach(pose, sign, wrist, palm);
       } else if (motion === 9) {
         // The inherited bind pose has slightly asymmetric palm thickness.
         const palmHeight = sign > 0 ? 19 : 28;
@@ -381,7 +396,7 @@ export class Exercise {
         arm.aim(wrist, pole, inverse.clone().multiply(palm));
       }
     }
-    return motion === 9 || motion === 6 || motion === 10;
+    return motion === 9 || table;
   }
 }
 

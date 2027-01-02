@@ -2,10 +2,20 @@ import { conditions, defaultFit, animationVolumes } from "./engine.js";
 import { study, styles } from "./pattern.js";
 import { motionNames } from "./shots.js";
 import { lightingDefaults, readLights } from "./lighting.js";
+import { tableMotion } from "./path.js";
 
 export const glassDefaults = Object.freeze({ angle: 0, depth: 0, x: 0, y: 0, loop: false });
 export const exercise = (motion) => [0, 7, 8, 9].includes(motion);
 export const slackFor = (outfit) => (outfit === "dress" ? 1 : outfit === "top" ? 0.45 : 0.08);
+
+// A clip selects a performance, never a new fit, support or outfit.
+// Follow a manual camera choice unless the prop it frames is absent.
+export function selectMotion(state, motion) {
+  state.motion = motion;
+  if (state.frame === "table" && !tableMotion(motion)) state.autoFrame = true;
+  if (state.autoFrame && !(state.glass && state.frame === "contact"))
+    state.frame = exercise(motion) ? "full" : "beauty";
+}
 export function dress(state, outfit) {
   state.outfit = outfit;
   state.slack = slackFor(outfit);
@@ -40,6 +50,7 @@ export function labSettings({ search = "", hash = "" } = {}, compact = false) {
     trails: false,
     graph: "gap",
     frame: "beauty",
+    autoFrame: true,
     tab: "motion",
     outfit: "dress",
     fabric: "#95afcd",
@@ -64,13 +75,10 @@ export function labSettings({ search = "", hash = "" } = {}, compact = false) {
     Object.assign(state, readLights(query));
     if (query.get("tab") === "light") state.tab = "light";
     const motion = motionNames.indexOf(query.get("motion"));
-    if (motion >= 0) state.motion = motion;
+    if (motion >= 0) selectMotion(state, motion);
     const volume = Number(query.get("volume"));
     if (animationVolumes.includes(volume)) state.volume = volume;
-    if (exercise(motion)) {
-      state.frame = "full";
-      dress(state, "sports");
-    }
+    if (exercise(motion)) state.graph = "motion";
     const support = query.get("support");
     if (conditions.includes(support)) state.condition = support;
     const outfit = query.get("outfit");
@@ -78,9 +86,11 @@ export function labSettings({ search = "", hash = "" } = {}, compact = false) {
     const frame = query.get("frame");
     if (
       ["beauty", "portrait", "face", "close", "full", "contact"].includes(frame) ||
-      (frame === "table" && [6, 10].includes(state.motion))
-    )
+      (frame === "table" && tableMotion(state.motion))
+    ) {
       state.frame = frame;
+      state.autoFrame = false;
+    }
     state.motionMap = ["1", "area"].includes(query.get("map"));
     if (query.get("map") === "area") state.metric = "area";
     state.nedo = query.get("nedo") !== "0";

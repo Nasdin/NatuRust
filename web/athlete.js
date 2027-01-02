@@ -411,7 +411,10 @@ export class Athlete {
         this.uniforms.nrLookDown.value,
       );
     this.uniforms.nrSkull.value.setFromMatrix4(this.headPose.extractRotation(this.headPose));
-    const contact = this.body || glass ? this.armSurface.update(this.chest) : null;
+    const contact =
+      this.body || glass
+        ? this.armSurface.update(this.chest, follow && pose.hands ? pose : null, this.group)
+        : null;
     if (glass && !this.pane) {
       this.pane = new GlassPane(this.diffusion.uniforms.nrPass);
       this.group.add(this.pane);
@@ -449,13 +452,7 @@ export class Athlete {
     }
     this.skirt.visible = outfit === "dress";
     if (this.skirt.visible)
-      this.skirt.update(
-        this.garment.mesh,
-        follow ? pose : null,
-        panel,
-        follow && exercise(motion),
-        pane,
-      );
+      this.skirt.update(this.garment.mesh, this.exercise.bend, panel, follow && exercise(motion), pane);
   }
 
   placeArms(swing, arms) {

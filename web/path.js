@@ -9,6 +9,33 @@ function integrate(values, dt) {
   return out.map((x) => x - offset);
 }
 
+export const tableMotion = (clip) => clip === 6 || clip === 10;
+
+// The two table strokes share one retargeted skeleton. Read the base pose
+// from Rust, independent of temporary manual overrides or glass contact.
+function tablePath(api, clip, i) {
+  const at = (axis) => api.table_pose(clip, i, axis);
+  return {
+    hands: [0, 3].map((start) => [0, 1, 2].map((d) => 1000 * at(start + d))),
+    headPitch: at(6),
+    headYaw: at(7),
+    headRoll: at(8),
+    eyelid: at(9),
+    jaw: at(10),
+    smile: at(11),
+    leftTurn: at(12),
+    leftRise: at(13),
+    leftX: at(14),
+    leftY: at(15),
+    leftZ: at(16),
+    rightTurn: at(17),
+    rightRise: at(18),
+    rightX: at(19),
+    rightY: at(20),
+    rightZ: at(21),
+  };
+}
+
 export function rigPath(api, clip) {
   const n = api.clip_len(clip),
     dt = api.interval(clip);
@@ -23,33 +50,7 @@ export function rigPath(api, clip) {
       arm: api.channel(clip, i, 9),
       lift: api.pose(clip, i, 6) * 1000,
       squat: api.pose(clip, i, 7),
-      hands:
-        clip === 6 || clip === 10
-          ? [0, 1].map((arm) =>
-              [0, 1, 2].map(
-                (d) =>
-                  1000 * (clip === 6 ? api.wipe_joint(i, arm, 2, d) : api.sweep_pose(i, 3 * arm + d)),
-              ),
-            )
-          : undefined,
-      ...(clip === 10 && {
-        headPitch: api.sweep_pose(i, 6),
-        headYaw: api.sweep_pose(i, 7),
-        headRoll: api.sweep_pose(i, 8),
-        eyelid: api.sweep_pose(i, 9),
-        jaw: api.sweep_pose(i, 10),
-        smile: api.sweep_pose(i, 11),
-        leftTurn: api.sweep_pose(i, 12),
-        leftRise: api.sweep_pose(i, 13),
-        leftX: api.sweep_pose(i, 14),
-        leftY: api.sweep_pose(i, 15),
-        leftZ: api.sweep_pose(i, 16),
-        rightTurn: api.sweep_pose(i, 17),
-        rightRise: api.sweep_pose(i, 18),
-        rightX: api.sweep_pose(i, 19),
-        rightY: api.sweep_pose(i, 20),
-        rightZ: api.sweep_pose(i, 21),
-      }),
+      ...(tableMotion(clip) && tablePath(api, clip, i)),
     }));
   }
   const column = (k) => Array.from({ length: n }, (_, i) => api.channel(clip, i, k));

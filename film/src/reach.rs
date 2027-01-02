@@ -1,7 +1,7 @@
 //! Retarget motion to the skinned avatar, in bind-space mm.
 //! The solver and the renderer use the same arm segments for contact.
 //! The avatar has shorter arms than the generic WipeFrame skeleton.
-use crate::WipeFrame;
+use crate::{TABLE_HEIGHT, WipeFrame};
 use naturust::Vec3;
 use std::array::from_fn;
 
@@ -17,9 +17,9 @@ pub struct Reach {
 fn local_wrist(pose: &WipeFrame, side: usize) -> Vec3 {
     let [x, y, z, pitch, yaw, roll] = pose.torso;
     let [px, _, pz] = pose.arms[1 - side][2];
-    // Palm clearance on the 62 mm higher counter. The wiping hand
-    // rests on a cloth and each hand has a different palm thickness.
-    let py = if side == 0 { -256. } else { -235. };
+    // The palms have different thicknesses. The moving hand also rests
+    // on a 12 mm towel. Use the same worktop as the source trajectory.
+    let py = TABLE_HEIGHT * 1000. + if side == 0 { 19. } else { 28. + 12. };
     let (dx, dy, dz) = (1000. * (px - x), py - 1000. * y, 1000. * (pz - z));
     let (a, b) = pitch.sin_cos();
     let (c, d) = yaw.sin_cos();
@@ -157,21 +157,44 @@ mod tests {
     #[test]
     fn every_reach_respects_the_bone_lengths_and_the_table() {
         let span = |a: Vec3, b: Vec3| (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt();
-        for i in 0..crate::SWEEP_FRAMES {
-            let pose = crate::sweep(i);
-            for (side, (upper, lower)) in [(223.6133, 230.1125), (236.997, 232.2292)]
-                .into_iter()
-                .enumerate()
-            {
-                let arm = Reach::solve(&pose, side);
-                assert!((span(arm.shoulder, arm.elbow) - upper).abs() < 1e-6);
-                assert!((span(arm.wrist, arm.elbow) - lower).abs() < 1e-6);
-                let [_, y, _, pitch, _, roll] = pose.torso;
-                let [a, b, c] = arm.elbow;
-                let level =
-                    y * 1000. + pitch.cos() * (a * roll.sin() + b * roll.cos()) - c * pitch.sin();
-                assert!(level > -275., "elbow below counter at {i}, {side}: {level}");
+        for preset in [crate::Preset::Satin, crate::Preset::Wipe] {
+            let clip = crate::Clip::new(preset);
+            for i in 0..clip.samples.len() {
+                let pose = preset.table_frame(i).unwrap();
+                for (side, (upper, lower)) in [(223.6133, 230.1125), (236.997, 232.2292)]
+                    .into_iter()
+                    .enumerate()
+                {
+                    let arm = clip.reach(i).unwrap()[side];
+                    let label = || format!("{preset:?} frame {i}, arm {side}");
+                    assert!(
+                        arm.turn > 0. && arm.rise > 0.,
+                        "fixed shoulder at {}",
+                        label()
+                    );
+                    assert!(
+                        (span(arm.shoulder, arm.elbow) - upper).abs() < 1e-6,
+                        "upper arm changed length at {}",
+                        label()
+                    );
+                    assert!(
+                        (span(arm.wrist, arm.elbow) - lower).abs() < 1e-6,
+                        "forearm changed length at {}",
+                        label()
+                    );
+                    assert_eq!(arm.wrist, local_wrist(&pose, side));
+                    let [_, y, _, pitch, _, roll] = pose.torso;
+                    let [a, b, c] = arm.elbow;
+                    let level = y * 1000. + pitch.cos() * (a * roll.sin() + b * roll.cos())
+                        - c * pitch.sin();
+                    assert!(
+                        level > 1000. * TABLE_HEIGHT + 42.,
+                        "no forearm clearance at {}: {level}",
+                        label()
+                    );
+                }
             }
+            assert!(preset.table_frame(clip.samples.len()).is_none());
         }
     }
 }

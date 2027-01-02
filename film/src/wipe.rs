@@ -6,7 +6,7 @@ use std::array::from_fn;
 
 const UPPER: f64 = 0.285;
 const LOWER: f64 = 0.250;
-pub const TABLE_HEIGHT: f64 = -0.337;
+pub const TABLE_HEIGHT: f64 = -0.304;
 
 /// Explicit geometry keeps the renderer and the physics drive synchronized.
 pub struct WipeFrame {
@@ -34,9 +34,15 @@ fn elbow(shoulder: Vec3, wrist: Vec3, side: f64) -> Vec3 {
     let distance = dot(offset, offset).sqrt();
     let along = (distance * distance + UPPER * UPPER - LOWER * LOWER) / (2. * distance);
     let radius = (UPPER * UPPER - along * along).sqrt();
-    let pole = [side * 0.72, 0., -1.];
-    let side_axis = unit(from_fn(|i| pole[i] - dot(pole, axis) * axis[i]));
-    from_fn(|i| shoulder[i] + along * axis[i] + radius * side_axis[i])
+    let center: Vec3 = from_fn(|i| shoulder[i] + along * axis[i]);
+    // Stay on the outside of the circle throughout the stroke. Switching
+    // sides when a wrist crosses the chest would snap the elbow across it.
+    let floor = TABLE_HEIGHT + 0.055;
+    let across = unit([axis[2], 0., -axis[0]]);
+    let up = unit(from_fn(|i| f64::from(i == 1) - axis[i] * axis[1]));
+    let lift = ((floor - center[1]) / up[1]).clamp(-0.67 * radius, radius);
+    let horizontal = side * (radius * radius - lift * lift).sqrt();
+    from_fn(|i| center[i] + lift * up[i] + horizontal * across[i])
 }
 
 impl WipeFrame {
@@ -49,27 +55,27 @@ impl WipeFrame {
         };
         let wipe = ease(0.5, 2.18) - ease(2.20, 3.95);
         let lean = ease(0.25, 1.96) - ease(2.40, 4.35);
-        let pitch = 0.255 + 0.201 * lean;
-        let yaw = 0.147 * wipe;
-        let roll = 0.055 * wipe;
+        // Start at the Satin table. Preserve the wide 267 mm towel stroke
+        // and fixed bracing hand, using the same initial torso transform.
+        let [x, y, z, p, yaw, roll] = crate::sweep(0).torso;
+        let pitch = p + 0.12 * lean;
         let chest = [
-            0.044 * wipe,
-            0.38 * (pitch.cos() - 1.) - 0.012 * lean,
-            0.38 * pitch.sin(),
+            x + 0.044 * wipe,
+            y + 0.38 * (pitch.cos() - p.cos()) - 0.012 * lean,
+            z + 0.38 * (pitch.sin() - p.sin()),
         ];
         Self::with_hands(
             chest,
-            [pitch, yaw, roll],
+            [pitch, yaw + 0.147 * wipe, roll + 0.055 * wipe],
             [
-                [-0.212 + 0.267 * wipe, 0.302 + 0.044 * lean],
-                [0.212, 0.269],
+                [-0.212 + 0.267 * wipe, 0.533 + 0.062 * lean],
+                [0.212, 0.511],
             ],
         )
     }
 
     pub(super) fn with_hands(chest: Vec3, [pitch, yaw, roll]: Vec3, hands: [[f64; 2]; 2]) -> Self {
         let rot = rotation(pitch, yaw, roll);
-        let mut angles = [0.; 2];
         let arms = from_fn(|arm| {
             let sign = if arm == 0 { -1. } else { 1. };
             let socket = [sign * 0.170, 0.099, -0.037];
@@ -78,16 +84,22 @@ impl WipeFrame {
             let [x, z] = hands[arm];
             let wrist = [x, TABLE_HEIGHT + if arm == 0 { 0.042 } else { 0.030 }, z];
             let elbow = elbow(shoulder, wrist, sign);
-            let upper = from_fn(|i| elbow[i] - shoulder[i]);
-            let local = |axis: usize| dot(upper, rot.map(|row| row[axis]));
-            angles[arm] = local(2).atan2(-local(1)).to_degrees();
             [shoulder, elbow, wrist]
         });
-        Self {
+        let mut pose = Self {
             torso: [chest[0], chest[1], chest[2], pitch, yaw, roll],
             arms,
-            swing: arm_swing(angles[1], angles[0]),
-        }
+            swing: 0.,
+        };
+        // Drive NatuRust with the arms of the rendered character. The
+        // longer guide skeleton is retained only for the public joint API.
+        let [left, right] = [0, 1].map(|side| {
+            let arm = crate::Reach::solve(&pose, side);
+            let [_, y, z] = crate::elastic::sub(arm.elbow, arm.shoulder);
+            z.atan2(-y).to_degrees()
+        });
+        pose.swing = arm_swing(left, right);
+        pose
     }
 }
 

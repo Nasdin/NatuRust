@@ -23,7 +23,6 @@ const point = actor.group.position.clone();
 const origin = point.clone().set(3.25723, 0, -31.7255);
 for (const [id, name] of [
   [0, "run"],
-  [6, "wipe"],
   [7, "walk"],
   [9, "pushup"],
 ]) {
