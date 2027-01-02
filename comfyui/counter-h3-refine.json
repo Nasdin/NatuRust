@@ -11,8 +11,8 @@
         0
       ],
       "size": [
-        340,
-        520
+        352,
+        582
       ],
       "flags": {},
       "order": 0,
@@ -41,7 +41,7 @@
         "naturust-counter-satin.png",
         "image"
       ],
-      "color": "#223c45",
+      "color": "#654131",
       "bgcolor": "#1c2a32"
     },
     {
@@ -49,12 +49,12 @@
       "type": "LoadVideo",
       "title": "02 · Motion Lab · Video 1",
       "pos": [
-        0,
-        605
+        409,
+        0
       ],
       "size": [
-        340,
-        510
+        352,
+        582
       ],
       "flags": {},
       "order": 1,
@@ -77,7 +77,7 @@
         "naturust-counter-satin.mp4",
         "image"
       ],
-      "color": "#223c45",
+      "color": "#1a514e",
       "bgcolor": "#1c2a32"
     },
     {
@@ -85,12 +85,12 @@
       "type": "GetVideoComponents",
       "title": "226 images · use full clip",
       "pos": [
-        442,
-        692
+        410,
+        668
       ],
       "size": [
-        276,
-        146
+        350,
+        100
       ],
       "flags": {},
       "order": 2,
@@ -146,11 +146,11 @@
       "type": "CLIPLoader",
       "title": "Qwen3-VL · MiniMax H3",
       "pos": [
-        420,
-        -260
+        424,
+        -397
       ],
       "size": [
-        438,
+        371,
         132
       ],
       "flags": {},
@@ -190,11 +190,11 @@
       "type": "VAELoader",
       "title": "H3 · Video VAE",
       "pos": [
-        420,
-        -55
+        0,
+        -458
       ],
       "size": [
-        438,
+        348,
         65
       ],
       "flags": {},
@@ -233,11 +233,11 @@
       "type": "VAELoader",
       "title": "H3 · Audio VAE",
       "pos": [
-        420,
-        85
+        0,
+        -314
       ],
       "size": [
-        438,
+        348,
         65
       ],
       "flags": {},
@@ -275,12 +275,12 @@
       "type": "MiniMaxH3ReferenceToVideo",
       "title": "Reuse the first pass input sizes",
       "pos": [
-        1005,
-        140
+        824,
+        0
       ],
       "size": [
-        480,
-        688
+        425,
+        617
       ],
       "flags": {},
       "order": 6,
@@ -391,15 +391,16 @@
         896,
         226,
         "match"
-      ]
+      ],
+      "color": "#334760"
     },
     {
       "id": 8,
       "type": "UNETLoader",
       "title": "H3 · Reference to video",
       "pos": [
-        1000,
-        -608
+        885,
+        -898
       ],
       "size": [
         455,
@@ -441,8 +442,8 @@
       "type": "LoraLoaderModelOnly",
       "title": "Character Swap v1.5 · 0.80",
       "pos": [
-        1000,
-        -435
+        885,
+        -725
       ],
       "size": [
         455,
@@ -490,8 +491,8 @@
       "type": "LoraLoaderModelOnly",
       "title": "Motion Repair V2 · 0.45",
       "pos": [
-        1000,
-        -257
+        885,
+        -547
       ],
       "size": [
         455,
@@ -539,8 +540,8 @@
       "type": "LoraLoaderModelOnly",
       "title": "H3 Ref2V Turbo · 1.00",
       "pos": [
-        1000,
-        -82
+        885,
+        -372
       ],
       "size": [
         455,
@@ -784,11 +785,11 @@
       "type": "LoadLatent",
       "title": "03 · Load the first video latent",
       "pos": [
-        425,
-        873
+        0,
+        668
       ],
       "size": [
-        425,
+        361,
         88
       ],
       "flags": {},
@@ -810,18 +811,19 @@
       },
       "widgets_values": [
         "naturust-satin-226.latent"
-      ]
+      ],
+      "color": "#345162"
     },
     {
       "id": 26,
       "type": "LatentUpscaleModelLoader",
       "title": "H3 native 3D upscaler",
       "pos": [
-        425,
-        1054
+        386,
+        941
       ],
       "size": [
-        449,
+        453,
         90
       ],
       "flags": {},
@@ -1498,10 +1500,10 @@
   "config": {},
   "extra": {
     "ds": {
-      "scale": 0.42,
+      "scale": 0.73,
       "offset": [
-        85,
-        694
+        124,
+        207
       ]
     }
   },

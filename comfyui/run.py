@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import time
+from urllib.parse import urlencode
 from uuid import UUID
 
 ROOT = Path(__file__).resolve().parent
@@ -29,13 +30,17 @@ MEDIA = {
 }
 
 
+def upload_name(data, path):
+    return "naturust-" + sha256(data).hexdigest()[:20] + path.suffix.lower()
+
+
 class Comfy:
     """Use only IPv4 loopback. Never forward local media to a proxy or redirect."""
 
     def __init__(self, port):
         self.port = port
 
-    def request(self, route, body=None, kind="application/json"):
+    def request(self, route, body=None, kind="application/json", *, binary=False):
         conn = HTTPConnection("127.0.0.1", self.port, timeout=60)
         try:
             conn.request(
@@ -50,7 +55,7 @@ class Comfy:
                 raise ValueError(
                     f"ComfyUI {route} returned HTTP {reply.status}. {data[:700].decode(errors='replace')}"
                 )
-            return json.loads(data)
+            return data if binary else json.loads(data)
         except (OSError, HTTPException) as exc:
             raise ValueError(
                 f"Check ComfyUI on 127.0.0.1:{self.port}. Request {route} failed ({exc})."
@@ -60,7 +65,7 @@ class Comfy:
 
     def upload(self, path):
         data = path.read_bytes()
-        name = "naturust-" + sha256(data).hexdigest()[:20] + path.suffix.lower()
+        name = upload_name(data, path)
         boundary = secrets.token_hex(24)
         mime = mimetypes.guess_type(name)[0] or "application/octet-stream"
         header = (
@@ -80,7 +85,7 @@ class Comfy:
         result = self.request("/prompt", json.dumps({"prompt": graph}).encode())
         return UUID(result["prompt_id"])
 
-    def wait(self, job, timeout=6 * 3600):
+    def wait(self, job, timeout=6 * 3600, *, review=None):
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             history = self.request(f"/history/{job}").get(str(job))
@@ -95,12 +100,17 @@ class Comfy:
                             f"{event} at {info.get('node_type', 'render')}. {info.get('exception_message', '')}"
                         )
                 raise ValueError("The job did not complete. Check the ComfyUI queue.")
-            for output in history.get("outputs", {}).values():
+            outputs = history.get("outputs", {})
+            # The kit saves its final movie at node 22. Other nodes can emit previews.
+            candidates = [outputs.get("22", {})] if review else outputs.values()
+            for output in candidates:
                 for key in ("images", "videos", "gifs"):
                     for item in output.get(key, []):
                         if item.get("type") == "output" and item["filename"].lower().endswith(
                             ".mp4"
                         ):
+                            if review:
+                                review.save(self, history["prompt"][2], item)
                             return Path("output") / item["subfolder"] / item["filename"]
             raise ValueError("No saved MP4 in the completed job. Check the Save Video node.")
         raise ValueError(f"The job may still be running. Check again with --resume {job}.")
@@ -303,10 +313,93 @@ def reuse_first_pass(graph, server, job):
         graph[key]["inputs"][field] = value
 
 
-def queue(server, graph):
+class Review:
+    """Keep the final MP4 next to an offline comparison with this exact take."""
+
+    def __init__(self, folder, control):
+        self.folder = folder
+        if folder.exists() or folder.is_symlink() or not folder.parent.is_dir():
+            raise ValueError("Choose a new --review folder inside an existing directory.")
+        extracted = (ROOT / "api").is_dir()
+        self.tool = (
+            ROOT / "review/compare.py" if extracted else ROOT.parent / "tools/compare_counter.py"
+        )
+        icon = self.tool.with_name("icon.svg") if extracted else ROOT.parent / "assets/icon.svg"
+        files = [self.tool, self.tool.with_name("counter-report.html"), icon]
+        if not all(path.is_file() for path in files):
+            raise ValueError("Missing review files. Extract a complete 9.4 s kit.")
+        self.check_tools()
+        self.wan = (ROOT / "api/motion-wan.api.json").is_file()
+        self.control = upload_name(control.read_bytes(), control)
+        self.guide = control
+        if self.wan:
+            originals = [
+                p for p in self.tool.parent.glob("original.*") if p.suffix in (".mp4", ".webm")
+            ]
+            if len(originals) != 1:
+                raise ValueError(
+                    "Expected one original recording in review/. Extract a fresh Wan ZIP."
+                )
+            self.guide = originals[0]
+        self.recording = (
+            upload_name(self.guide.read_bytes(), self.guide) if self.wan else self.control
+        )
+
+    @staticmethod
+    def check_tools():
+        if not all(shutil.which(name) for name in ("ffprobe", "ffmpeg")):
+            raise ValueError("--review needs ffprobe and ffmpeg with libx264 on PATH.")
+        encoders = subprocess.check_output(["ffmpeg", "-v", "error", "-encoders"])
+        if b"libx264" not in encoders.split():
+            raise ValueError("--review requires an FFmpeg build with the libx264 encoder.")
+
+    def check_take(self, graph):
+        generator = "WanVaceToVideo" if self.wan else "MiniMaxH3ReferenceToVideo"
+        videos = [n["inputs"]["file"] for n in graph.values() if n["class_type"] == "LoadVideo"]
+        if videos != [self.control] or not any(
+            n["class_type"] == generator for n in graph.values()
+        ):
+            raise ValueError(
+                "This job does not match the uploaded take. Use the original kit and job ID "
+                "from run.py or compare a saved MP4 with review/compare.py."
+            )
+
+    def save(self, server, graph, item):
+        self.check_take(graph)
+        if upload_name(self.guide.read_bytes(), self.guide) != self.recording:
+            raise ValueError(
+                "Recording changed during rendering. Restore it before using --resume."
+            )
+        name = item["filename"]
+        if item["subfolder"] != "NatuRust" or not re.fullmatch(r"AI-generated-[\w-]+\.mp4", name):
+            raise ValueError("Unexpected output path. Choose a job from this kit.")
+        params = urlencode({"type": "output", "subfolder": "NatuRust", "filename": name})
+        data = server.request("/view?" + params, binary=True)
+        if data[4:8] != b"ftyp":
+            raise ValueError("The ComfyUI output is not an MP4. Check the saved video.")
+        # Never merge two runs, even if another job finished while we were waiting.
+        self.folder.mkdir()
+        video = self.folder / ("AI-generated-Wan.mp4" if self.wan else "AI-generated-H3.mp4")
+        report = self.folder / "index.html"
+        with video.open("xb") as f:
+            f.write(data)
+        print("Saved", video, flush=True)
+        command = [sys.executable, "-I", str(self.tool), str(video.resolve())]
+        command += [
+            "--guide",
+            str(self.guide.resolve()),
+            "--visual",
+            "--report",
+            str(report.resolve()),
+        ]
+        subprocess.run(command, check=True)
+        print("Open", report, "in a browser to compare all 226 frames offline.")
+
+
+def queue(server, graph, review=None):
     job = server.submit(graph)
     print(f"Queued. To reconnect use --resume {job}", flush=True)
-    print("ComfyUI saved", server.wait(job))
+    print("ComfyUI saved", server.wait(job, review=review))
     return job
 
 
@@ -343,21 +436,37 @@ def main():
     p.add_argument("--guide", type=Path, help="H3 only. Use a 9.4 s Motion Lab MP4 or WebM")
     p.add_argument("--portrait", type=Path, help="replace the fictional adult portrait")
     p.add_argument("--prompt", help="replace the video description")
+    p.add_argument(
+        "--review",
+        type=Path,
+        metavar="FOLDER",
+        help="save the final MP4 and an offline comparison in a new folder (requires FFmpeg)",
+    )
     args = p.parse_args()
     if not 1 <= args.port <= 65535:
         p.error("port must be between 1 and 65535")
-    if (args.resume or args.refine) and (args.guide or args.portrait or args.prompt or args.hd):
+    if args.review and not (args.run or args.resume):
+        p.error("Use --review with --run or --resume ID.")
+    if (args.resume or args.refine) and (
+        (args.guide and not args.review) or args.portrait or args.prompt or args.hd
+    ):
         p.error("Existing jobs keep their original settings. Omit the new take options.")
     server = Comfy(args.port)
+    review = None
+    if not (args.resume or args.refine) or args.review:
+        graph, uploads = prepare(ROOT, args)
+        if args.review:
+            [control] = [path for _, field, path in uploads if field == "file"]
+            review = Review(args.review, control)
     if args.resume:
-        print("ComfyUI saved", server.wait(args.resume))
+        print("ComfyUI saved", server.wait(args.resume, review=review))
         return
     hd = refinement(ROOT) if args.hd or args.refine else None
     if args.refine:
         graph, uploads = hd, []
         reuse_first_pass(graph, server, args.refine)
-    else:
-        graph, uploads = prepare(ROOT, args)
+        if review:
+            review.check_take(graph)
     check_models(graph, server.request("/object_info"), hd if args.hd else {})
     if not args.run:
         count = "both passes in order" if args.hd else "one render"
@@ -365,10 +474,10 @@ def main():
         return
     for inputs, field, path in uploads:
         inputs[field] = server.upload(path)
-    job = queue(server, graph)
+    job = queue(server, graph, None if args.hd else review)
     if args.hd:
         reuse_first_pass(hd, server, job)
-        queue(server, hd)
+        queue(server, hd, review)
 
 
 if __name__ == "__main__":

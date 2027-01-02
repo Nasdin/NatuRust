@@ -41,6 +41,12 @@ ${hd ? "Add --hd to both commands for the second pass.\n" : ""}Repeat an interru
     files["review/counter-report.html"] = strToU8(review.template);
     files["review/icon.svg"] = strToU8(review.icon);
     instructions += `
+Save the MP4 and a side-by-side comparison in one run
+  python run.py --run --review take-01
+Use a new folder name. This queues one render. For an existing run.py job,
+use --resume JOB_ID instead of --run. Open take-01/index.html offline.
+This option requires ffmpeg with libx264 and ffprobe on PATH.
+
 Compare your result with the original 226-frame recording
   python review/compare.py "RESULT.mp4" --visual --report check.html
 Replace RESULT.mp4 with the path to the finished 24 fps clip. Run this from

@@ -11,6 +11,20 @@ One [satin performance](../assets/demos/counter-guide.mp4), one [kitchen portrai
 
 Extract each ZIP into its own folder. Both include `python run.py` to check for missing nodes and model files without starting a render. The [optional H3 pass at 992 × 1472](counter.md#refine-a-take) reuses the first take’s saved latent. Check [MiniMax’s restrictions on use and display of H3 clips](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) first.
 
+## Save a video and a comparison together
+
+Start ComfyUI. From either extracted 9.4 s kit, use Python 3.10 or later with FFmpeg (including libx264) and FFprobe on your path.
+
+```sh
+python run.py --run --review take-01
+```
+
+This queues **one** local render. Open `take-01/index.html` to scrub the original recording and the AI video together. The standalone MP4 sits beside it. For the [two-pass H3 workflow](counter.md#refine-a-take), add `--hd` to review the final pass. The first pass stays in ComfyUI’s output folder.
+
+To recover an existing `run.py` job without queuing it again, use `python run.py --resume JOB_ID --review take-02`. Keep the same kit and choose a new folder. If you used a custom H3 `--guide`, supply that file again. The runner checks the uploaded video’s name against the take’s content hash before fetching the MP4 from local ComfyUI. Wan uses the corresponding original recording for the comparison. A job started from the editor can use the [saved MP4 method](#compare-the-result-offline).
+
+The [MiniMax terms](counter.md#make-a-local-minimax-h3-video) apply to both the H3 movie and any report that embeds it.
+
 ## Install the models
 
 Every ZIP contains an optional [model installer](get_models.py). Open a terminal **inside the extracted folder**. Substitute the path to your existing `ComfyUI/models` folder. Use Python 3.10 or later and replace `python` with `python3` if needed.

@@ -11,7 +11,7 @@
       "title": "Wan 2.1 VACE · diffusion",
       "pos": [
         0,
-        0
+        -550
       ],
       "size": [
         382,
@@ -53,8 +53,8 @@
       "type": "ModelSamplingSD3",
       "title": "Flow shift",
       "pos": [
-        443,
-        0
+        434,
+        -550
       ],
       "size": [
         275,
@@ -92,8 +92,8 @@
       "type": "CLIPLoader",
       "title": "UMT5 XXL · scaled FP8",
       "pos": [
-        0,
-        176
+        430,
+        -362
       ],
       "size": [
         382,
@@ -138,10 +138,10 @@
       "title": "Wan 2.1 VAE",
       "pos": [
         0,
-        380
+        -362
       ],
       "size": [
-        382,
+        369,
         68
       ],
       "flags": {},
@@ -180,12 +180,12 @@
       "type": "CLIPTextEncode",
       "title": "01 · Kitchen shot",
       "pos": [
-        442,
-        158
+        824,
+        0
       ],
       "size": [
-        457,
-        258
+        425,
+        323
       ],
       "flags": {},
       "mode": 0,
@@ -212,19 +212,20 @@
       },
       "widgets_values": [
         "One continuous live-action medium shot of the same fictional adult woman, age 30, in her bright kitchen. A locked camera holds her face, shoulders, hands and towel in frame. She has dark hair in a high bun and small drop pearl earrings. Her opaque ice-blue satin dress has two secure slim straps and a low draped cowl neckline with natural cleavage. The dress stays securely in place and fully covers her throughout. Soft glossy folds catch window light as she leans forward. Her right hand on the left side of the picture presses a folded white dish towel with narrow blue stripes on a pale stone countertop. She wipes smoothly across and back three times. The towel slides with her fingers. Her other hand stays flat on the right side of the counter. Her gaze follows the cloth. Halfway through she glances up with a small smile, then looks down and finishes wiping. Light oak cabinets, a green potted herb, steady daylight from the left window. Stable facial features, distinct fingers, realistic contact shadows, gentle natural motion, constant exposure."
-      ]
+      ],
+      "color": "#334760"
     },
     {
       "id": 6,
       "type": "CLIPTextEncode",
       "title": "Exclude visual artifacts",
       "pos": [
-        442,
-        496
+        824,
+        400
       ],
       "size": [
-        457,
-        210
+        425,
+        182
       ],
       "flags": {},
       "mode": 0,
@@ -259,11 +260,11 @@
       "title": "02 · Original fictional adult portrait",
       "pos": [
         0,
-        552
+        0
       ],
       "size": [
-        379,
-        556
+        352,
+        582
       ],
       "flags": {},
       "mode": 0,
@@ -291,19 +292,20 @@
       "widgets_values": [
         "naturust-counter-satin.png",
         "image"
-      ]
+      ],
+      "color": "#654131"
     },
     {
       "id": 8,
       "type": "LoadVideo",
       "title": "03 · Browser guide outlines only",
       "pos": [
-        443,
-        810
+        409,
+        0
       ],
       "size": [
-        350,
-        556
+        352,
+        582
       ],
       "flags": {},
       "mode": 0,
@@ -325,19 +327,20 @@
       "widgets_values": [
         "naturust-outline-9f2f10d98a0a552da579.mp4",
         "image"
-      ]
+      ],
+      "color": "#1a514e"
     },
     {
       "id": 9,
       "type": "GetVideoComponents",
       "title": "Read outline frames",
       "pos": [
-        870,
-        926
+        412,
+        664
       ],
       "size": [
-        223,
-        130
+        340,
+        92
       ],
       "flags": {},
       "mode": 0,
@@ -393,8 +396,8 @@
       "type": "WanVaceToVideo",
       "title": "04 · Reference and 225 control frames",
       "pos": [
-        1090,
-        292
+        1420,
+        160
       ],
       "size": [
         334,
@@ -486,7 +489,7 @@
       "type": "KSampler",
       "title": "05 · Sample the continuous shot",
       "pos": [
-        1558,
+        1858,
         8
       ],
       "size": [
@@ -546,7 +549,7 @@
       "type": "TrimVideoLatent",
       "title": "Remove reference token",
       "pos": [
-        1940,
+        2240,
         180
       ],
       "size": [
@@ -593,7 +596,7 @@
       "type": "SaveLatent",
       "title": "Keep video latent locally",
       "pos": [
-        2305,
+        2605,
         180
       ],
       "size": [
@@ -632,7 +635,7 @@
       "type": "VAEDecode",
       "title": "06 · Decode 225 frames",
       "pos": [
-        2304,
+        2604,
         367
       ],
       "size": [
@@ -675,7 +678,7 @@
       "type": "ImageFromBatch",
       "title": "Hold the final frame once",
       "pos": [
-        2305,
+        2605,
         541
       ],
       "size": [
@@ -715,7 +718,7 @@
       "type": "BatchImagesNode",
       "title": "226 frames total",
       "pos": [
-        2678,
+        2978,
         394
       ],
       "size": [
@@ -765,7 +768,7 @@
       "type": "CreateVideo",
       "title": "07 · Silent 24 fps",
       "pos": [
-        2995,
+        3295,
         394
       ],
       "size": [
@@ -814,7 +817,7 @@
       "type": "SaveVideo",
       "title": "08 · AI-generated Wan video",
       "pos": [
-        3351,
+        3651,
         392
       ],
       "size": [
@@ -1042,10 +1045,10 @@
   "config": {},
   "extra": {
     "ds": {
-      "scale": 0.42,
+      "scale": 0.73,
       "offset": [
-        92,
-        142
+        124,
+        207
       ]
     }
   }

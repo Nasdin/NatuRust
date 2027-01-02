@@ -27,6 +27,51 @@ def inventory(graph):
     return info
 
 
+class LocalHistory:
+    """Two-pass ComfyUI responses, including an unrelated preview and a saved latent."""
+
+    clip = b"\0\0\0\x20ftypisom"
+
+    def __init__(self):
+        self.jobs = {}
+        self.files = []
+        self.downloads = []
+
+    def request(self, route, body=None, kind="", *, binary=False):
+        if route == "/object_info":
+            first, _ = preset()
+            return inventory(first) | inventory(run.refinement(run.ROOT))
+        if route == "/upload/image":
+            name = body.split(b'filename="')[1].split(b'"')[0].decode()
+            self.files.append(name)
+            return {"name": name, "type": "input"}
+        if route == "/prompt":
+            job = str(uuid4())
+            self.jobs[job] = json.loads(body)["prompt"]
+            return {"prompt_id": job}
+        if route.startswith("/view?") and binary:
+            self.downloads.append(route)
+            return self.clip
+        job = route.split("/")[-1]
+        graph = self.jobs[job]
+        name = "AI-generated-" + ("HD" if "25" in graph else "base") + "_00001_.mp4"
+        movie = {"type": "output", "subfolder": "NatuRust", "filename": name}
+        latent = dict(
+            movie, subfolder="NatuRust\\latents", filename="AI-generated-H3-video_00017_.latent"
+        )
+        return {
+            job: {
+                "status": {"completed": True, "status_str": "success"},
+                "prompt": [1, job, graph],
+                "outputs": {
+                    "2": {"images": [dict(movie, type="input")]},
+                    "22": {"images": [movie]},
+                    "24": {"latents": [latent]},
+                },
+            }
+        }
+
+
 class StarterTests(unittest.TestCase):
     def test_wan_starter_checks_control_inputs_and_runs_without_h3(self):
         graph = json.loads((run.ROOT / "counter-wan.api.json").read_text())
@@ -77,39 +122,9 @@ class StarterTests(unittest.TestCase):
 
     def test_hd_keeps_the_first_references_and_can_run_separately(self):
         prompt = "Keep the action from <Video 1> and the subject in <Picture 1>."
-        info = inventory(run.refinement(run.ROOT))
-        first, _ = preset()
-        info.update(inventory(first))
-        jobs = {}
-        files = []
-
-        def reply(route, body=None, kind=""):
-            if route == "/object_info":
-                return info
-            if route == "/upload/image":
-                name = body.split(b'filename="')[1].split(b'"')[0].decode()
-                files.append(name)
-                return {"name": name, "type": "input"}
-            if route == "/prompt":
-                job = str(uuid4())
-                jobs[job] = json.loads(body)["prompt"]
-                return {"prompt_id": job}
-            job = route.split("/")[-1]
-            saved = {"type": "output", "subfolder": "NatuRust", "filename": "result.mp4"}
-            latent = {
-                "type": "output",
-                "subfolder": "NatuRust\\latents",
-                "filename": "AI-generated-H3-video_00017_.latent",
-            }
-            return {
-                job: {
-                    "status": {"completed": True, "status_str": "success"},
-                    "prompt": [1, job, jobs[job]],
-                    "outputs": {"22": {"images": [saved]}, "24": {"latents": [latent]}},
-                }
-            }
-
-        with patch.object(run.Comfy, "request", side_effect=reply), patch("builtins.print"):
+        server = LocalHistory()
+        jobs = server.jobs
+        with patch.object(run.Comfy, "request", side_effect=server.request), patch("builtins.print"):
             with patch("sys.argv", ["run.py", "--run", "--hd", "--prompt", prompt]):
                 run.main()
             original, hd = jobs
@@ -122,7 +137,7 @@ class StarterTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "original 608"):
                     run.main()
         self.assertEqual(len(jobs), 3)
-        self.assertEqual(len(files), 2)
+        self.assertEqual(len(server.files), 2)
         second = jobs[hd]
         self.assertEqual(second, list(jobs.values())[-1])
         for key in ("1", "2", "7"):
@@ -314,3 +329,100 @@ class StarterTests(unittest.TestCase):
             ):
                 with self.assertRaisesRegex(ValueError, "unexpected input path"):
                     run.Comfy(8188).upload(path)
+
+
+class ReviewTests(unittest.TestCase):
+    def test_existing_output_or_missing_tools_stop_before_submission(self):
+        with TemporaryDirectory() as tmp, patch.object(run.Comfy, "request") as request:
+            with patch("sys.argv", ["run.py", "--run", "--review", tmp]):
+                with self.assertRaisesRegex(ValueError, "new --review folder"):
+                    run.main()
+            dest = str(Path(tmp) / "first take")
+            with patch("sys.argv", ["run.py", "--run", "--review", dest]):
+                with patch.object(run.shutil, "which", return_value=None):
+                    with self.assertRaisesRegex(ValueError, "ffprobe"):
+                        run.main()
+                with patch.object(run.shutil, "which", return_value="available"):
+                    with patch.object(run.subprocess, "check_output", return_value=b"libx264rgb"):
+                        with self.assertRaisesRegex(ValueError, "libx264"):
+                            run.main()
+            self.assertFalse(Path(dest).exists())
+            request.assert_not_called()
+
+    @patch.object(run.Review, "check_tools", staticmethod(lambda: None))
+    def test_review_fetches_only_the_final_hd_video_and_resumes_without_queueing(self):
+        server = LocalHistory()
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(run.Comfy, "request", side_effect=server.request),
+            patch.object(run.subprocess, "run") as compare,
+            patch("builtins.print"),
+        ):
+            for i in range(2):
+                dest = Path(tmp) / f"take {i}"
+                flags = ["--run", "--hd"] if i == 0 else ["--resume", list(server.jobs)[1]]
+                with patch("sys.argv", ["run.py", *flags, "--review", str(dest)]):
+                    run.main()
+                self.assertEqual(len(server.jobs), 2)
+                self.assertEqual((dest / "AI-generated-H3.mp4").read_bytes(), server.clip)
+                command = compare.call_args.args[0]
+                self.assertIn("--visual", command)
+                self.assertTrue(command[command.index("--guide") + 1].endswith("counter-guide.mp4"))
+                self.assertEqual(command[-1], str(dest.resolve() / "index.html"))
+            self.assertEqual(
+                server.downloads,
+                ["/view?type=output&subfolder=NatuRust&filename=AI-generated-HD_00001_.mp4"] * 2,
+            )
+            self.assertEqual(compare.call_count, 2)
+
+    @patch.object(run.Review, "check_tools", staticmethod(lambda: None))
+    def test_review_requires_the_matching_upload_and_a_local_mp4(self):
+        graph, files = preset()
+        server = run.Comfy(8188)
+        item = {"subfolder": "NatuRust", "filename": "AI-generated-test_00001_.mp4"}
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(server, "request", return_value=b"error") as get,
+        ):
+            dest = Path(tmp) / "review"
+            review = run.Review(dest, files[1][2])
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                review.save(server, graph, item)
+            graph["2"]["inputs"]["file"] = review.control
+            for bad in [dict(item, subfolder="../output"), dict(item, filename="../bad.mp4")]:
+                with self.assertRaisesRegex(ValueError, "Unexpected output path"):
+                    review.save(server, graph, bad)
+            get.assert_not_called()
+            with self.assertRaisesRegex(ValueError, "not an MP4"):
+                review.save(server, graph, item)
+            self.assertFalse(dest.exists())
+
+    @patch.object(run.Review, "check_tools", staticmethod(lambda: None))
+    def test_wan_review_uses_the_original_video_even_for_a_webm_take(self):
+        with TemporaryDirectory() as tmp, patch.object(run, "ROOT", Path(tmp)):
+            api, review = run.ROOT / "api", run.ROOT / "review"
+            api.mkdir()
+            review.mkdir()
+            for name in ("compare.py", "counter-report.html", "icon.svg"):
+                (review / name).touch()
+            (api / "motion-wan.api.json").touch()
+            control = run.ROOT / "outline.mp4"
+            control.write_bytes(b"outline")
+            out = run.ROOT / "finished"
+            with self.assertRaisesRegex(ValueError, "original recording"):
+                run.Review(out, control)
+            source = review / "original.webm"
+            source.write_bytes(b"original")
+            setup = run.Review(out, control)
+            self.assertEqual(setup.guide, source)
+            self.assertEqual(setup.control, run.upload_name(b"outline", control))
+            source.write_bytes(b"other take")
+            graph = {
+                "8": {"class_type": "LoadVideo", "inputs": {"file": setup.control}},
+                "10": {"class_type": "WanVaceToVideo"},
+            }
+            with self.assertRaisesRegex(ValueError, "Recording changed"):
+                setup.save(None, graph, {})
+            (review / "original.mp4").touch()
+            with self.assertRaisesRegex(ValueError, "original recording"):
+                run.Review(out, control)

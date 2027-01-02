@@ -27,6 +27,7 @@ The first command reads the [local ComfyUI inventory](https://docs.comfy.org/dev
 - **Change the take** with `--guide my-take.mp4 --portrait character.png`. Personal guides need FFprobe on your PATH or the PyAV module from ComfyUI’s Python environment. A clip of the wrong length, size or frame rate stops before the upload.
 - **Change the prompt** with `--prompt "Follow <Video 1> using the adult character and kitchen from <Picture 1>."`. The command reads the API graph. Editing the canvas graph in the browser changes only editor runs.
 - **Reconnect** with `python run.py --resume JOB_ID`. Closing the terminal leaves a queued job alone. Check the queue before starting another one.
+- **Review the result** with `python run.py --run --review take-01` in place of the usual run command. Add `--hd` to review the second pass. The [local MP4 and comparison](README.md#save-a-video-and-a-comparison-together) both contain H3 output.
 
 The script never installs weights or calls a cloud service. Check the H3 license above before running. For **5 s** takes use the [editor workflow](README.md).
 

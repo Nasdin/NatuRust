@@ -38,6 +38,38 @@ test("the Python tools load with either ZIP and stay out of the initial viewer",
 const graphFile = "motion-h3.json";
 const graph = JSON.parse(await read("comfyui/" + graphFile));
 
+test("ComfyUI opens with the portrait, guide and prompt clear of the editor controls", async () => {
+  for (const name of [graphFile, "counter-h3.json", "counter-h3-refine.json", "counter-wan.json"]) {
+    const { nodes, extra } = JSON.parse(await read("comfyui/" + name));
+    const {
+      scale,
+      offset: [dx, dy],
+    } = extra.ds;
+    const cards = nodes.map(({ id, pos: [x, y], size: [w, h] }) => ({
+      id,
+      left: (x + dx) * scale,
+      top: (y + dy - 30) * scale, // LiteGraph draws the title above the node.
+      right: (x + dx + w) * scale,
+      bottom: (y + dy + h) * scale,
+    }));
+    for (const [i, a] of cards.entries()) {
+      for (const b of cards.slice(i + 1)) {
+        assert.ok(
+          a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top,
+          `${name} · nodes ${a.id} and ${b.id} overlap`,
+        );
+      }
+    }
+    // At 1280 × 720 the sidebar, run bar, minimap and zoom controls take the edges.
+    const primary = name === "counter-wan.json" ? [7, 8, 5, 6] : [1, 2, 7];
+    for (const id of primary) {
+      const { left, top, right, bottom } = cards.find((card) => card.id === id);
+      assert.ok(left >= 60 && top >= 90 && right <= 1010 && bottom <= 660, `${name} · node ${id}`);
+      assert.ok(right - left >= 230, `${name} · node ${id} too small to preview`);
+    }
+  }
+});
+
 test("the Wipe ZIP is the real lab take with an importable graph and matching portrait", async () => {
   const files = unzipSync(await read("dist/motion-example.zip"));
   assert.deepEqual(JSON.parse(strFromU8(files[graphFile])), graph);
@@ -392,6 +424,8 @@ async function checkReview(files) {
     assert.ok((await read(source)).equals(files["review/" + name]), name);
   }
   assert.match(strFromU8(files["README.txt"]), /python review\/compare\.py/);
+  assert.match(strFromU8(files["README.txt"]), /python run\.py --run --review take-01/);
+  assert.match(strFromU8(files["run.py"]), /"--review"/);
 }
 
 test("the 226-frame starter and personal ZIPs have equivalent editor and API graphs", async () => {
