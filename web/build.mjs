@@ -5,6 +5,7 @@ import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { examples } from "./photo-source.js";
 import { packTake } from "./motion-bundle.js";
+import { packWan } from "./wan-bundle.js";
 import { longFrames } from "./take.js";
 import { zipSync, unzipSync } from "fflate";
 import { build } from "esbuild";
@@ -179,12 +180,20 @@ await writeFile(join(out, "motion-example.zip"), new Uint8Array(await starter.ar
 const counter = packTake(
   await readFile("../assets/demos/counter-guide.mp4"),
   await readFile("media/counter.png"),
-  "naturust-counter.mp4",
+  "naturust-counter-satin.mp4",
   "counter",
   longFrames,
   localRunner,
 );
 await writeFile(join(out, "counter-example.zip"), new Uint8Array(await counter.arrayBuffer()));
+const outlines = await packWan(
+  await readFile("../assets/demos/counter-outline.mp4"),
+  await readFile("media/counter.png"),
+  "mp4",
+  "counter",
+  localRunner,
+);
+await writeFile(join(out, "counter-wan.zip"), new Uint8Array(await outlines.arrayBuffer()));
 
 // Content-derived versioning also works from a source archive without Git.
 const hash = createHash("sha256");
@@ -195,6 +204,7 @@ const published = [
   "photo-heif.js",
   "replay.zip",
   "counter-example.zip",
+  "counter-wan.zip",
   "motion-example.zip",
   ...Object.keys(result.metafile.outputs).map((p) => p.split(/[\\/]/).pop()),
 ];

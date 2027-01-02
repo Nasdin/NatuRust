@@ -673,15 +673,18 @@
             <button class="secondary" id="bundleClip" hidden>
               <svg><use href="#i-download" /></svg><span>ComfyUI ZIP</span>
             </button>
+            <button class="secondary" id="wanClip" hidden>
+              <svg><use href="#i-download" /></svg><span>Wan ZIP</span>
+            </button>
           </div>
           <p id="clipHelp">Choose Mesh to record the grid. Save a video or a ComfyUI ZIP.</p>
           <p id="bundleHelp" hidden>
-            Use your own portrait in
+            <span id="bundleHint">Use your own portrait in</span>
             <a
               href="https://github.com/Nasdin/NatuRust-Nedo/blob/main/comfyui/README.md"
               target="_blank"
               rel="noopener noreferrer"
-              >ComfyUI with MiniMax H3 ↗</a
+              >ComfyUI setup ↗</a
             >
           </p>
           <p id="recordError" role="alert" hidden></p>
@@ -1009,10 +1012,12 @@
       </p>
       <h3>Use your motion in ComfyUI</h3>
       <p>
-        After a 3D recording, select <strong>ComfyUI ZIP</strong>. Unzip the folder, copy its inputs into
-        ComfyUI and open the workflow. Replace the sample portrait with your own fictional adult
-        character. MiniMax H3 runs separately on a compatible GPU and interprets the motion.
-        <a href="./counter-example.zip" download>Counter ZIP · 9.4 s</a> ·
+        Record the avatar. <strong>ComfyUI ZIP</strong> uses the take as a MiniMax H3 video reference.
+        For 9.4 s takes <strong>Wan ZIP</strong> traces the movement in this tab. Use
+        <strong>Solid</strong> for clean outlines. Copy the two inputs into ComfyUI, open the top-level
+        workflow and choose a fictional adult portrait. Both models run separately on your GPU.
+        <a href="./counter-example.zip" download>Counter H3 ZIP · 9.4 s</a> ·
+        <a href="./counter-wan.zip" download>Counter Wan ZIP · 9.4 s</a> ·
         <a href="./motion-example.zip" download>Wipe ZIP · 5 s</a> ·
         <a
           href="https://github.com/Nasdin/NatuRust-Nedo/blob/main/comfyui/README.md"

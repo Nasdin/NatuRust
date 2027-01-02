@@ -1,8 +1,15 @@
 # Animate your own character in ComfyUI
 
-**Start with [Counter · 9.4 s](counter.md)** for the three-wipe kitchen shot. [Download both inputs and the tested 21-node H3 workflow](https://nasdin.github.io/NatuRust-Nedo/counter-example.zip). The guide comes directly from Motion Lab. The portrait controls the character and room. Check [the license and its geographic restrictions on generated clips](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) first.
+## Counter · 9.4 s
 
-For the 9.4 s workflow, drop the JSON into the editor or [check your local setup with `python run.py`](counter.md#run-from-a-terminal). The check lists missing nodes and model filenames before you queue anything.
+One [satin performance](../assets/demos/counter-guide.mp4), one [kitchen portrait](../web/media/counter.png) and two ways to guide a video model on your GPU.
+
+| Button in Motion Lab | Input | Open in ComfyUI | Starter |
+| --- | --- | --- | --- |
+| **Wan ZIP** | Moving outlines | `motion-wan.json` | [Download](https://nasdin.github.io/NatuRust-Nedo/counter-wan.zip) · [Wan 2.1 VACE setup](wan.md) |
+| **ComfyUI ZIP** | Full video | `motion-h3.json` | [Download](https://nasdin.github.io/NatuRust-Nedo/counter-example.zip) · [MiniMax H3 setup](counter.md) |
+
+Extract each ZIP into its own folder. Both include `python run.py` to check for missing nodes and model files without starting a render. The [optional H3 pass at 992 × 1472](counter.md#refine-a-take) reuses the first take’s saved latent. Check [MiniMax’s restrictions on use and display of H3 clips](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) first.
 
 ## Wipe · 5 s
 

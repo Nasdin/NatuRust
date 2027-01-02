@@ -70,3 +70,5 @@ The Jersey, Forward lean, Counter and Close-up samples are original still images
 The [symplect3d dressed soft-body notes](https://github.com/tuzuminami/symplect3d/blob/965b58fdc5f9a11b504c71fb19c48c7b47b3b346/prompts/dressed-softbody-tips.ja.md) informed the garment study, sinusoidal input, camera treatment and checks. NatuRust implements the outfit and all garment motion locally. No symplect3d scene or model is bundled.
 
 The optional [MiniMax H3 workflows](comfyui/README.md) contain graph definitions, original inputs and model references. Users obtain the weights separately under the [MiniMax H3 license](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) and the terms of the linked adapters. No H3-generated video is distributed here.
+
+The [Wan 2.1 VACE workflow](comfyui/wan.md) uses moving outlines traced in WebAssembly from the original Motion Lab recording. The [Wan model authors](https://github.com/Wan-Video/Wan2.1#license-agreement) release the model under the Apache License 2.0. Model weights are separate downloads. Both workflows start independently from the browser recording and portrait.

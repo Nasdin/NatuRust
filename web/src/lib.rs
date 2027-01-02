@@ -1,5 +1,5 @@
 //! Rust/WASM entry points for the browser rig. The host may write to
-//! hand fit, photo visibility, motion and refinement buffers. Remaining
+//! hand fit, photo visibility, motion, outline and refinement buffers. Remaining
 //! views are read-only and valid until reconfiguration, checkpoint restore or memory growth.
 mod body;
 mod expression;
@@ -8,6 +8,7 @@ mod fingers;
 mod glass;
 mod interaction;
 mod neckline;
+mod outline;
 mod panel;
 mod photo;
 mod refine;

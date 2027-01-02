@@ -1,0 +1,1052 @@
+{
+  "id": "759dd012-8dd4-514d-90da-1311a3edc66a",
+  "revision": 0,
+  "version": 0.4,
+  "last_node_id": 22,
+  "last_link_id": 23,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "UNETLoader",
+      "title": "Wan 2.1 VACE · diffusion",
+      "pos": [
+        0,
+        0
+      ],
+      "size": [
+        382,
+        90
+      ],
+      "flags": {},
+      "mode": 0,
+      "order": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "UNETLoader",
+        "models": [
+          {
+            "name": "wan2.1_vace_1.3B_fp16.safetensors",
+            "url": "https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/ddc3310a3aea914622253a6ef0f14b114ef62f3d/split_files/diffusion_models/wan2.1_vace_1.3B_fp16.safetensors",
+            "hash": "640ccc0577e6a5d4bb15cd91b11b699ef914fc55f126c5a1c544e152130784f2",
+            "hash_type": "SHA256",
+            "directory": "diffusion_models"
+          }
+        ]
+      },
+      "widgets_values": [
+        "wan2.1_vace_1.3B_fp16.safetensors",
+        "default"
+      ]
+    },
+    {
+      "id": 2,
+      "type": "ModelSamplingSD3",
+      "title": "Flow shift",
+      "pos": [
+        443,
+        0
+      ],
+      "size": [
+        275,
+        68
+      ],
+      "flags": {},
+      "mode": 0,
+      "order": 1,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            10
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ModelSamplingSD3"
+      },
+      "widgets_values": [
+        5.0
+      ]
+    },
+    {
+      "id": 3,
+      "type": "CLIPLoader",
+      "title": "UMT5 XXL · scaled FP8",
+      "pos": [
+        0,
+        176
+      ],
+      "size": [
+        382,
+        115
+      ],
+      "flags": {},
+      "mode": 0,
+      "order": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            2,
+            3
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CLIPLoader",
+        "models": [
+          {
+            "name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+            "url": "https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/ddc3310a3aea914622253a6ef0f14b114ef62f3d/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+            "hash": "c3355d30191f1f066b26d93fba017ae9809dce6c627dda5f6a66eaa651204f68",
+            "hash_type": "SHA256",
+            "directory": "text_encoders"
+          }
+        ]
+      },
+      "widgets_values": [
+        "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+        "wan",
+        "default"
+      ]
+    },
+    {
+      "id": 4,
+      "type": "VAELoader",
+      "title": "Wan 2.1 VAE",
+      "pos": [
+        0,
+        380
+      ],
+      "size": [
+        382,
+        68
+      ],
+      "flags": {},
+      "mode": 0,
+      "order": 3,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            7,
+            18
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAELoader",
+        "models": [
+          {
+            "name": "wan_2.1_vae.safetensors",
+            "url": "https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/ddc3310a3aea914622253a6ef0f14b114ef62f3d/split_files/vae/wan_2.1_vae.safetensors",
+            "hash": "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b",
+            "hash_type": "SHA256",
+            "directory": "vae"
+          }
+        ]
+      },
+      "widgets_values": [
+        "wan_2.1_vae.safetensors"
+      ]
+    },
+    {
+      "id": 5,
+      "type": "CLIPTextEncode",
+      "title": "01 · Kitchen shot",
+      "pos": [
+        442,
+        158
+      ],
+      "size": [
+        457,
+        258
+      ],
+      "flags": {},
+      "mode": 0,
+      "order": 4,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            5
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+        "One continuous live-action medium shot of the same fictional adult woman, age 30, in her bright kitchen. A locked camera holds her face, shoulders, hands and towel in frame. She has dark hair in a high bun and small drop pearl earrings. Her opaque ice-blue satin dress has two secure slim straps and a low draped cowl neckline with natural cleavage. The dress stays securely in place and fully covers her throughout. Soft glossy folds catch window light as she leans forward. Her right hand on the left side of the picture presses a folded white dish towel with narrow blue stripes on a pale stone countertop. She wipes smoothly across and back three times. The towel slides with her fingers. Her other hand stays flat on the right side of the counter. Her gaze follows the cloth. Halfway through she glances up with a small smile, then looks down and finishes wiping. Light oak cabinets, a green potted herb, steady daylight from the left window. Stable facial features, distinct fingers, realistic contact shadows, gentle natural motion, constant exposure."
+      ]
+    },
+    {
+      "id": 6,
+      "type": "CLIPTextEncode",
+      "title": "Exclude visual artifacts",
+      "pos": [
+        442,
+        496
+      ],
+      "size": [
+        457,
+        210
+      ],
+      "flags": {},
+      "mode": 0,
+      "order": 5,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            6
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+        "cartoon, CGI, line drawing, mannequin, doll, black background, contour lines, plastic skin, grainy texture, overexposure, first frame flash, soft focus, identity change, distorted face, extra people, extra arms, missing hands, duplicate fingers, fused fingers, floating hand, missing towel, vanishing stripes, transparent fabric, sliding straps, wardrobe malfunction, nudity, clothing change, camera movement, crop, zoom, jump cut, freeze, flicker, jitter, subtitles, text, watermark"
+      ]
+    },
+    {
+      "id": 7,
+      "type": "LoadImage",
+      "title": "02 · Original fictional adult portrait",
+      "pos": [
+        0,
+        552
+      ],
+      "size": [
+        379,
+        556
+      ],
+      "flags": {},
+      "mode": 0,
+      "order": 6,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            9
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": [],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        "naturust-counter-satin.png",
+        "image"
+      ]
+    },
+    {
+      "id": 8,
+      "type": "LoadVideo",
+      "title": "03 · Browser guide outlines only",
+      "pos": [
+        443,
+        810
+      ],
+      "size": [
+        350,
+        556
+      ],
+      "flags": {},
+      "mode": 0,
+      "order": 7,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            4
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadVideo"
+      },
+      "widgets_values": [
+        "naturust-outline-9f2f10d98a0a552da579.mp4",
+        "image"
+      ]
+    },
+    {
+      "id": 9,
+      "type": "GetVideoComponents",
+      "title": "Read outline frames",
+      "pos": [
+        870,
+        926
+      ],
+      "size": [
+        223,
+        130
+      ],
+      "flags": {},
+      "mode": 0,
+      "order": 8,
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [
+            8
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "fps",
+          "type": "FLOAT",
+          "links": [],
+          "slot_index": 2
+        },
+        {
+          "name": "bit_depth",
+          "type": "COMBO",
+          "links": [],
+          "slot_index": 3
+        },
+        {
+          "name": "color_space",
+          "type": "COMBO",
+          "links": [],
+          "slot_index": 4
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "GetVideoComponents"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 10,
+      "type": "WanVaceToVideo",
+      "title": "04 · Reference and 225 control frames",
+      "pos": [
+        1090,
+        292
+      ],
+      "size": [
+        334,
+        306
+      ],
+      "flags": {},
+      "mode": 0,
+      "order": 9,
+      "inputs": [
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 5
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 6
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 7
+        },
+        {
+          "name": "control_video",
+          "type": "IMAGE",
+          "link": 8
+        },
+        {
+          "name": "control_masks",
+          "type": "MASK",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "reference_image",
+          "type": "IMAGE",
+          "link": 9
+        }
+      ],
+      "outputs": [
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "links": [
+            11
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "links": [
+            12
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "links": [
+            13
+          ],
+          "slot_index": 2
+        },
+        {
+          "name": "trim_latent",
+          "type": "INT",
+          "links": [
+            15
+          ],
+          "slot_index": 3
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WanVaceToVideo"
+      },
+      "widgets_values": [
+        480,
+        704,
+        225,
+        1,
+        1.0
+      ]
+    },
+    {
+      "id": 11,
+      "type": "KSampler",
+      "title": "05 · Sample the continuous shot",
+      "pos": [
+        1558,
+        8
+      ],
+      "size": [
+        317,
+        285
+      ],
+      "flags": {},
+      "mode": 0,
+      "order": 10,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 10
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 11
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 12
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 13
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            14
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "KSampler"
+      },
+      "widgets_values": [
+        27182818,
+        "fixed",
+        24,
+        5.0,
+        "uni_pc",
+        "simple",
+        1.0
+      ]
+    },
+    {
+      "id": 12,
+      "type": "TrimVideoLatent",
+      "title": "Remove reference token",
+      "pos": [
+        1940,
+        180
+      ],
+      "size": [
+        271,
+        91
+      ],
+      "flags": {},
+      "mode": 0,
+      "order": 11,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 14
+        },
+        {
+          "name": "trim_amount",
+          "type": "INT",
+          "link": 15,
+          "widget": {
+            "name": "trim_amount"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            16
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TrimVideoLatent"
+      },
+      "widgets_values": [
+        0
+      ]
+    },
+    {
+      "id": 13,
+      "type": "SaveLatent",
+      "title": "Keep video latent locally",
+      "pos": [
+        2305,
+        180
+      ],
+      "size": [
+        392,
+        78
+      ],
+      "flags": {},
+      "mode": 0,
+      "order": 12,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 16
+        }
+      ],
+      "outputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "links": [
+            17
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SaveLatent"
+      },
+      "widgets_values": [
+        "NatuRust/latents/AI-generated-Wan-VACE"
+      ]
+    },
+    {
+      "id": 14,
+      "type": "VAEDecode",
+      "title": "06 · Decode 225 frames",
+      "pos": [
+        2304,
+        367
+      ],
+      "size": [
+        230,
+        65
+      ],
+      "flags": {},
+      "mode": 0,
+      "order": 13,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 17
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 18
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            19,
+            20
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEDecode"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 15,
+      "type": "ImageFromBatch",
+      "title": "Hold the final frame once",
+      "pos": [
+        2305,
+        541
+      ],
+      "size": [
+        278,
+        111
+      ],
+      "flags": {},
+      "mode": 0,
+      "order": 14,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 19
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            21
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ImageFromBatch"
+      },
+      "widgets_values": [
+        224,
+        1
+      ]
+    },
+    {
+      "id": 16,
+      "type": "BatchImagesNode",
+      "title": "226 frames total",
+      "pos": [
+        2678,
+        394
+      ],
+      "size": [
+        232,
+        91
+      ],
+      "flags": {},
+      "mode": 0,
+      "order": 15,
+      "inputs": [
+        {
+          "name": "images.image0",
+          "type": "IMAGE",
+          "link": 20,
+          "label": "image0"
+        },
+        {
+          "name": "images.image1",
+          "type": "IMAGE",
+          "link": 21,
+          "label": "image1"
+        },
+        {
+          "name": "images.image2",
+          "type": "IMAGE",
+          "link": null,
+          "label": "image2",
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            22
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "BatchImagesNode"
+      }
+    },
+    {
+      "id": 21,
+      "type": "CreateVideo",
+      "title": "07 · Silent 24 fps",
+      "pos": [
+        2995,
+        394
+      ],
+      "size": [
+        276,
+        204
+      ],
+      "flags": {},
+      "mode": 0,
+      "order": 16,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 22
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            23
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CreateVideo"
+      },
+      "widgets_values": [
+        24,
+        8,
+        "sRGB",
+        "auto",
+        "none"
+      ]
+    },
+    {
+      "id": 22,
+      "type": "SaveVideo",
+      "title": "08 · AI-generated Wan video",
+      "pos": [
+        3351,
+        392
+      ],
+      "size": [
+        418,
+        690
+      ],
+      "flags": {},
+      "mode": 0,
+      "order": 17,
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 23
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SaveVideo"
+      },
+      "widgets_values": [
+        "NatuRust/AI-generated-Wan-VACE",
+        "mp4",
+        "h264",
+        "re-encode",
+        15,
+        "auto"
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "MODEL"
+    ],
+    [
+      2,
+      3,
+      0,
+      5,
+      0,
+      "CLIP"
+    ],
+    [
+      3,
+      3,
+      0,
+      6,
+      0,
+      "CLIP"
+    ],
+    [
+      4,
+      8,
+      0,
+      9,
+      0,
+      "VIDEO"
+    ],
+    [
+      5,
+      5,
+      0,
+      10,
+      0,
+      "CONDITIONING"
+    ],
+    [
+      6,
+      6,
+      0,
+      10,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      7,
+      4,
+      0,
+      10,
+      2,
+      "VAE"
+    ],
+    [
+      8,
+      9,
+      0,
+      10,
+      3,
+      "IMAGE"
+    ],
+    [
+      9,
+      7,
+      0,
+      10,
+      5,
+      "IMAGE"
+    ],
+    [
+      10,
+      2,
+      0,
+      11,
+      0,
+      "MODEL"
+    ],
+    [
+      11,
+      10,
+      0,
+      11,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      12,
+      10,
+      1,
+      11,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      13,
+      10,
+      2,
+      11,
+      3,
+      "LATENT"
+    ],
+    [
+      14,
+      11,
+      0,
+      12,
+      0,
+      "LATENT"
+    ],
+    [
+      15,
+      10,
+      3,
+      12,
+      1,
+      "INT"
+    ],
+    [
+      16,
+      12,
+      0,
+      13,
+      0,
+      "LATENT"
+    ],
+    [
+      17,
+      13,
+      0,
+      14,
+      0,
+      "LATENT"
+    ],
+    [
+      18,
+      4,
+      0,
+      14,
+      1,
+      "VAE"
+    ],
+    [
+      19,
+      14,
+      0,
+      15,
+      0,
+      "IMAGE"
+    ],
+    [
+      20,
+      14,
+      0,
+      16,
+      0,
+      "IMAGE"
+    ],
+    [
+      21,
+      15,
+      0,
+      16,
+      1,
+      "IMAGE"
+    ],
+    [
+      22,
+      16,
+      0,
+      21,
+      0,
+      "IMAGE"
+    ],
+    [
+      23,
+      21,
+      0,
+      22,
+      0,
+      "VIDEO"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.42,
+      "offset": [
+        92,
+        142
+      ]
+    }
+  }
+}

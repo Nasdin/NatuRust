@@ -21,6 +21,8 @@ Keep the tab visible. You can cancel from the recording button. Choose **Downloa
 
 ## Take a performance into ComfyUI
 
+**Wan ZIP** appears after a 9.4 s avatar take. Use Solid for clean lines. The browser extracts a 225-frame outline video from the take and adds the portrait and Wan 2.1 VACE graph. ComfyUI holds the final generated frame for one extra tick to match the 226-frame original. Save the original video separately. [Wan recipe](../comfyui/wan.md) · [Counter Wan ZIP](https://nasdin.github.io/NatuRust-Nedo/counter-wan.zip)
+
 After a 3D take choose **ComfyUI ZIP**. It contains the same 24 fps video as the direct download, a fictional adult portrait and a MiniMax H3 workflow. Select your own portrait inside ComfyUI. The ZIP uses one of the public sample images and excludes uploaded photos. The model runs separately. The 226-frame graph takes the entire clip. The shorter graph adds four frames at the end and drops them after decoding. [Counter recipe](../comfyui/counter.md) · [Counter ZIP](https://nasdin.github.io/NatuRust-Nedo/counter-example.zip) · [Wipe ZIP](https://nasdin.github.io/NatuRust-Nedo/motion-example.zip)
 
 ## Compare two cameras

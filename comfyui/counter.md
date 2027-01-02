@@ -10,7 +10,7 @@
 4. Drop the top-level **motion-h3.json** from the ZIP on the canvas. Check **01** for the portrait and **02** for the motion. For a new character, choose a single image of a fictional adult in opaque clothing at the same camera angle. Describe that image and the recorded action in **03**. Preserve the two references `<Video 1>` and `<Picture 1>`.
 5. Select **Run**. Look for the silent MP4 in `ComfyUI/output/NatuRust/` and the video latent under `latents/`. The graph separates the video before decoding. H3’s joint representation still needs the audio VAE. Compare the hand, towel and gaze with the guide before choosing another seed.
 
-The API equivalent is in `api/motion-h3.api.json` inside the ZIP. In the repository the two graphs are named `counter-h3.json` and `counter-h3.api.json`. To use the repository graphs directly, rename the two source files to `naturust-counter.mp4` and `naturust-counter.png`. The ZIP already has the right names.
+The API equivalent is in `api/motion-h3.api.json` inside the ZIP. In the repository the two graphs are named `counter-h3.json` and `counter-h3.api.json`. To use the repository graphs directly, rename the two source files to `naturust-counter-satin.mp4` and `naturust-counter-satin.png`. The ZIP already has the right names.
 
 ### Run from a terminal
 
@@ -30,6 +30,25 @@ The first command reads the [local ComfyUI inventory](https://docs.comfy.org/dev
 
 The script never installs weights or calls a cloud service. Check the H3 license above before running. For **5 s** takes use the [editor workflow](README.md).
 
+### Refine a take
+
+**Experimental.** We verified the 27-node graph import and saved-latent handoff in ComfyUI 0.50.0. The full 992 × 1472 GPU pass still needs validation.
+
+The first pass already produces a playable MP4. Check the three wipes, the planted hand and the neckline before spending more GPU time. If you like the take, install the [3D latent upscaler](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/7361244d1a5a44bb6d1b3e72b9b2fe3d7bba968e/latent_upscale_models/minimax_h3_latent_upscaler_3d_v1_bf16.safetensors) in `ComfyUI/models/latent_upscale_models/` and refresh the model list. The extra file is 690,592,992 bytes. Its SHA-256 starts with `4f57821f5837`.
+
+| Starting point | Command from the extracted ZIP |
+| --- | --- |
+| Check both passes without starting a job | `python run.py --hd` |
+| Run both passes in order | `python run.py --hd --run` |
+| Use an existing first pass | `python run.py --refine JOB_ID --run` |
+| Reconnect to one job after closing the terminal | `python run.py --resume JOB_ID` |
+
+Replace `JOB_ID` with the ID printed when that job was queued. Keep the same ComfyUI server, input files and job history. The second job reads the saved video latent in place. Reconnecting watches one job. If the terminal closed during the first pass, use its ID with `--refine` once it succeeds. The two passes save separate files.
+
+**In the editor**, copy the first pass’s `.latent` from `ComfyUI/output/NatuRust/latents/` to `ComfyUI/input/naturust-satin-226.latent`. Refresh ComfyUI and open `refine/motion-h3-refine.json` from the ZIP. Select the matching latent, portrait and original video. Keep the prompt identical to the first pass, including any edits you made. If you lost the server history, this route still works with the saved files.
+
+The [editor graph](counter-h3-refine.json) and [API graph](counter-h3-refine.api.json) reuse the 608 × 896 reference conditioning. The native 3D upscaler works on the intermediate video latent. The second sampler runs three Euler steps at 0.22 denoise with the simple schedule and the original seed. Overlapping 124-frame windows share 22 frames. The graph retains all 226 frames and saves silent video.
+
 ## Local test
 
 We used the [reference post](https://x.com/onanidevil/status/2139151487062429992) and [original write-up](https://x.com/fanju_ai/status/2137035747269988580) as a shot and workflow reference. The [Rust performance](../film/src/counter.rs), portrait and set were created for Motion Lab. The native ComfyUI graph uses Ref2VA W6A8, Character Swap v1.5 at 0.80, Motion Repair V2 at 0.45 and Ref2V Turbo at 1.0, in that order. It uses `res_multistep`, the simple schedule, four steps, full denoise and seed `27182818`. We used native nodes in place of Mie-Tela. We left out the unspecified oil-removal adapter.
@@ -42,7 +61,20 @@ In the [earlier knit study](https://github.com/Nasdin/NatuRust-Nedo/blob/1081566
 | Second | 4.71 s | 4.92 s | +0.21 s |
 | Third | 8.04 s | 8.00 s | −0.04 s |
 
-The video model redraws the scene. It can change timing, anatomy, material response and contact. Use the [simulation data](../docs/clothing.md) to assess deformation. Use the video to assess the shot.
+The video model redraws the scene. It can change timing, anatomy, material response and contact. Use the [frame data](../assets/demos/counter.csv) and [measurement notes](../docs/clothing.md#follow-the-satin-cowl-through-three-wipes) to assess the simulated motion. Use the video to assess the shot.
+
+## Check the timing of a new take
+
+From the repository root, use Python 3.10 or newer with FFmpeg and FFprobe. Give the script the original, silent, 226-frame output before editing it into a reel.
+
+```sh
+python3 tools/compare_counter.py result.mp4
+python3 tools/compare_counter.py result.mp4 --csv > hand-tracks.csv
+```
+
+The [comparison script](../tools/compare_counter.py) estimates both palms from their colour in a narrow band across the worktop. It measures horizontal position as a fraction of the frame width and smooths it over five frames. On the original guide the moving palm turns at frames 34, 111 and 192. The [3D towel point](../assets/demos/counter.csv) turns at 35, 112 and 192. A positive frame difference means the generated palm arrives later. Each frame is about 42 ms.
+
+This is a quick check for this camera angle, lighting and palette. It can mistake similarly coloured objects for hands. Inspect the hand placement, fabric and face throughout the clip. A timing match alone tells you nothing about the forces in the generated image.
 
 ## Model files
 

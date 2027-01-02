@@ -158,6 +158,7 @@ test("every static preview and download resolves in the built site", async () =>
   for (const path of [
     "replay.zip",
     "counter-example.zip",
+    "counter-wan.zip",
     "motion-example.zip",
     "naturust.wasm",
     "naturust-simd.wasm",
@@ -234,6 +235,7 @@ test("the mesh reference is a 5-second portrait MP4 with 120 frames", async () =
 test("Counter and the clothing study retain every exported frame at 24 Hz", async () => {
   for (const [file, w, h, count] of [
     ["../assets/demos/counter-guide.mp4", 608, 896, 226],
+    ["../assets/demos/counter-outline.mp4", 480, 704, 225],
     ["../dist/layered-cloth.mp4", 1920, 1080, 360],
   ]) {
     const { width, height, frames, fps, duration } = await videoInfo(
@@ -347,6 +349,7 @@ test("the public build only ships the lab, replay and local recording tools", as
   ]);
   assert.deepEqual(files.filter((name) => name.endsWith(".zip")).sort(), [
     "counter-example.zip",
+    "counter-wan.zip",
     "motion-example.zip",
     "replay.zip",
   ]);

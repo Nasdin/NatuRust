@@ -1462,6 +1462,9 @@ dialog p {
   gap: 6px;
   padding-inline: 6px;
 }
+.take-files:has(#wanClip:not([hidden])) #downloadClip {
+  flex-basis: 100%;
+}
 .record-actions svg {
   width: 16px;
   height: 16px;
@@ -1746,6 +1749,14 @@ dialog p {
      plot. Offset its margin in the next grid row to avoid an empty gap. */
   .lab:has(.viewer:not(.expanded)) {
     --sticky-tail: calc(var(--plot-height) + var(--gap) + 9rem);
+  }
+  /* Let the pinned viewer clear all the download rows, including the
+     first one when the two ZIP buttons wrap onto separate lines. */
+  .lab:has(.viewer:not(.expanded)):has(.take-files:not([hidden])) {
+    --sticky-tail: calc(var(--plot-height) + var(--gap) + 21rem);
+  }
+  .lab .take-files {
+    scroll-margin-block: calc(51svh + 165px) 6rem;
   }
   .lab .viewer {
     margin-bottom: var(--sticky-tail, 0);

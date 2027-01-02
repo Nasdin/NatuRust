@@ -38,7 +38,7 @@
         "Node name for S&R": "LoadImage"
       },
       "widgets_values": [
-        "naturust-counter.png",
+        "naturust-counter-satin.png",
         "image"
       ],
       "color": "#223c45",
@@ -74,7 +74,7 @@
         "Node name for S&R": "LoadVideo"
       },
       "widgets_values": [
-        "naturust-counter.mp4",
+        "naturust-counter-satin.mp4",
         "image"
       ],
       "color": "#223c45",

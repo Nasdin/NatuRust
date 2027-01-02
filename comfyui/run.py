@@ -4,8 +4,10 @@ import argparse
 from hashlib import sha256
 from http.client import HTTPConnection, HTTPException
 import json
+from itertools import chain
 import mimetypes
 from pathlib import Path
+import re
 import secrets
 import shutil
 import subprocess
@@ -19,6 +21,7 @@ LOADERS = {
     "VAELoader": ("vae_name", "vae"),
     "UNETLoader": ("unet_name", "diffusion_models"),
     "LoraLoaderModelOnly": ("lora_name", "loras"),
+    "LatentUpscaleModelLoader": ("model_name", "latent_upscale_models"),
 }
 MEDIA = {
     "LoadImage": ("image", (".png", ".jpg", ".jpeg", ".webp")),
@@ -36,7 +39,10 @@ class Comfy:
         conn = HTTPConnection("127.0.0.1", self.port, timeout=60)
         try:
             conn.request(
-                "GET" if body is None else "POST", "/api" + route, body, {"Content-Type": kind}
+                "GET" if body is None else "POST",
+                "/api" + route,
+                body,
+                {"Content-Type": kind},
             )
             reply = conn.getresponse()
             data = reply.read()
@@ -100,10 +106,10 @@ class Comfy:
         raise ValueError(f"The job may still be running. Check again with --resume {job}.")
 
 
-def check_models(graph, server):
+def check_models(graph, server, *more):
     """Accept an unambiguous model in a subfolder, including on Windows."""
     problems = set()
-    for node in graph.values():
+    for node in chain(graph.values(), *(g.values() for g in more)):
         kind = node["class_type"]
         if kind not in server:
             problems.add(f"Missing node {kind}. Update ComfyUI.")
@@ -152,7 +158,12 @@ def video_info(path):
         for field in ("avg_frame_rate", "r_frame_rate"):
             num, den = map(int, stream[field].split("/"))
             if num > 0 and den > 0:
-                return stream["width"], stream["height"], int(stream["nb_read_frames"]), num / den
+                return (
+                    stream["width"],
+                    stream["height"],
+                    int(stream["nb_read_frames"]),
+                    num / den,
+                )
         raise ValueError("Could not determine the video frame rate.")
     try:
         import av
@@ -185,6 +196,8 @@ def bundled(root, graph, kind):
 def prepare(root, args):
     api_dir = root / "api"
     wan = (api_dir / "motion-wan.api.json").is_file()
+    if wan and (api_dir / "motion-h3.api.json").exists():
+        raise ValueError("Extract the Wan and H3 ZIPs into separate folders.")
     graph_file = api_dir / ("motion-wan.api.json" if wan else "motion-h3.api.json")
     if not api_dir.is_dir():
         graph_file = root / "counter-h3.api.json"
@@ -195,11 +208,14 @@ def prepare(root, args):
     else:
         video = root.parent / "assets/demos/counter-guide.mp4"
         picture = root.parent / "web/media/counter.png"
-    if wan and args.guide:
-        raise ValueError(
-            "The Wan graph uses an outline control. Use the H3 kit for a raw Motion Lab export."
-        )
-    if args.guide or (not wan and video.name not in {"counter-guide.mp4", "naturust-counter.mp4"}):
+    if wan:
+        if args.guide:
+            raise ValueError(
+                "Wan needs the outline video in its ZIP. Export a new Wan ZIP to change the motion."
+            )
+        if video.stem != "naturust-outline-" + sha256(video.read_bytes()).hexdigest()[:20]:
+            raise ValueError("Outline file changed. Extract the Wan ZIP again.")
+    elif args.guide or video.name not in {"counter-guide.mp4", "naturust-counter-satin.mp4"}:
         video = args.guide or video
         w, h, count, fps = video_info(video)
         if (w, h, count) != (608, 896, 226) or abs(fps - 24) > 0.01:
@@ -207,9 +223,7 @@ def prepare(root, args):
                 f"Expected 608x896, 226 frames at 24 fps. Got {w}x{h}, {count} at {fps:.3f} fps."
             )
     elif sha256(video.read_bytes()).hexdigest() != (
-        "83cce5313ca67a45f21504224a65073ab12495dba0465928e36ccd28f42d1f86"
-        if wan
-        else "dd14fd53672317d3e67328923bc3f807a102c46279c16de3c1b5847eeae74621"
+        "dd14fd53672317d3e67328923bc3f807a102c46279c16de3c1b5847eeae74621"
     ):
         raise ValueError(
             "The bundled guide changed. Extract the starter again or pass --guide for a custom H3 take."
@@ -231,6 +245,71 @@ def prepare(root, args):
     return graph, uploads
 
 
+def refinement(root):
+    api = root / "api"
+    path = (
+        api / "motion-h3-refine.api.json" if api.is_dir() else root / "counter-h3-refine.api.json"
+    )
+    if not path.is_file() or (api / "motion-wan.api.json").exists():
+        raise ValueError("HD requires the 9.4 s H3 kit with the optional second pass.")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def reuse_first_pass(graph, server, job):
+    """Bind the known HD graph to one completed local job. Never replay server-supplied nodes."""
+    history = server.request(f"/history/{job}").get(str(job))
+    if (
+        not history
+        or history.get("status", {}).get("status_str") != "success"
+        or not history["status"].get("completed")
+    ):
+        raise ValueError("No completed first pass for this ID. Check the local ComfyUI history.")
+    source = history["prompt"][2]
+    expected = {
+        "1": "LoadImage",
+        "2": "LoadVideo",
+        "7": "MiniMaxH3ReferenceToVideo",
+        "23": "LTXVSeparateAVLatent",
+        "24": "SaveLatent",
+    }
+    if any(source.get(k, {}).get("class_type") != kind for k, kind in expected.items()):
+        raise ValueError("Expected a first pass from the 9.4 s MiniMax H3 kit.")
+    reference = source["7"]["inputs"]
+    if (
+        "25" in source
+        or source["24"]["inputs"]["samples"] != ["23", 0]
+        or [reference.get(f) for f in ("width", "height", "length")] != [608, 896, 226]
+    ):
+        raise ValueError("Choose the original 608 × 896, 226-frame H3 job.")
+    saved = history["outputs"].get("24", {}).get("latents", [])
+    if len(saved) != 1 or saved[0].get("type") != "output":
+        raise ValueError("This job did not save one video latent. Check node 24.")
+    item = saved[0]
+    folder = item["subfolder"].replace("\\", "/")
+    if folder != "NatuRust/latents" or not re.fullmatch(
+        r"AI-generated-H3-video_\d+_\.latent", item["filename"]
+    ):
+        raise ValueError("Unexpected saved first-pass filename. Use the editor to choose a latent.")
+    # ComfyUI recognises [output] for LoadLatent. Leave the file where SaveLatent wrote it.
+    graph["25"]["inputs"]["latent"] = f"{folder}/{item['filename']} [output]"
+    for key, field in (("1", "image"), ("2", "file"), ("7", "prompt")):
+        value = source[key]["inputs"][field]
+        if not isinstance(value, str) or not value:
+            raise ValueError(f"Missing first-pass {field}.")
+        if field != "prompt" and not re.fullmatch(
+            r"[\w .-]+\.(png|jpe?g|webp|mp4|webm)", value, re.I
+        ):
+            raise ValueError("Use the editor to load first-pass images and videos in subfolders.")
+        graph[key]["inputs"][field] = value
+
+
+def queue(server, graph):
+    job = server.submit(graph)
+    print(f"Queued. To reconnect use --resume {job}", flush=True)
+    print("ComfyUI saved", server.wait(job))
+    return job
+
+
 def main():
     p = argparse.ArgumentParser(
         description=__doc__,
@@ -239,10 +318,27 @@ def main():
     p.add_argument("--port", type=int, default=8188, help="local ComfyUI port (default 8188)")
     group = p.add_mutually_exclusive_group()
     group.add_argument(
-        "--run", action="store_true", help="send the inputs to local ComfyUI and queue one render"
+        "--run",
+        action="store_true",
+        help="send the inputs to local ComfyUI and queue one render",
     )
     group.add_argument(
-        "--resume", type=UUID, metavar="ID", help="wait for an existing job without resubmitting"
+        "--resume",
+        type=UUID,
+        metavar="ID",
+        help="wait for an existing job without resubmitting",
+    )
+    passes = p.add_mutually_exclusive_group()
+    passes.add_argument(
+        "--hd",
+        action="store_true",
+        help="include the 992 × 1472 H3 pass after the first",
+    )
+    passes.add_argument(
+        "--refine",
+        type=UUID,
+        metavar="ID",
+        help="reuse a completed H3 first pass for HD",
     )
     p.add_argument("--guide", type=Path, help="H3 only. Use a 9.4 s Motion Lab MP4 or WebM")
     p.add_argument("--portrait", type=Path, help="replace the fictional adult portrait")
@@ -250,20 +346,29 @@ def main():
     args = p.parse_args()
     if not 1 <= args.port <= 65535:
         p.error("port must be between 1 and 65535")
+    if (args.resume or args.refine) and (args.guide or args.portrait or args.prompt or args.hd):
+        p.error("Existing jobs keep their original settings. Omit the new take options.")
     server = Comfy(args.port)
     if args.resume:
-        job = args.resume
+        print("ComfyUI saved", server.wait(args.resume))
+        return
+    hd = refinement(ROOT) if args.hd or args.refine else None
+    if args.refine:
+        graph, uploads = hd, []
+        reuse_first_pass(graph, server, args.refine)
     else:
         graph, uploads = prepare(ROOT, args)
-        check_models(graph, server.request("/object_info"))
-        if not args.run:
-            print("Input files, node types and model names found. Add --run to queue one render.")
-            return
-        for inputs, field, path in uploads:
-            inputs[field] = server.upload(path)
-        job = server.submit(graph)
-        print(f"Queued. To reconnect use --resume {job}", flush=True)
-    print("ComfyUI saved", server.wait(job))
+    check_models(graph, server.request("/object_info"), hd if args.hd else {})
+    if not args.run:
+        count = "both passes in order" if args.hd else "one render"
+        print(f"Checked the local workflow and model names. Add --run to queue {count}.")
+        return
+    for inputs, field, path in uploads:
+        inputs[field] = server.upload(path)
+    job = queue(server, graph)
+    if args.hd:
+        reuse_first_pass(hd, server, job)
+        queue(server, hd)
 
 
 if __name__ == "__main__":

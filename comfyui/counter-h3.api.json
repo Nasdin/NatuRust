@@ -5,7 +5,7 @@
     },
     "class_type": "LoadImage",
     "inputs": {
-      "image": "naturust-counter.png"
+      "image": "naturust-counter-satin.png"
     }
   },
   "2": {
@@ -14,7 +14,7 @@
     },
     "class_type": "LoadVideo",
     "inputs": {
-      "file": "naturust-counter.mp4",
+      "file": "naturust-counter-satin.mp4",
       "video-preview": ""
     }
   },

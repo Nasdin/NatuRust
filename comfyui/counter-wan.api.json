@@ -1,0 +1,275 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "wan2.1_vace_1.3B_fp16.safetensors",
+      "weight_dtype": "default"
+    },
+    "_meta": {
+      "title": "Wan 2.1 VACE · diffusion"
+    }
+  },
+  "2": {
+    "class_type": "ModelSamplingSD3",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "shift": 5.0
+    },
+    "_meta": {
+      "title": "Flow shift"
+    }
+  },
+  "3": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "type": "wan",
+      "device": "default"
+    },
+    "_meta": {
+      "title": "UMT5 XXL · scaled FP8"
+    }
+  },
+  "4": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "wan_2.1_vae.safetensors"
+    },
+    "_meta": {
+      "title": "Wan 2.1 VAE"
+    }
+  },
+  "5": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "3",
+        0
+      ],
+      "text": "One continuous live-action medium shot of the same fictional adult woman, age 30, in her bright kitchen. A locked camera holds her face, shoulders, hands and towel in frame. She has dark hair in a high bun and small drop pearl earrings. Her opaque ice-blue satin dress has two secure slim straps and a low draped cowl neckline with natural cleavage. The dress stays securely in place and fully covers her throughout. Soft glossy folds catch window light as she leans forward. Her right hand on the left side of the picture presses a folded white dish towel with narrow blue stripes on a pale stone countertop. She wipes smoothly across and back three times. The towel slides with her fingers. Her other hand stays flat on the right side of the counter. Her gaze follows the cloth. Halfway through she glances up with a small smile, then looks down and finishes wiping. Light oak cabinets, a green potted herb, steady daylight from the left window. Stable facial features, distinct fingers, realistic contact shadows, gentle natural motion, constant exposure."
+    },
+    "_meta": {
+      "title": "01 · Kitchen shot"
+    }
+  },
+  "6": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "3",
+        0
+      ],
+      "text": "cartoon, CGI, line drawing, mannequin, doll, black background, contour lines, plastic skin, grainy texture, overexposure, first frame flash, soft focus, identity change, distorted face, extra people, extra arms, missing hands, duplicate fingers, fused fingers, floating hand, missing towel, vanishing stripes, transparent fabric, sliding straps, wardrobe malfunction, nudity, clothing change, camera movement, crop, zoom, jump cut, freeze, flicker, jitter, subtitles, text, watermark"
+    },
+    "_meta": {
+      "title": "Exclude visual artifacts"
+    }
+  },
+  "7": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "naturust-counter-satin.png"
+    },
+    "_meta": {
+      "title": "02 · Original fictional adult portrait"
+    }
+  },
+  "8": {
+    "class_type": "LoadVideo",
+    "inputs": {
+      "file": "naturust-outline-9f2f10d98a0a552da579.mp4",
+      "video-preview": ""
+    },
+    "_meta": {
+      "title": "03 · Browser guide outlines only"
+    }
+  },
+  "9": {
+    "class_type": "GetVideoComponents",
+    "inputs": {
+      "video": [
+        "8",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Read outline frames"
+    }
+  },
+  "10": {
+    "class_type": "WanVaceToVideo",
+    "inputs": {
+      "positive": [
+        "5",
+        0
+      ],
+      "negative": [
+        "6",
+        0
+      ],
+      "vae": [
+        "4",
+        0
+      ],
+      "control_video": [
+        "9",
+        0
+      ],
+      "reference_image": [
+        "7",
+        0
+      ],
+      "width": 480,
+      "height": 704,
+      "length": 225,
+      "batch_size": 1,
+      "strength": 1.0
+    },
+    "_meta": {
+      "title": "04 · Reference and 225 control frames"
+    }
+  },
+  "11": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "2",
+        0
+      ],
+      "positive": [
+        "10",
+        0
+      ],
+      "negative": [
+        "10",
+        1
+      ],
+      "latent_image": [
+        "10",
+        2
+      ],
+      "seed": 27182818,
+      "steps": 24,
+      "cfg": 5.0,
+      "sampler_name": "uni_pc",
+      "scheduler": "simple",
+      "denoise": 1.0
+    },
+    "_meta": {
+      "title": "05 · Sample the continuous shot"
+    }
+  },
+  "12": {
+    "class_type": "TrimVideoLatent",
+    "inputs": {
+      "samples": [
+        "11",
+        0
+      ],
+      "trim_amount": [
+        "10",
+        3
+      ]
+    },
+    "_meta": {
+      "title": "Remove reference token"
+    }
+  },
+  "13": {
+    "class_type": "SaveLatent",
+    "inputs": {
+      "samples": [
+        "12",
+        0
+      ],
+      "filename_prefix": "NatuRust/latents/AI-generated-Wan-VACE"
+    },
+    "_meta": {
+      "title": "Keep video latent locally"
+    }
+  },
+  "14": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "13",
+        0
+      ],
+      "vae": [
+        "4",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "06 · Decode 225 frames"
+    }
+  },
+  "15": {
+    "class_type": "ImageFromBatch",
+    "inputs": {
+      "image": [
+        "14",
+        0
+      ],
+      "batch_index": 224,
+      "length": 1
+    },
+    "_meta": {
+      "title": "Hold the final frame once"
+    }
+  },
+  "16": {
+    "class_type": "BatchImagesNode",
+    "inputs": {
+      "images.image0": [
+        "14",
+        0
+      ],
+      "images.image1": [
+        "15",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "226 frames total"
+    }
+  },
+  "21": {
+    "class_type": "CreateVideo",
+    "inputs": {
+      "images": [
+        "16",
+        0
+      ],
+      "fps": 24,
+      "bit_depth": 8,
+      "color_space": "sRGB",
+      "chroma_subsampling": "auto",
+      "codec": "none"
+    },
+    "_meta": {
+      "title": "07 · Silent 24 fps"
+    }
+  },
+  "22": {
+    "class_type": "SaveVideo",
+    "inputs": {
+      "video": [
+        "21",
+        0
+      ],
+      "filename_prefix": "NatuRust/AI-generated-Wan-VACE",
+      "format": "mp4",
+      "codec": "auto",
+      "format.codec": "h264",
+      "format.codec.encoding": "re-encode",
+      "format.codec.encoding.crf": 15
+    },
+    "_meta": {
+      "title": "08 · AI-generated Wan video"
+    }
+  }
+}

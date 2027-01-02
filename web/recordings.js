@@ -12,6 +12,8 @@ export function bindRecorder(view, state) {
     link = byId("downloadClip"),
     bundle = byId("bundleClip"),
     bundleLabel = bundle.querySelector("span"),
+    wan = byId("wanClip"),
+    wanLabel = wan.querySelector("span"),
     mode = byId("takeMode"),
     fullCycle = mode.querySelector('[value="cycle"]'),
     error = byId("recordError"),
@@ -85,55 +87,66 @@ export function bindRecorder(view, state) {
     stop();
     saved?.request.abort();
     if (saved?.url) URL.revokeObjectURL(saved.url);
+    if (saved?.wanUrl) URL.revokeObjectURL(saved.wanUrl);
     saved = null;
     if (link.hasAttribute("href")) URL.revokeObjectURL(link.href);
     link.removeAttribute("href");
-    files.hidden = bundle.hidden = error.hidden = true;
-    bundle.disabled = false;
+    files.hidden = bundle.hidden = wan.hidden = error.hidden = true;
+    bundle.disabled = wan.disabled = false;
     bundleLabel.textContent = "ComfyUI ZIP";
+    wanLabel.textContent = "Wan ZIP";
     error.textContent = "";
     sync();
   }
 
-  bundle.onclick = async () => {
+  bundle.onclick = () => packageClip(false);
+  wan.onclick = () => packageClip(true);
+  async function packageClip(outline) {
     const clip = saved;
-    if (!clip || bundle.disabled || bundle.hidden || files.hidden) return;
-    bundle.disabled = true;
-    bundleLabel.textContent = "Packing…";
+    const button = outline ? wan : bundle;
+    const title = outline ? wanLabel : bundleLabel;
+    const key = outline ? "wanUrl" : "url";
+    if (!clip || button.disabled || button.hidden || files.hidden || job || view.photo) return;
+    bundle.disabled = wan.disabled = true;
+    title.textContent = "Packing…";
     error.hidden = true;
     try {
-      if (!clip.url) {
-        const { motionBundle } = await import("./motion-bundle.js");
-        const zip = await motionBundle(
-          clip.blob,
-          clip.kind,
-          clip.motion,
-          clip.request.signal,
-          clip.frames,
-        );
+      if (!clip[key]) {
+        let zip;
+        if (outline) {
+          const { wanBundle } = await import("./wan-bundle.js");
+          zip = await wanBundle(view.engine, clip.blob, clip.motion, clip.request.signal, (percent) => {
+            if (saved === clip) title.textContent = "Tracing " + percent + "%";
+          });
+        } else {
+          const { motionBundle } = await import("./motion-bundle.js");
+          zip = await motionBundle(clip.blob, clip.kind, clip.motion, clip.request.signal, clip.frames);
+        }
         if (saved !== clip || job) return;
-        clip.url = URL.createObjectURL(zip);
+        clip[key] = URL.createObjectURL(zip);
       }
       const download = document.createElement("a");
-      download.href = clip.url;
-      download.download = "naturust-" + clip.kind + "-comfyui.zip";
+      download.href = clip[key];
+      download.download = "naturust-" + clip.kind + (outline ? "-wan.zip" : "-comfyui.zip");
       download.click();
     } catch {
       if (saved !== clip || job) return;
       error.hidden = false;
-      error.textContent =
-        "Couldn’t package the workflow. Download your video or reconnect and try again.";
+      error.textContent = outline
+        ? "Couldn’t trace this video. Save the original or try the Wan example in the guide."
+        : "Couldn’t package the workflow. Download your video or reconnect and try again.";
     } finally {
       if (saved === clip) {
-        bundle.disabled = false;
-        bundleLabel.textContent = "ComfyUI ZIP";
+        bundle.disabled = wan.disabled = false;
+        title.textContent = outline ? "Wan ZIP" : "ComfyUI ZIP";
       }
     }
-  };
+  }
 
   record.onclick = async () => {
     if (job) return stop();
     if (record.disabled || byId("lab").hidden) return;
+    clear();
     const photo = !!view.photo;
     const kind = photo ? "photo" : state.mode === "mesh" ? "mesh" : "avatar";
     const motion = state.motion;
@@ -167,6 +180,10 @@ export function bindRecorder(view, state) {
       link.querySelector("span").textContent = "Download " + ext.toUpperCase();
       files.hidden = false;
       bundle.hidden = photo;
+      wan.hidden = photo || frameCount !== longFrames;
+      byId("bundleHint").textContent = wan.hidden
+        ? "MiniMax H3 uses the recorded video."
+        : "ComfyUI ZIP uses video for H3. Wan ZIP uses outlines.";
       sync();
       link.focus({ preventScroll: true });
       files.scrollIntoView({ block: "nearest" });

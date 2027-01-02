@@ -152,7 +152,12 @@ Pause the [walk](https://nasdin.github.io/NatuRust-Nedo/?motion=walk&outfit=top&
 
 **For a complete take**, open [Counter in satin](https://nasdin.github.io/NatuRust-Nedo/?motion=counter&outfit=dress&view=solid&light=window#lab) and choose **Full cycle · 9.4 s → Export avatar · 9.4 s**. Motion Lab renders 226 frames at 608 × 896, even when paused. The camera stays where you put it. For a wireframe guide use **Mesh**.
 
-[**Download the Counter ZIP**](https://nasdin.github.io/NatuRust-Nedo/counter-example.zip) · [Watch the guide](assets/demos/counter-guide.mp4) · [Portrait](web/media/counter.png) · [MiniMax H3 graphs, settings and results](comfyui/counter.md)
+[Watch the 3D guide](assets/demos/counter-guide.mp4) · [See the moving outlines](assets/demos/counter-outlines.webp) · [See the portrait](web/media/counter.png)
+
+| After recording | What controls the shot | Start with the satin example |
+| --- | --- | --- |
+| **Wan ZIP** · 9.4 s | The browser traces the motion. Wan 2.1 VACE follows the outlines. | [Get the ZIP](https://nasdin.github.io/NatuRust-Nedo/counter-wan.zip) · [Setup](comfyui/wan.md) |
+| **ComfyUI ZIP** · 5 or 9.4 s | MiniMax H3 takes the full 3D video as a reference. | [Get the ZIP](https://nasdin.github.io/NatuRust-Nedo/counter-example.zip) · [Setup and optional HD pass](comfyui/counter.md) |
 
 **For a live recording**, try the following.
 
@@ -160,7 +165,7 @@ Pause the [walk](https://nasdin.github.io/NatuRust-Nedo/?motion=walk&outfit=top&
 2. If paused, press **Play**. Select **Live · 5 s → Record mesh · 5 s**. Keep the tab visible while you move the camera, drag the avatar or press the glass.
 3. Save the **MP4** or **WebM**. A five-second take is 576 × 768. **Live · 9.4 s** records at 608 × 896. Both run at 24 fps and omit the controls. Choose **Solid** to record a shaded avatar. Split exports the solid side.
 
-**Use your own character.** Select **ComfyUI ZIP** after recording. Unzip it, copy the two inputs to `ComfyUI/input/`, then open `motion-h3.json` and replace the sample portrait in **Load Image**. MiniMax H3 uses your recorded motion as a video reference on your own GPU. For 9.4 s takes, you can also [run the included local helper](comfyui/counter.md#run-from-a-terminal). Poses and timing can vary. Check [MiniMax’s territorial restrictions on outputs](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) before use or sharing.
+**Use your own character.** Unzip one kit, copy its two inputs to `ComfyUI/input/` and open the top-level JSON. Replace the portrait in **Load Image**, edit the prompt and run on your GPU. Both 9.4 s kits include a local setup check with `python run.py`. Check [MiniMax’s territorial restrictions on H3 outputs](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) before use or sharing.
 
 [**Try the Wipe ZIP**](https://nasdin.github.io/NatuRust-Nedo/motion-example.zip) · [Mesh MP4](assets/demos/naturust-mesh.mp4) · [ComfyUI setup and prompts](comfyui/README.md) · [RTX 4070 Ti test](comfyui/README.md#what-happened-in-the-wipe-test)
 
