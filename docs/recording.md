@@ -25,6 +25,8 @@ Keep the tab visible. You can cancel from the recording button. Choose **Downloa
 
 After a 3D take choose **ComfyUI ZIP**. It contains the same 24 fps video as the direct download, a fictional adult portrait and a MiniMax H3 workflow. Select your own portrait inside ComfyUI. The ZIP uses one of the public sample images and excludes uploaded photos. The model runs separately. The 226-frame graph takes the entire clip. The shorter graph adds four frames at the end and drops them after decoding. [Counter recipe](../comfyui/counter.md) · [Counter ZIP](https://nasdin.github.io/NatuRust-Nedo/counter-example.zip) · [Wipe ZIP](https://nasdin.github.io/NatuRust-Nedo/motion-example.zip)
 
+After either render, open [**`compare.html`**](../comfyui/README.md#compare-in-your-browser) in the extracted folder and choose the resulting MP4. Use **Choose original** if you used a different guide. Both clips play locally.
+
 ## Compare two cameras
 
 At [0:25 in the reel](https://nasdin.github.io/NatuRust-Nedo/motions.mp4#t=25), Dance shows the first five seconds of a 14-second loop. Open [Dance in Portrait](https://nasdin.github.io/NatuRust-Nedo/?motion=dance&view=solid#lab) at **1×** for the whole sequence. Pause at 3.50 s and switch to **Full body** to see the supporting foot during the turn. To record the quicker sways, start a take near 7 s.

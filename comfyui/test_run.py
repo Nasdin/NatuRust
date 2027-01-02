@@ -124,7 +124,10 @@ class StarterTests(unittest.TestCase):
         prompt = "Keep the action from <Video 1> and the subject in <Picture 1>."
         server = LocalHistory()
         jobs = server.jobs
-        with patch.object(run.Comfy, "request", side_effect=server.request), patch("builtins.print"):
+        with (
+            patch.object(run.Comfy, "request", side_effect=server.request),
+            patch("builtins.print"),
+        ):
             with patch("sys.argv", ["run.py", "--run", "--hd", "--prompt", prompt]):
                 run.main()
             original, hd = jobs

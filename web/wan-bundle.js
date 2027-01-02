@@ -1,6 +1,7 @@
 import workflow from "../comfyui/counter-wan.json" with { type: "json" };
 import template from "../comfyui/counter-wan.api.json" with { type: "json" };
 import { archive, examplePortrait, json, localScripts, modelInfo, pictureName } from "./comfy-files.js";
+import { longFrames } from "./take.js";
 
 // Derive the name from the recording so a second take in ComfyUI's input
 // folder cannot silently reuse the first. The site ships a real browser take.
@@ -57,6 +58,7 @@ https://github.com/Nasdin/NatuRust-Nedo/blob/main/comfyui/wan.md
 
 ${weights.map(modelInfo).join("\n")}
 `;
+  const source = "review/original." + original.ext;
   const files = {
     "motion-wan.json": json(graph),
     "api/motion-wan.api.json": json(api),
@@ -64,9 +66,9 @@ ${weights.map(modelInfo).join("\n")}
     ["input/" + picture]: portrait,
     // Preserve the exact recording for review. Only the two files in input/
     // go to ComfyUI. The outline encoder may use a different container.
-    ["review/original." + original.ext]: original.bytes,
+    [source]: original.bytes,
   };
-  return archive(files, instructions, scripts);
+  return archive(files, instructions, scripts, source, longFrames);
 }
 
 export async function wanBundle(engine, blob, motion, signal, progress) {

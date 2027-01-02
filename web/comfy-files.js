@@ -24,7 +24,7 @@ export async function examplePortrait(motion, signal) {
   return { sample, portrait };
 }
 
-export function archive(files, instructions, { models, runner, review }) {
+export function archive(files, instructions, { models, runner, review, preview }, original, frames) {
   if (models) {
     files["get_models.py"] = strToU8(models);
     const hd = files["refine/motion-h3-refine.json"];
@@ -55,6 +55,20 @@ For the default fixed-camera Counter shot in blue satin, replace --visual
 with --satin to estimate the hand and neckline paths by colour.
 Open check.html in your browser. It works offline and embeds both videos.
 Keep the report subject to the same sharing restrictions as the result.
+`;
+  }
+  if (preview) {
+    if (!Object.hasOwn(files, original) || !/^(?:input|review)\/[\w-]+\.(?:mp4|webm)$/.test(original))
+      throw new Error("Missing recording for comparison");
+    files["compare.html"] = strToU8(
+      preview.replace("ORIGINAL_FILE", original).replace("FRAME_COUNT", String(frames)),
+    );
+    instructions += `
+Quick comparison without a terminal
+  Open compare.html from the extracted folder and choose the ComfyUI MP4.
+  The original is ${original}. Choose it manually if your browser
+  blocks local files. Pause to step through the two clips at 24 fps.
+  The browser checks length only. Both files stay on your device.
 `;
   }
   files["README.txt"] = strToU8(instructions);

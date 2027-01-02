@@ -13,7 +13,7 @@ Follow the moving hand across the counter. The browser traces its position, the 
 1. Unzip the [Wan starter](https://nasdin.github.io/NatuRust-Nedo/counter-wan.zip) into a new folder. It contains two inputs, an editor workflow, an API graph and an optional Python runner. All three model files are separate downloads.
 2. Use the [model installer](README.md#install-the-models) or put the files below in the listed folders under `ComfyUI/models/`. Copy the **two files** in the ZIP’s `input/` folder to `ComfyUI/input/`. Refresh the model list or restart ComfyUI.
 3. Drop **motion-wan.json** onto the ComfyUI canvas. Check the portrait in **02** and the moving lines in **03**. If either looks wrong, select the files you just copied. The portrait should show a fictional adult in ice-blue satin. The other preview should be white outlines on black.
-4. Press **Run**. Look in `ComfyUI/output/NatuRust/` for the silent MP4. The intermediate latent goes in `latents/`. Compare the moving hand, the planted hand and the neckline with the guide. Label the video as AI-generated when sharing.
+4. Press **Run**. Look in `ComfyUI/output/NatuRust/` for the silent MP4. The intermediate latent goes in `latents/`. Open [`compare.html`](README.md#compare-in-your-browser) in the extracted folder and select the MP4. Compare the moving hand, the planted hand and the neckline with the guide. Label the video as AI-generated when sharing.
 
 | File | Put it under `models/` in |
 | --- | --- |
@@ -21,7 +21,13 @@ Follow the moving hand across the counter. The browser traces its position, the 
 | [UMT5 XXL scaled FP8](https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/ddc3310a3aea914622253a6ef0f14b114ef62f3d/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors) | `text_encoders/` |
 | [Wan 2.1 VAE](https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/ddc3310a3aea914622253a6ef0f14b114ef62f3d/split_files/vae/wan_2.1_vae.safetensors) | `vae/` |
 
-The ZIP’s `README.txt` includes filenames and SHA-256 checksums. See the [model card](https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B) and [Wan license](https://github.com/Wan-Video/Wan2.1#license-agreement). This workflow uses native nodes and runs locally without an API key.
+The ZIP’s `README.txt` includes filenames and SHA-256 checksums. With the extracted folder next to `ComfyUI/`, the walkthrough uses the command below. Adjust the quoted path if you keep models elsewhere. The three files total 11.30 GB on disk.
+
+```sh
+python get_models.py "../ComfyUI/models" --download
+```
+
+See the [model card](https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B) and [Wan license](https://github.com/Wan-Video/Wan2.1#license-agreement). This workflow uses native nodes and runs locally without an API key.
 
 ## Record your own take
 
@@ -42,9 +48,11 @@ python run.py --run
 
 The first command verifies the outline checksum and checks installed model names and nodes. The second sends the inputs to ComfyUI on `127.0.0.1`, queues the API graph and prints a job ID. Use `--port 8000` for a server on port 8000. Use `--resume JOB_ID` to reconnect. Use `--portrait portrait.png` and `--prompt "Your shot description"` to change the shot. Export another Wan ZIP to change the motion. Keep the [H3 ZIP](counter.md) in its own folder.
 
+To [save and review the output](README.md#save-a-video-and-a-comparison-together) in one command, use `python run.py --run --review take-01` in place of `python run.py --run`. If a job is already running, use `python run.py --resume JOB_ID --review take-01`.
+
 ## What the graph does
 
-The [editor workflow](counter-wan.json) and [API graph](counter-wan.api.json) use the same settings. ComfyUI 0.50.0 loaded all 18 nodes and 23 connections. We also tested the video path by decoding the actual browser outline, holding the last frame and encoding the result in ComfyUI.
+The [editor workflow](counter-wan.json) and [API graph](counter-wan.api.json) use the same settings. In ComfyUI 0.50.0 we checked every input on the 18 nodes, the 23 connections and the moving outline beside the portrait. See the [desktop launch options](README.md#desktop-used-for-the-counter-renders).
 
 | Setting | Value |
 | --- | --- |

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import { strFromU8, unzipSync } from "fflate";
@@ -24,7 +25,7 @@ test("the Python tools load with either ZIP and stay out of the initial viewer",
     const queue = new Set([entry]);
     for (const file of queue) {
       const code = await read("dist/" + file);
-      if (code.includes("def default_guide(")) return true;
+      if (code.includes("def default_guide(") || code.includes("Compare a take ·")) return true;
       // Follow static ES imports only. A dynamic import waits for a user action.
       for (const [, name] of code.toString().matchAll(/(?:from|import)\s*["']\.\/([\w.-]+\.js)["']/g))
         queue.add(name);
@@ -70,10 +71,41 @@ test("ComfyUI opens with the portrait, guide and prompt clear of the editor cont
   }
 });
 
+test("each offline comparison points to the original take and permits its own script", async () => {
+  for (const [zip, source, count] of [
+    ["counter-wan", "review/original.mp4", 226],
+    ["counter-example", "input/naturust-counter-satin.mp4", 226],
+    ["motion-example", "input/naturust-mesh.mp4", 120],
+  ]) {
+    const files = unzipSync(await read("dist/" + zip + ".zip"));
+    const page = strFromU8(files["compare.html"]);
+    assert.ok(files[source].length > 0);
+    assert.ok(page.includes(`data-source="${source}"`));
+    assert.ok(page.includes(`data-count="${count}"`));
+    assert.match(strFromU8(files["README.txt"]), /Open compare\.html/);
+    assert.match(page, /default-src 'none'/);
+    assert.doesNotMatch(page, /https?:\/\/|\bfetch\(|SCRIPT_HASH|ORIGINAL_FILE|FRAME_COUNT/);
+    const script = page.match(/<script>([\s\S]*?)<\/script>/)[1];
+    const digest = createHash("sha256").update(script).digest("base64");
+    assert.ok(page.includes(`script-src 'sha256-${digest}'`));
+  }
+});
+
+test("the quick comparison follows WebM takes and only embeds local filenames", async () => {
+  const preview = strFromU8(await read("web/compare-take.html"));
+  const stub = Uint8Array.of(1);
+  const kit = (name) => packTake(stub, stub, name, "table", longFrames, { preview });
+  const files = unzipSync(new Uint8Array(await kit("exercise.webm").arrayBuffer()));
+  assert.match(strFromU8(files["compare.html"]), /data-source="input\/exercise\.webm"/);
+  for (const name of ["../take.mp4", 'a"b.mp4', "test.html"]) {
+    assert.throws(() => kit(name), /Missing recording/);
+  }
+});
+
 test("the Wipe ZIP is the real lab take with an importable graph and matching portrait", async () => {
   const files = unzipSync(await read("dist/motion-example.zip"));
   assert.deepEqual(JSON.parse(strFromU8(files[graphFile])), graph);
-  assert.equal(Object.keys(files).length, 5);
+  assert.equal(Object.keys(files).length, 6);
   assert.ok((await read("comfyui/get_models.py")).equals(files["get_models.py"]));
   assert.ok(!("run.py" in files));
   for (const [type, source] of [

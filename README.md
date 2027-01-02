@@ -159,6 +159,10 @@ Pause the [walk](https://nasdin.github.io/NatuRust-Nedo/?motion=walk&outfit=top&
 | **Wan ZIP** · 9.4 s | The browser traces the motion. Wan 2.1 VACE follows the outlines. | [Get the ZIP](https://nasdin.github.io/NatuRust-Nedo/counter-wan.zip) · [Setup](comfyui/wan.md) |
 | **ComfyUI ZIP** · 5 or 9.4 s | MiniMax H3 takes the full 3D video as a reference. | [Get the ZIP](https://nasdin.github.io/NatuRust-Nedo/counter-example.zip) · [Setup and optional HD pass](comfyui/counter.md) |
 
+**Already rendered in ComfyUI?** Open `compare.html` in the extracted ZIP and select the MP4 with **Choose result**. Scrub both clips together or step one frame at a time. The [offline viewer](comfyui/README.md#compare-in-your-browser) works in all three kits.
+
+**Render and compare in one command.** After [model setup](comfyui/README.md#install-the-models), start ComfyUI and run `python run.py --run --review take-01` inside either 9.4 s kit. The [review folder](comfyui/README.md#save-a-video-and-a-comparison-together) contains the MP4 and a synchronized comparison you can open offline.
+
 **For a live recording**, try the following.
 
 1. Open [Wipe in Mesh view](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&view=mesh&frame=table&outfit=top&fabric=lagoon#lab) and choose your camera.

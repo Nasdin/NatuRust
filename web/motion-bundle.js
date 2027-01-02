@@ -111,7 +111,9 @@ ${long ? "\nOnly for the optional HD pass\n" + modelInfo(upscaler) : ""}
       ["input/" + picture]: portrait,
     },
     instructions,
-    long ? scripts : { models: scripts.models },
+    long ? scripts : { models: scripts.models, preview: scripts.preview },
+    "input/" + filename,
+    frames,
   );
 }
 

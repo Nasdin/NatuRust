@@ -11,6 +11,14 @@ One [satin performance](../assets/demos/counter-guide.mp4), one [kitchen portrai
 
 Extract each ZIP into its own folder. Both include `python run.py` to check for missing nodes and model files without starting a render. The [optional H3 pass at 992 × 1472](counter.md#refine-a-take) reuses the first take’s saved latent. Check [MiniMax’s restrictions on use and display of H3 clips](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) first.
 
+## Compare in your browser
+
+After a render, open **`compare.html`** in the extracted folder. Click **Choose result** and select the MP4 in `ComfyUI/output/NatuRust/`. Play both views, scrub, or use **−1 frame** and **+1 frame** to check a change in direction. The viewer works offline and needs no Python or FFmpeg.
+
+All three ZIPs include the exact recording. If the browser blocks local files, select **Choose original**. Pick the video in `input/` for H3 or `review/original.*` for Wan. If you changed the guide, select that file instead.
+
+This quick preview checks duration and assumes 24 fps. Separate video players can drift during playback. Pause to align them. For a timestamp check and a single video clock, use the [offline report](#compare-the-result-offline) with either 9.4 s kit.
+
 ## Save a video and a comparison together
 
 Start ComfyUI. From either extracted 9.4 s kit, use Python 3.10 or later with FFmpeg (including libx264) and FFprobe on your path.
@@ -46,6 +54,16 @@ The first command works offline. It checks existing files by SHA-256 and reports
 For HD, add `--hd` to **both** commands. The sizes cover weights only. Leave room for ComfyUI, the saved video and any intermediate files. If you already keep weights under a different model root, check that folder first. The helper leaves existing files in place and stops on a size or checksum mismatch.
 
 Refresh ComfyUI. For either **Counter** kit, run `python run.py` and then `python run.py --run`. The runner sends the portrait, guide and graph to local ComfyUI. The five-second **Wipe** kit opens in the editor as described below.
+
+## Desktop used for the Counter renders
+
+We ran ComfyUI 0.50.0 on Windows 11 with an RTX 4070 Ti (12 GB) and 32 GB of system memory. These were the [ComfyUI launch options](https://github.com/comfyanonymous/ComfyUI/blob/908b255d84823bcd8449ce149bdd1ef3706a6490/comfy/cli_args.py#L142-L209) for both Wan and MiniMax H3. For a source installation, use ComfyUI’s Python environment in its own folder.
+
+```sh
+python main.py --cache-none --fast-disk --vram-headroom 0.9 --disable-pinned-memory --preview-method none --use-pytorch-cross-attention
+```
+
+Use your existing server if it already fits the shot. The command assumes fast local storage. It disables node caching and live previews. During testing we also split attention into blocks of 1,024 query rows, kept all keys and values, and paused between GPU bursts for cooling. These machine-specific changes sit outside the workflow JSON and launch options. The test does not establish a minimum memory requirement. [H3 memory use and timing](counter.md#refine-a-take)
 
 ## Compare the result offline
 

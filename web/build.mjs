@@ -120,8 +120,13 @@ await build({
   target: "es2022",
   legalComments: "inline",
 });
-// Include the Python tools only in the on-demand ZIP module.
+// The extracted viewer runs from file://. Its script is identical for every take.
+// The HTML parser normalizes CRLF even on Windows. Hash the same script bytes.
+const preview = (await readFile("compare-take.html", "utf8")).replace(/\r\n?/g, "\n");
+const script = preview.match(/<script>([\s\S]*?)<\/script>/)[1];
+// Include the offline viewer and Python tools only in the on-demand ZIP module.
 const localScripts = {
+  preview: preview.replace("SCRIPT_HASH", createHash("sha256").update(script).digest("base64")),
   runner: await readFile("../comfyui/run.py", "utf8"),
   models: await readFile("../comfyui/get_models.py", "utf8"),
   review: {
