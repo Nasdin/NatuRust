@@ -10,6 +10,7 @@ import {
   SkinnedMesh,
   Uint16BufferAttribute,
 } from "three";
+import { contactLight } from "./glass.js";
 import { Straps } from "./straps.js";
 import { Cowl, sample } from "./satin.js";
 import { cut, arc } from "./pattern.js";
@@ -102,7 +103,7 @@ function transferSkin(attributes, hit, ids, values, arm) {
   }
 }
 
-export function weave(tint, grid, style) {
+export function weave(tint, grid, style, pane) {
   const satin = style === "dress";
   const material = new MeshStandardMaterial({
     color: tint,
@@ -111,11 +112,12 @@ export function weave(tint, grid, style) {
   });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.nrGrid = grid;
+    if (pane) shader.uniforms.nrPane = pane;
     shader.vertexShader =
       "varying vec2 nrUV;\n" +
       shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nnrUV=uv;");
     shader.fragmentShader =
-      "uniform float nrGrid; varying vec2 nrUV;\n" +
+      "uniform float nrGrid; uniform mat4 nrPane; varying vec2 nrUV;\n" +
       shader.fragmentShader.replace(
         "#include <opaque_fragment>",
         `
@@ -202,6 +204,7 @@ export function weave(tint, grid, style) {
           outgoingLight=mix(vec3(.085,.152,.205),vec3(.46,.89,.91),edge);
         }
       }
+      ${pane ? contactLight("nrGrid", ".65") : ""}
       #include <opaque_fragment>
       `,
       );
@@ -237,7 +240,7 @@ function fabricNormals(geometry) {
 }
 
 export class Garment {
-  constructor(body, trunk, style, tint, rest = body.geometry.attributes.position.array) {
+  constructor(body, trunk, style, tint, rest = body.geometry.attributes.position.array, pane) {
     const intersect = sections(body, trunk, rest);
     const arm = body.skeleton.bones.map((b) => /Arm|Hand/.test(b.name));
     const satin = style === "dress";
@@ -285,7 +288,7 @@ export class Garment {
     geom.setAttribute("skinIndex", new Uint16BufferAttribute(ids, 4));
     geom.setAttribute("skinWeight", new Float32BufferAttribute(weights, 4));
     geom.setIndex(indices);
-    this.mesh = new SkinnedMesh(geom, weave(tint, this.grid, style));
+    this.mesh = new SkinnedMesh(geom, weave(tint, this.grid, style, pane));
     this.mesh.frustumCulled = false;
     this.body = body;
     const { nrLining, nrBind } = body.geometry.attributes;
@@ -307,7 +310,7 @@ export class Garment {
     this.straps = new Straps(body, this.mesh, style, tint, rows);
   }
 
-  update(tint, gaps, panel, slack, chest, contact) {
+  update(tint, gaps, panel, slack, chest, contact, pane) {
     this.mesh.material.color.copy(tint);
     const { geometry } = this.mesh;
     const out = geometry.attributes.position;
@@ -349,11 +352,13 @@ export class Garment {
     }
     this.cowl?.project(out.array, base, panel, gaps, slack);
     if (contact) {
+      this.cowl?.clearBody(geometry.attributes, contact, pane);
       for (let i = 0; i < N * (rows + 1); i++) contact.constrain(geometry.attributes, i, 3.5);
     }
+    pane?.constrain(geometry.attributes, 0.65, undefined, 6, !!this.cowl);
     out.needsUpdate = true;
     fabricNormals(geometry);
-    this.straps.update(tint, chest);
+    this.straps.update(tint, chest, pane);
   }
 
   dispose() {

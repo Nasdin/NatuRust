@@ -5,6 +5,7 @@ mod body;
 mod expression;
 mod film;
 mod fingers;
+mod glass;
 mod interaction;
 mod neckline;
 mod panel;
@@ -19,6 +20,7 @@ struct Pair {
     models: [AvatarModel; 2],
     moved: [Frame; 2],
     interaction: interaction::Interaction,
+    glass: glass::Glass,
     body: body::Response,
     tissue: Tissue,
     cue: Option<(usize, usize)>,
@@ -28,6 +30,12 @@ struct Pair {
 }
 
 impl Pair {
+    fn arm_track(&self) -> Option<(usize, usize, f64)> {
+        self.cue
+            .filter(|_| self.follow)
+            .map(|(clip, index)| (clip, index, self.spread))
+    }
+
     fn arms(&self, clip: &Clip, index: usize) -> Option<[Reach; 2]> {
         if index >= clip.samples.len() {
             return None;
@@ -62,12 +70,17 @@ impl Pair {
                 }
             }
         }
-        if let Some(reach) = &reach {
+        self.glass.advance(dt);
+        if let Some(mut reach) = reach {
+            self.glass
+                .make_room(&mut reach, dt, &self.models, &self.moved, self.arm_track());
             self.tissue
-                .apply(dt, drive, reach, &self.models, &mut self.moved);
+                .apply(dt, drive, &reach, &self.models, &mut self.moved);
         }
         self.interaction
             .displace(dt, &self.models, &mut self.moved, self.tissue.plane());
+        self.glass
+            .step(dt, &self.models, &mut self.moved, self.tissue.plane());
         if let Some(rim) = &mut self.neckline {
             rim.advance(dt, drive, &self.moved);
         }
@@ -80,6 +93,7 @@ impl Pair {
         }
         self.moved = [Frame::default(); 2];
         self.interaction.reset();
+        self.glass = glass::Glass::default();
         self.body = body::Response::default();
         self.tissue = Tissue::default();
         self.cue = None;
@@ -183,6 +197,7 @@ pub extern "C" fn configure(
         models: [left, right],
         moved: [Frame::default(); 2],
         interaction: interaction::Interaction::default(),
+        glass: glass::Glass::default(),
         body: body::Response::default(),
         tissue: Tissue::default(),
         cue: None,
@@ -324,12 +339,15 @@ pub extern "C" fn arm_joint(
     }
     let reach = CLIPS.with(|clips| {
         let c = clips.get(clip)?;
-        PAIR.with_borrow(|pair| pair.as_ref()?.arms(c, index))
+        PAIR.with_borrow(|pair| {
+            let pair = pair.as_ref()?;
+            let arms = pair.arms(c, index)?;
+            Some(pair.glass.arm(side, arms[side]))
+        })
     });
-    let Some(arms) = reach else {
+    let Some(r) = reach else {
         return f64::NAN;
     };
-    let r = arms[side];
     [r.shoulder, r.elbow, r.wrist][joint][axis]
 }
 

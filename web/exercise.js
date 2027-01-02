@@ -264,6 +264,20 @@ export class Exercise {
     this.space = figure.parent;
   }
 
+  // Use the exact shoulder correction from glass.rs. The parent here
+  // includes the current collar motion, so the pivot stays on the joint.
+  makeRoom(turns, chest) {
+    const frame = q().setFromRotationMatrix(chest).normalize();
+    for (const [i, { arm }] of this.sides.entries()) {
+      const turn = turns[i];
+      if (!turn) continue;
+      const axes = orientation(arm.root.parent).invert().multiply(frame);
+      const delta = q().setFromEuler(new Euler(0, turn, 0.4 * turn, "YXZ"));
+      const local = axes.clone().multiply(delta).multiply(axes.invert());
+      arm.root.quaternion.premultiply(local);
+    }
+  }
+
   apply(motion, phase, pose) {
     if (this.baseline != null) {
       this.hips.position.y = this.baseline;

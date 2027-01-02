@@ -10,6 +10,7 @@ import { Timeline, appendSample } from "./timeline.js";
 import { attachStudio } from "./studio.js";
 import { attachFilm } from "./film.js";
 import { bindPhotos } from "./photos.js";
+import { bindGlass } from "./glass-controls.js";
 
 const byId = (id) => document.getElementById(id);
 const compact = matchMedia("(max-width: 640px)");
@@ -38,7 +39,10 @@ async function openValidation() {
   }
 }
 let playing = !reduced.matches;
-if (reduced.matches) state.sweep = false;
+if (reduced.matches) {
+  state.sweep = false;
+  if (state.glass?.loop) state.glass = { ...state.glass, loop: false };
+}
 let lightTime = 0;
 let stepIndex = 0,
   elapsed = 0,
@@ -223,6 +227,7 @@ function updateButtons() {
   showGraph();
   byId("markers").disabled = state.mode === "points";
   photos?.sync();
+  viewer.glass?.sync();
   const running = playing && !photoStill();
   byId("play")
     .querySelector("use")
@@ -239,6 +244,7 @@ function advance(dt, hold = false) {
     engine.advance(state.motion, stepIndex++);
     playbackTime += dt;
   }
+  viewer.glass.step(dt);
   elapsed += dt;
   appendSample(engine, history, elapsed);
 }
@@ -249,6 +255,13 @@ function restart(index = 0) {
   releasePad?.();
   debt = 0;
   const frame = timeline.seek(state, index, history);
+  // Checkpoints store the unpressed motion. Restore the prop only after
+  // seeking so its reaction never leaks into a subsequent plain replay.
+  viewer.glass.restore(!playing);
+  if (state.glass && state.mode !== "points") {
+    history.pop();
+    appendSample(engine, history, frame.time);
+  }
   stepIndex = frame.step;
   playbackTime = elapsed = frame.time;
   previousTime = performance.now();
@@ -282,6 +295,7 @@ function configure(preserve = false) {
 function togglePlay() {
   if (photoStill()) return;
   playing = !playing;
+  engine.wasm.glass_pause(!playing);
   previousTime = performance.now();
   updateButtons();
 }
@@ -338,6 +352,7 @@ function draw(time) {
     }
     previousView = signature;
     viewer.draw(frame, history, stepIndex, playbackTime);
+    if (state.glass?.loop) viewer.glass.readout();
     photos.clips.capture(time);
     showTime();
     if (take && viewer.athlete) {
@@ -398,7 +413,7 @@ function stopTake() {
   byId("captureTake").querySelector("span").textContent = "Record 5 s for MiniMax";
 }
 function setMotion(motion) {
-  const face = state.frame === "face";
+  const keepFrame = state.frame === "face" || state.frame === "contact" ? state.frame : null;
   state.motion = motion;
   state.follow = true;
   engine.armPose(state);
@@ -415,7 +430,7 @@ function setMotion(motion) {
     state.frame = "full";
     state.graph = "motion";
   } else if (state.frame === "full") state.frame = "portrait";
-  if (face) state.frame = "face";
+  if (keepFrame) state.frame = keepFrame;
   if (!viewer.photo) viewer.home();
   // Rest leaves the current displacement in place so it can decay.
   if (motion === 3) {
@@ -447,6 +462,7 @@ function photoDefaults(manual) {
     motion: 1,
     mode: compact.matches ? "mesh" : "split",
     tool: "touch",
+    glass: null,
     tab: manual ? "align" : "motion",
     frame: "portrait",
     graph: "motion",
@@ -489,6 +505,7 @@ function bindLab() {
   }
   photos = bindPhotos(viewer, state, {
     activate(next) {
+      viewer.cancelHands();
       const before = snapshot(),
         previous = viewer.photo;
       if (take) stopTake();
@@ -521,6 +538,7 @@ function bindLab() {
     const frame = Number(scrub.value);
     const motion = state.motion;
     playing = false;
+    engine.wasm.glass_pause(true);
     cancelAnimationFrame(seek);
     seek = requestAnimationFrame(() => {
       if (state.motion !== motion || scrub.disabled) return;
@@ -558,7 +576,10 @@ function bindLab() {
         configure(true);
       } else {
         state[key] = e.target.value;
-        if (key === "frame") viewer.home();
+        if (key === "frame") {
+          viewer.glass.frameChanged();
+          viewer.home();
+        }
       }
       updateButtons();
     };
@@ -579,17 +600,24 @@ function bindLab() {
         const next = typeof state[name] === "number" ? Number(value) : value;
         if (state[name] === next && !(name === "motion" && next === 10 && state.outfit !== "dress"))
           return;
+        const pointsChanged = name === "mode" && (next === "points" || state.mode === "points");
+        if (name === "tool" || name === "mode") viewer.cancelHands();
         state[name] = next;
         if (name === "tab" && next === "align" && state.mode === "original") state.mode = "solid";
-        if (name === "tool" || name === "mode") viewer.cancelHands();
         if (take && state.mode === "points") stopTake();
+        if (pointsChanged && state.glass) {
+          restart(Math.max(0, stepIndex - 1) % engine.wasm.clip_len(state.motion));
+        }
         if (name === "condition") {
           if (!viewer.photo && next !== "none" && !study(state.outfit)) dress(state, next);
           configure(true);
         }
         if (name === "motion") {
+          if (!playing && !reduced.matches) {
+            playing = true;
+            engine.wasm.glass_pause(false);
+          }
           setMotion(next);
-          if (!playing && !reduced.matches) playing = true;
         }
         updateButtons();
       };
@@ -628,6 +656,8 @@ function bindLab() {
     updateButtons();
   };
   byId("defaults").onclick = () => {
+    viewer.cancelHands();
+    viewer.glass.frameChanged();
     Object.assign(state, labSettings({}, compact.matches));
     if (viewer.photo) {
       photos.reset();
@@ -720,7 +750,13 @@ async function start() {
   const shot = initialShot(location, document.querySelectorAll("[data-fabric]"));
   viewer.yaw = shot.yaw;
   if (shot.fabric) state.fabric = shot.fabric;
-  if (viewer.mode === "points") state.mode = "points";
+  if (viewer.mode === "points") {
+    state.mode = "points";
+    state.glass = null;
+  }
+  viewer.glass = bindGlass(viewer, state, updateButtons, () => {
+    if (!playing) togglePlay();
+  });
   configure();
   bindLab();
   updateButtons();

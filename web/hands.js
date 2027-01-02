@@ -52,14 +52,15 @@ export function attachHands(view) {
     const p = e.pointerType === "pen" ? clamp(e.pressure * 1.7, 0.2, 1.4) : 1;
     api.grip(hand.side, hand.point, d.x, d.y, d.z - p * view.settings.pressure);
   }
-  function lift(hand) {
+  function lift(hand, tap = false) {
+    if (hand.kind === "glass") view.glass.end(hand, tap);
     if (hand.kind === "contact") api.release_control(hand.side);
     if (hand.kind === "move") api.release_control(2);
   }
-  function release(id) {
+  function release(id, tap = false) {
     const hand = touches.get(id);
     if (!hand) return;
-    lift(hand);
+    lift(hand, tap);
     touches.delete(id);
     if (pair) {
       pair = null;
@@ -95,7 +96,10 @@ export function attachHands(view) {
       if (view.photo.editing && e.button === 0 && !e.shiftKey) kind = "align";
       else if (view.photo.mode === "original" || !["move", "touch"].includes(kind)) kind = "pan";
       else if (kind === "touch") kind = hit ? "contact" : "pan";
-    } else if (kind === "touch") kind = hit ? "contact" : view.overBody(x, y) ? "move" : "orbit";
+    } else if (kind === "touch") {
+      if (view.glass?.hit(x, y, rect, true)) kind = "glass";
+      else kind = hit ? "contact" : view.overBody(x, y) ? "move" : "orbit";
+    }
     const hand = {
       kind,
       side: hit?.side,
@@ -129,6 +133,7 @@ export function attachHands(view) {
         return;
       }
     }
+    if (kind === "glass") view.glass.begin(hand);
     if (kind === "align") hand.adjust(x, y);
     if (kind === "contact") {
       if (view.photo || (hit.dist < 16 && (view.settings.markers || view.settings.mode === "points")))
@@ -144,7 +149,7 @@ export function attachHands(view) {
       y = e.clientY - rect.top;
     const hand = touches.get(e.pointerId);
     if (!hand) {
-      const canPress = view.settings.tool === "touch" && hitAt(x, y);
+      const canPress = view.settings.tool === "touch" && (view.glass?.hit(x, y, rect) || hitAt(x, y));
       el.style.cursor = view.photo?.editing
         ? "crosshair"
         : canPress
@@ -164,6 +169,7 @@ export function attachHands(view) {
       view.panX += c.x - pair.x;
       view.panY += c.y - pair.y;
     } else if (hand.kind === "align") hand.adjust(x, y);
+    else if (hand.kind === "glass") view.glass.drag(hand, dx, dy);
     else if (hand.kind === "contact") press(hand, e);
     else if (hand.kind === "move") {
       const offset = local(dx, dy).add(hand.translation);
@@ -177,7 +183,7 @@ export function attachHands(view) {
     }
   });
   for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
-    el.addEventListener(name, (e) => release(e.pointerId));
+    el.addEventListener(name, (e) => release(e.pointerId, name === "pointerup"));
   el.addEventListener("contextmenu", (e) => e.preventDefault());
   window.addEventListener("blur", view.cancelHands);
   document.addEventListener("visibilitychange", () => {
@@ -202,6 +208,15 @@ export function attachHands(view) {
   el.addEventListener("keydown", (e) => {
     if ((view.photo?.editing || view.photo?.mode === "original") && ["j", "J", "k", "K"].includes(e.key))
       return;
+    if (e.shiftKey && !view.photo && e.key.startsWith("Arrow")) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const dx = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft");
+      const dy = Number(e.key === "ArrowUp") - Number(e.key === "ArrowDown");
+      if (view.glass?.nudge(dx * 10, dy * 10)) {
+        e.preventDefault();
+        return;
+      }
+    }
     if (view.photo && e.key.startsWith("Arrow")) {
       const dx = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft");
       const dy = Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp");
@@ -220,6 +235,8 @@ export function attachHands(view) {
     else if (e.key === "+" || e.key === "=") zoomAt(view, 1.1);
     else if (e.key === "-") zoomAt(view, 1 / 1.1);
     else if (["Home", "r", "R"].includes(e.key)) view.home();
+    else if (["g", "G"].includes(e.key) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey)
+      view.glass?.toggle();
     else if (["j", "J"].includes(e.key)) api.impulse(0);
     else if (["k", "K"].includes(e.key)) api.impulse(1);
     else return;

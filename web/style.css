@@ -2223,7 +2223,7 @@ dialog p {
     padding: 7px 8px;
     font-size: 11px;
   }
-  .lab .impulse {
+  .lab .transport .impulse {
     order: 2;
   }
   .lab .transport {
@@ -2865,5 +2865,219 @@ dialog p {
   }
   .photo-samples button {
     font-size: 11px;
+  }
+}
+
+/* The glass is a scene prop. Orbit and Move stay available while it is held. */
+#glassToggle,
+#glassHint {
+  position: absolute;
+  top: 12px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  border: 1px solid #e3f5ff3b;
+  background: #0b161fdf;
+  color: #edfaff;
+  font-size: 12px;
+  font-weight: 700;
+  backdrop-filter: blur(10px);
+}
+#glassToggle {
+  right: 12px;
+  min-height: 37px;
+  gap: 6px;
+}
+#glassToggle svg {
+  color: #95eff7;
+}
+#glassToggle span {
+  font: 500 17px var(--mono);
+  line-height: 1;
+}
+#glassToggle:hover {
+  background: #234451;
+}
+#glassToggle[aria-pressed="true"],
+#glassTools button[aria-pressed="true"] {
+  color: #ccf9ff;
+  border-color: #66dbe6b8;
+  background: #143c48;
+}
+#glassHint {
+  left: 12px;
+  top: 14px;
+  background: #101922b8;
+  color: #dcf4fb;
+  line-height: 18px;
+  font-weight: 600;
+  font-size: 11px;
+  pointer-events: none;
+  border-color: transparent;
+}
+.stage:has(#recordTimer:not([hidden])) #glassHint {
+  display: none;
+}
+#glassTools {
+  display: grid;
+  grid-template-columns: 77px minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(9px, 2.2cqw, 24px);
+  background: linear-gradient(110deg, #142831, #111b24);
+  border-top: 1px solid #344a55;
+  padding: 8px clamp(10px, 2.3cqw, 22px) 6px;
+}
+#glassTools button {
+  min-height: 36px;
+}
+#glassTools #glassPress {
+  color: #0c272c;
+  background: #83e3eb;
+  font-weight: 760;
+}
+#glassTools #glassPress:hover {
+  background: #b4f8fc;
+}
+.glass-range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px;
+  align-items: baseline;
+  font-size: 12px;
+  color: #edfaff;
+  font-weight: 640;
+}
+.glass-range output {
+  font: 500 11px var(--mono);
+  color: #94e7ef;
+}
+.glass-range input[type="range"] {
+  grid-column: 1/-1;
+  min-width: 0;
+  margin: 0;
+  --accent: #83e3eb;
+}
+.glass-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#glassReset {
+  color: var(--soft);
+}
+#glassReset:hover {
+  color: white;
+}
+@media (min-width: 761px) {
+  .workarea:has(#glassTools:not([hidden])) {
+    grid-template-rows: minmax(569px, 1fr) clamp(170px, 21.5vh, 230px);
+  }
+  .viewer:not(.expanded):has(#glassTools:not([hidden])) .stage {
+    min-height: 302px;
+  }
+}
+@media (max-width: 760px) {
+  .lab .viewer:not(.expanded):has(#glassTools:not([hidden])) .stage {
+    height: clamp(252px, 42svh, 446px);
+  }
+}
+@container (max-width:560px) {
+  #glassTools {
+    grid-template-columns: 62px minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+  #glassTools button {
+    font-size: 11px;
+    padding-inline: 6px;
+  }
+  .glass-range,
+  .glass-range output {
+    font-size: 10px;
+  }
+  .glass-actions {
+    gap: 2px;
+  }
+  #glassToggle {
+    right: 8px;
+    top: 8px;
+    padding: 6px 8px;
+  }
+  #glassHint {
+    top: 10px;
+    left: 8px;
+    padding: 6px;
+    font-size: 10px;
+  }
+  .stage:has(#glassToggle:not([hidden])) #recordTimer {
+    left: 8px;
+    transform: none;
+  }
+}
+@container (max-width: 370px) {
+  #glassTools {
+    padding-inline: 6px;
+    gap: 7px;
+    grid-template-columns: 54px minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  #glassTools .icon {
+    width: 28px;
+  }
+  .glass-range {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+  .glass-range input[type="range"] {
+    height: 20px;
+  }
+}
+
+/* In a short landscape window, park the controls beside the canvas. */
+@media (max-height: 485px) and (min-width: 540px) {
+  .lab .viewer.expanded:has(#glassTools:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 130px;
+    grid-template-rows: auto minmax(184px, 1fr) auto auto;
+    overflow-y: auto;
+  }
+  .viewer.expanded :is(.viewport-tools, .motion-strip, .transport) {
+    grid-column: 1/-1;
+    padding-block: 3px;
+  }
+  .viewer.expanded .viewport-tools {
+    display: flex;
+    gap: 6px;
+  }
+  .viewer.expanded :is(.scene-top, .scene-bottom) {
+    flex: 0 1 auto;
+    gap: 5px;
+  }
+  .viewer.expanded :is(.live, #zoomIn, #zoomOut) {
+    display: none;
+  }
+  .viewer.expanded .viewport-tools .view-buttons button {
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+  .viewer.expanded .motion-strip:has(input:disabled) {
+    display: none;
+  }
+  .viewer.expanded #glassTools {
+    grid-template-columns: 1fr;
+    grid-row: 2;
+    grid-column: 2;
+    padding: 6px 10px;
+    gap: 3px;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  .viewer.expanded .glass-actions {
+    justify-content: space-between;
+  }
+  .viewer.expanded #glassHint {
+    display: none;
+  }
+}
+@media (max-height: 720px) and (max-width: 760px) {
+  .lab .viewer:not(.expanded):has(#glassTools:not([hidden])) {
+    position: static;
   }
 }

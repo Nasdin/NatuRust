@@ -107,13 +107,42 @@ export class Engine {
     return this.frameViews;
   }
 
+  setGlass(glass) {
+    if (!glass) return this.wasm.glass_clear();
+    const { angle, depth, x, y, loop } = glass;
+    if (
+      ![angle, depth, x, y].every(Number.isFinite) ||
+      !this.wasm.glass_set(angle, depth, x, y, Number(!!loop), glass.seconds ?? 0)
+    )
+      throw new RangeError("Invalid glass position.");
+  }
+
+  // Use only after loading a fresh, free pose. Direct manipulation goes
+  // through setGlass so that motion and release keep their inertia.
+  restoreGlass(glass, paused = false) {
+    this.setGlass(glass);
+    if (glass && !this.wasm.glass_restore(paused)) throw new RangeError("Invalid glass time.");
+  }
+
+  get glass() {
+    const ptr = this.wasm.glass_pose();
+    // This pose is also the collision surface for recorded frames.
+    return ptr ? new Float64Array(this.wasm.memory.buffer, ptr, 10).slice() : null;
+  }
+
   get contact() {
     const address = this.wasm.live_offsets();
     // Record a snapshot so a saved gesture cannot change on a later frame.
     const response = address
       ? new Float64Array(this.wasm.memory.buffer, address, 14 * 3).slice()
       : undefined;
-    return { pressing: !!this.wasm.interacting(), plane: this.wasm.contact_offset(), response };
+    return {
+      pressing: !!this.wasm.interacting(),
+      plane: this.wasm.contact_offset(),
+      response,
+      glass: this.glass,
+      turns: [this.wasm.glass_arm(0), this.wasm.glass_arm(1)],
+    };
   }
 
   get gaps() {

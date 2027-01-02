@@ -1,6 +1,6 @@
 // Pure, local customization. The package never needs any cloud credentials.
 import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
-import { action } from "./minimax.js";
+import { action, glassDirection } from "./minimax.js";
 import { shotLighting } from "./lighting.js";
 
 import { framing, references, directions } from "./shots.js";
@@ -62,6 +62,7 @@ export function customizeKit(
     !take && speed === 1 && ((motion === 4 && look === "ruby") || (anchored && motion === 6))
       ? references[look]
       : null;
+  const pane = glassDirection({ take, glass: settings.glass });
   const reference = take
     ? "Recreate the fully clothed woman and setting from <Picture 1>. Follow the exact timing, changing pose and camera motion of the 3D character in <Video 1>. Keep her original opaque outfit and features consistent. One continuous live-action shot."
     : (recorded?.prompt ??
@@ -100,7 +101,7 @@ export function customizeKit(
           edit("text", 0, ltx);
           break;
         case "MiniMaxH3ReferenceToVideo":
-          edit("prompt", 0, reference);
+          edit("prompt", 0, pane ? reference + " " + pane : reference);
           break;
         case "SolidMask":
           if (node.id === 16 && exact) {
@@ -157,6 +158,12 @@ export function customizeKit(
       "## Initial guide settings",
       "",
       shotLighting(settings),
+      ...(pane
+        ? [
+            "",
+            "A transparent glass pane is part of this recorded guide. Workflow 03 includes its motion in the prompt.",
+          ]
+        : []),
       "",
       "NeDO refinement " +
         (nedo ? "on" : "off") +

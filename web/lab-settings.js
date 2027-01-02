@@ -3,6 +3,7 @@ import { study, styles } from "./pattern.js";
 import { motionNames } from "./shots.js";
 import { lightingDefaults, readLights } from "./lighting.js";
 
+export const glassDefaults = Object.freeze({ angle: 0, depth: 0, x: 0, y: 0, loop: false });
 export const exercise = (motion) => [0, 7, 8, 9].includes(motion);
 export const slackFor = (outfit) => (outfit === "dress" ? 1 : outfit === "top" ? 0.45 : 0.08);
 export function dress(state, outfit) {
@@ -51,6 +52,7 @@ export function labSettings({ search = "", hash = "" } = {}, compact = false) {
     turn: 0,
     tilt: 0,
     tool: "touch",
+    glass: null,
     weightless: false,
     slack: 1,
     point: 14,
@@ -75,7 +77,7 @@ export function labSettings({ search = "", hash = "" } = {}, compact = false) {
     if (styles.includes(outfit) || study(outfit)) dress(state, outfit);
     const frame = query.get("frame");
     if (
-      ["beauty", "portrait", "face", "close", "full"].includes(frame) ||
+      ["beauty", "portrait", "face", "close", "full", "contact"].includes(frame) ||
       (frame === "table" && [6, 10].includes(state.motion))
     )
       state.frame = frame;
@@ -84,6 +86,11 @@ export function labSettings({ search = "", hash = "" } = {}, compact = false) {
     state.nedo = query.get("nedo") !== "0";
     const mode = query.get("view");
     if (["solid", "mesh", "split", "points"].includes(mode)) state.mode = mode;
+    const glass = query.get("glass");
+    if (state.mode !== "points" && ["1", "press", "loop"].includes(glass)) {
+      state.glass = { ...glassDefaults, depth: glass === "press" ? 94 : 0, loop: glass === "loop" };
+      if (!frame) state.frame = "contact";
+    }
   }
 
   return state;

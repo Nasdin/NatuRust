@@ -1,4 +1,5 @@
 import { Color, Matrix3, Vector3 } from "three";
+import { contactLight } from "./glass.js";
 import { skinField, skinSlopes } from "./dermis.js";
 import { skyVisibility } from "./occlusion.js";
 import { relief, skinFunctions, skinColour, skinNormal, skinLight } from "./skin.js";
@@ -8,6 +9,7 @@ import { relief, skinFunctions, skinColour, skinNormal, skinLight } from "./skin
 // of the posed diffuse field carries the signed area change.
 const surface = `
   uniform float nrForm;
+  uniform mat4 nrPane;
   uniform float nrNet;
   uniform sampler2D nrField;
   uniform float nrDetail;
@@ -198,6 +200,7 @@ export function clothing(material, tint, lighting) {
             outgoingLight=heat*(.52+.58*sky)+.036*grid+.15*edge;
           }
         }
+        ${contactLight("nrNet", "4.")}
         #include <opaque_fragment>
       `,
         )

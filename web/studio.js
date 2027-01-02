@@ -1,7 +1,7 @@
 import { physicalSettings } from "./stage.js";
 import { exercise, slackFor } from "./lab-settings.js";
 import { asset } from "./assets.js";
-import { generatePortrait, submitVideo, videoRequest, getVideo } from "./minimax.js";
+import { generatePortrait, submitVideo, videoRequest, getVideo, glassDirection } from "./minimax.js";
 
 const $ = (id) => document.getElementById(id);
 const motions = [
@@ -468,6 +468,7 @@ export function attachStudio(lab, changeMotion) {
       $("guideInfo").textContent = "Free. Render locally, then download your 3D guide as an MP4.";
       $("preset").textContent = [
         take ? "Recorded in Motion Lab" : motions[settings.motion],
+        ...(glassDirection(settings) ? ["Glass"] : []),
         settings.speed + "×",
         settings.volume + " mL",
         settings.condition,

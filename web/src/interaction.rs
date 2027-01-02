@@ -13,13 +13,13 @@ const IDLE_AFTER: f64 = 2.5;
 const MIN_PRESS: f64 = 0.07;
 
 #[derive(Default, Clone, Copy)]
-struct Spring {
-    position: Vec3,
-    velocity: Vec3,
+pub(super) struct Spring {
+    pub(super) position: Vec3,
+    pub(super) velocity: Vec3,
 }
 
 impl Spring {
-    fn advance(&mut self, target: Vec3, dt: f64, rate: f64, drag: f64) -> Vec3 {
+    pub(super) fn advance(&mut self, target: Vec3, dt: f64, rate: f64, drag: f64) -> Vec3 {
         let previous = self.velocity;
         // Semi-implicit Euler. Substep the lower-rate clips and long custom
         // time steps, so a dropped display frame cannot destabilize a grip.
@@ -316,7 +316,10 @@ pub extern "C" fn body_offset(axis: usize) -> f64 {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn interacting() -> bool {
-    PAIR.with_borrow(|p| p.as_ref().is_some_and(|p| p.interaction.awake > 0.))
+    PAIR.with_borrow(|p| {
+        p.as_ref()
+            .is_some_and(|p| p.interaction.awake > 0. || p.glass.awake())
+    })
 }
 
 #[unsafe(no_mangle)]

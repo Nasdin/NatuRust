@@ -71,7 +71,7 @@ export class Skirt extends Mesh {
     geo.setIndex(index);
   }
 
-  update(garment, pose, panel, exercise = false) {
+  update(garment, pose, panel, exercise = false, pane) {
     this.material.color.copy(garment.material.color);
     const inverse = new Matrix4().copy(this.parent.matrixWorld).invert();
     const p = new Vector3();
@@ -152,6 +152,7 @@ export class Skirt extends Mesh {
           out.array[j] =
             0.5 * out.array[j] + 0.25 * (out.array[j - 3 * stride] + out.array[j + 3 * stride]);
       }
+    pane?.constrainSkirt(out, stride);
     out.needsUpdate = true;
     geo.computeVertexNormals();
     // The U seam has duplicate vertices for the texture. Fold harmonics

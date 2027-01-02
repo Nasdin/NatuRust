@@ -172,7 +172,7 @@ export class Straps {
   surface(net) {
     this.mesh.material = net ? this.wire : this.material;
   }
-  update(tint, chest) {
+  update(tint, chest, pane) {
     this.material.color.copy(tint);
     const geo = this.mesh.geometry,
       pos = geo.attributes.position;
@@ -232,6 +232,7 @@ export class Straps {
         }
       }
     }
+    pane?.constrain(geo.attributes, 0.45);
     geo.computeVertexNormals();
     pos.needsUpdate = true;
   }

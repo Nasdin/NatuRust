@@ -97,6 +97,50 @@ export class Pressure {
     }
     return sum / 36;
   }
+  // A normal pressure correction would push a flat patch back through the
+  // glass. Expand in its two tangent directions instead. With the boundary
+  // fixed and all increments coplanar, swept volume is quadratic in the
+  // expansion factor. Two trials determine its linear and quadratic terms.
+  spread(p, { sin, cos }, plane, used) {
+    const free = this.base;
+    const trial = (this.trial ??= new Float64Array(p.length));
+    const delta = (this.delta ??= new Float32Array(p.length));
+    const current = this.sides.map((tri) => this.measure(tri, p).volume);
+    const need = current.map((volume, i) => this.rest[i] - volume + this.curtain(this.rims[i], p));
+    if (need.every((v) => v < 1e-6)) return;
+    trial.set(p);
+    for (const k of this.vertices) {
+      const w = 0.032 * this.active[k / 3];
+      const x = free[k],
+        side = Math.sign(x);
+      const across = Math.tanh((Math.abs(x) - 0.077) / 0.046) * side;
+      let t = w * (across * cos - sin);
+      // Close both sides against the middle without crossing it.
+      if (t * side < 0) t *= smooth((side * (p[k] - plane) - 0.002) / 0.042);
+      delta[k] = t * cos;
+      delta[k + 1] = w * Math.tanh((free[k + 1] - 1.193) / 0.04);
+      delta[k + 2] = -t * sin;
+      for (let j = k; j <= k + 2; j++) trial[j] += delta[j];
+    }
+    const high = this.sides.map((tri) => this.measure(tri, trial).volume);
+    for (const k of this.vertices) for (let j = k; j <= k + 2; j++) trial[j] = p[j] - delta[j];
+    const gains = this.sides.map((tri, i) => {
+      if (need[i] < 1e-9) return 0;
+      const low = this.measure(tri, trial).volume;
+      const b = (high[i] - low) / 2;
+      const a = (high[i] + low) / 2 - current[i];
+      if (b <= 0) return 0;
+      const root = (2 * need[i]) / (b + Math.sqrt(Math.max(0, b * b + 4 * a * need[i])));
+      // Leave residual error on an extreme pose rather than fold the mesh.
+      return Math.min(1 - (used?.[i] ?? 0), root);
+    });
+    for (const k of this.vertices) {
+      const gain = gains[free[k] < 0 ? 1 : 0];
+      for (let j = k; j <= k + 2; j++) p[j] += gain * delta[j];
+    }
+    return gains;
+  }
+
   solve(p) {
     // Bound the projection under extreme pointer loads. The production
     // fits need up to 31 mm of relief during the unforced reach.

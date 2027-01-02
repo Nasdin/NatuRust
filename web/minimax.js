@@ -91,6 +91,14 @@ function dataSize(url) {
   return (url.length - start) * 0.75 - (url.endsWith("==") ? 2 : url.endsWith("=") ? 1 : 0);
 }
 
+// A pane can be added or removed partway through a recorded shot.
+export function glassDirection({ take, glass }) {
+  const visible = take?.frames ? take.frames.some((frame) => frame.contact?.glass) : glass;
+  return visible
+    ? "Keep the clear glass pane in the shot whenever it appears in the guide. Match its angle and travel, the contact with the fabric and the rebound on release."
+    : "";
+}
+
 export function videoRequest(image, video, direction, settings) {
   if (!/^data:image\/(png|jpeg);base64,/.test(image) || !video.startsWith("data:video/mp4;base64,")) {
     throw new TypeError("A portrait and an MP4 guide are required.");
@@ -104,6 +112,7 @@ export function videoRequest(image, video, direction, settings) {
   }
   if (!Number.isInteger(settings.motion) || !action[settings.motion])
     throw new Error("Choose a motion in the lab.");
+  const pane = glassDirection(settings);
   const text = [
     settings.take
       ? "Film the same fictional adult woman as in the image, following the movement of the recorded 3D reference."
@@ -112,6 +121,7 @@ export function videoRequest(image, video, direction, settings) {
     "Match the reference video's timing, body orientation, vertical movement and natural secondary motion of the garment.",
     "The guide is for motion only. Replace the guide mannequin with the fully clothed woman in the portrait.",
     "Photorealistic single continuous shot, match the framing of the motion guide, believable anatomy, realistic fabric and skin texture.",
+    ...(pane ? [pane] : []),
     direction.trim(),
     "Keep the original opaque outfit securely in place. One fully clothed fictional adult only, no graphics or text.",
   ].join(" ");

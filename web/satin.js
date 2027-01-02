@@ -77,16 +77,23 @@ class BodyField {
     this.vertices = Uint32Array.from(selected);
     this.r = new Float32Array(cols * rows);
   }
-  update(p) {
+  update(p, skin) {
     const r = this.r;
     r.fill(0);
     let left = 0,
       right = 0;
     for (let j = 0; j < this.vertices.length; j++) {
-      const k = this.vertices[j],
-        x = 1000 * p[k],
+      const k = this.vertices[j];
+      let x = 1000 * p[k],
         y = 1000 * p[k + 1],
         z = 1000 * p[k + 2] + 8;
+      if (skin) {
+        skin.skin(skin.mesh.geometry.attributes, k / 3);
+        const point = skin.p.fromArray(p, k).applyMatrix4(skin.matrix);
+        x = point.x;
+        y = point.y + 1193;
+        z = point.z + 43;
+      }
       if (z <= 0) continue;
       const a = Math.atan2(x, z);
       if (Math.abs(a) > 1.48) continue;
@@ -97,6 +104,10 @@ class BodyField {
         else right = Math.max(right, z);
       }
     }
+    // A steep underside can fall between samples. Carry the silhouette
+    // down the warp so that the next row cannot turn back through that
+    // fold. The nearest section can still hang freely below it.
+    if (skin) for (let k = r.length - cols - 1; k >= 0; --k) r[k] = Math.max(r[k], r[k + cols] - 4);
     this.left = left;
     this.right = right;
   }
@@ -149,6 +160,69 @@ export class Cowl {
     this.cos = array();
     this.work = array();
     this.strain = new Float32Array(315);
+  }
+
+  // A deep bend can move the waist seam several rows relative to the
+  // upper body. Check again after applying each vertex's skeleton weights.
+  // Smooth only the lift, keeping folds that are already clear of the body.
+  clearBody(attrs, skin, pane) {
+    const { position } = attrs;
+    const { body, samples, sin, cos, stride, contact } = this;
+    if (!pane) {
+      // The first radial pass already covers an upright torso. Only
+      // rebuild the field when the waist shifts by at least one row.
+      const waist = (center + 1) * stride - 1;
+      skin.skin(attrs, waist);
+      const p = skin.p.fromBufferAttribute(position, waist);
+      const x = 1000 * p.x,
+        y = 1000 * p.y - 1193,
+        z = 1000 * p.z - 35;
+      p.applyMatrix4(skin.matrix);
+      if (Math.hypot(p.x - x, p.y - y, p.z - z) < 5) return;
+    }
+    body.update(skin.mesh.geometry.attributes.position.array, skin);
+    let lift = this.r,
+      next = this.work;
+    let hit = false;
+    for (let i = 0; i < samples.length; i++) {
+      skin.skin(attrs, i);
+      const { x, y, z } = skin.p.fromBufferAttribute(position, i).applyMatrix4(skin.matrix);
+      const r = Math.hypot(x, z + 43);
+      sin[i] = x / Math.max(1, r);
+      cos[i] = (z + 43) / Math.max(1, r);
+      const support = body.boundary(Math.atan2(x, z + 43), y + 1193);
+      const gap = Math.min(100, Math.max(0, support + 3 - r));
+      lift[i] = contact[i] = gap * samples[i].fade;
+      if (lift[i] > 0) hit = true;
+    }
+    if (!hit) return;
+    for (let pass = 0; pass < 4; pass++) {
+      for (let k = 0; k < lift.length; k++) {
+        const row = k % stride;
+        const l = lift[k - stride] ?? lift[k],
+          right = lift[k + stride] ?? lift[k];
+        const up = row === 0 ? lift[k] : lift[k - 1],
+          down = row === stride - 1 ? lift[k] : lift[k + 1];
+        next[k] = Math.max(contact[k], 0.2 * (l + right + up + down + lift[k]));
+      }
+      [lift, next] = [next, lift];
+    }
+    for (let i = 0; i < lift.length; i++) {
+      // Relaxation must not move the duplicated side seam or the waist
+      // ring shared with the skirt. Ease the lift out at both boundaries.
+      const liftHere = lift[i] * samples[i].fade * smooth((1 - samples[i].v) * 10);
+      if (!liftHere) continue;
+      skin.skin(attrs, i);
+      const q = skin.matrix.invert().elements;
+      const dx = liftHere * sin[i],
+        dz = liftHere * cos[i];
+      position.setXYZ(
+        i,
+        position.getX(i) + dx * q[0] + dz * q[8],
+        position.getY(i) + dx * q[1] + dz * q[9],
+        position.getZ(i) + dx * q[2] + dz * q[10],
+      );
+    }
   }
 
   project(positions, skin, panel, gaps, slack) {

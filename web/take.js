@@ -1,5 +1,40 @@
 import { cameraState, physicalSettings, readBody } from "./stage.js";
 
+// A plane turning through a large angle does not follow a chord. Blend
+// its clearance from the moving surface, then rebuild the tangent offset
+// from the recorded slide just as Face::new does in the solver.
+function replayGlass(a, b, moved, blend, numbers, offset) {
+  const first = a.contact.glass,
+    last = b.contact.glass;
+  if (!first || !last || first === last) return first;
+  const pose = numbers(first, last);
+  if (first[0] === last[0] && first[9] === last[9]) return pose;
+  pose[2] = offset(pose[0], pose[1], pose[9]);
+  function support(face, delta) {
+    const radians = (face[0] * Math.PI) / 180;
+    const s = Math.sin(radians),
+      c = Math.cos(radians);
+    let furthest = 0;
+    for (let i = 0; i < 2; i++) {
+      const rest = a.rest[i],
+        side = delta[i];
+      for (let j = 0; j < side.length; j += 3) {
+        const x = 1000 * (rest[j] + side[j]);
+        const z = 1000 * (rest[j + 2] + side[j + 2]);
+        const y = 1000 * (rest[j + 1] + side[j + 1]);
+        const u = Math.max(0, Math.abs(c * x - s * z - face[2]) - face[4]);
+        const v = Math.max(0, Math.abs(y - face[3]) - face[5]);
+        furthest = Math.max(furthest, s * x + c * z - (u * u + v * v) / 22);
+      }
+    }
+    return furthest;
+  }
+  const clearance = pose[1] - blend(support(first, a.moved), support(last, b.moved));
+  pose[1] = support(pose, moved) + clearance;
+  pose[2] = offset(pose[0], pose[1], pose[9]);
+  return pose;
+}
+
 // Record the evaluated simulation, never a webcam or a screen. Store up to
 // 60 model samples/s and resample at the video codec's exact timestamps.
 export class Take {
@@ -14,6 +49,7 @@ export class Take {
     const { engine, pose } = viewer;
     const last = this.frames.at(-1);
     if (!last || t >= 5 || t - last.t >= 1 / 60 - 0.0008) {
+      this.glassOffset ??= engine.wasm.glass_offset;
       this.frames.push({
         t: last ? t : 0,
         settings: physicalSettings(settings),
@@ -21,6 +57,7 @@ export class Take {
         step: pose,
         body: readBody(engine.wasm),
         contact: engine.contact,
+        rest: engine.rest,
         gaps: engine.gaps.slice(),
         panel: engine.panel?.slice(),
         moved: engine.moved.map((side) => side.slice()),
@@ -40,6 +77,7 @@ export class Take {
       ["motion", "volume", "condition", "frame", "follow"].some((k) => a.settings[k] !== b.settings[k])
     )
       return a;
+    if (t === a.t) return a;
     const f = (t - a.t) / (b.t - a.t);
     const blend = (x, y) => x + (y - x) * f;
     const numbers = (x, y) => x.map((n, k) => blend(n, y[k]));
@@ -52,6 +90,7 @@ export class Take {
     const path = record(p, q);
     if (p.hands) path.hands = p.hands.map((v, i) => numbers(v, q.hands[i]));
     const w = b.step.phase < a.step.phase ? 1 : 0;
+    const moved = a.moved.map((side, i) => numbers(side, b.moved[i]));
     return {
       t,
       view: record(a.view, b.view),
@@ -59,6 +98,9 @@ export class Take {
       contact: {
         pressing: a.contact.pressing || b.contact.pressing,
         plane: blend(a.contact.plane, b.contact.plane),
+        turns:
+          a.contact.turns && b.contact.turns ? numbers(a.contact.turns, b.contact.turns) : undefined,
+        glass: replayGlass(a, b, moved, blend, numbers, this.glassOffset),
         response:
           a.contact.response && b.contact.response
             ? numbers(a.contact.response, b.contact.response)
@@ -68,7 +110,7 @@ export class Take {
       step: { phase: blend(a.step.phase, b.step.phase + w) % 1, path },
       gaps: numbers(a.gaps, b.gaps),
       panel: a.panel && b.panel ? numbers(a.panel, b.panel) : undefined,
-      moved: a.moved.map((side, i) => numbers(side, b.moved[i])),
+      moved,
     };
   }
 }

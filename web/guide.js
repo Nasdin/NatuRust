@@ -15,7 +15,12 @@ import { rigPath } from "./path.js";
 export { rigPath };
 
 export async function createRig(lab, settings, size = { width, height }) {
-  if (settings.look === "table" && settings.motion === 6 && settings.frame !== "face" && !settings.take)
+  if (
+    settings.look === "table" &&
+    settings.motion === 6 &&
+    !["face", "contact"].includes(settings.frame) &&
+    !settings.take
+  )
     settings = { ...settings, frame: "table" };
   const avatar = await Athlete.load();
   return new FilmRig(lab, settings, size, avatar);
@@ -47,6 +52,7 @@ class FilmRig {
     if (!settings.take) {
       const warmup = this.engine.wasm.warmup(settings.motion);
       for (let i = 0; i < warmup; i++) this.engine.advance(settings.motion, i);
+      this.engine.restoreGlass(settings.glass);
     }
     this.frame(0);
   }

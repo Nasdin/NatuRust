@@ -12,6 +12,20 @@ The shoulder, the soft surface and the hanging edge can reach their turning poin
 
 The graph and CSV sample the Rust motion controls and trim before display correction. **Validation** runs the original fitted solver in its own WebAssembly instance. Use that tab when reproducing a source trajectory. Both maps show geometric changes. Use separate measurements for stress or force.
 
+## Press a glass pane
+
+[Move the pane](https://nasdin.github.io/NatuRust/?glass=1&motion=rest&outfit=top&frame=contact&view=split#lab) · [Play the five-second loop](https://nasdin.github.io/NatuRust/?glass=loop&motion=rest&outfit=top&frame=contact&view=solid#lab) · [Watch the exported guide](https://nasdin.github.io/NatuRust/glass.mp4)
+
+1. Choose **Glass** in Solid, Mesh or Split. In **Touch**, hold the pane to press and drag to slide. Let go to return to the selected depth. A two-finger pinch cancels the grab and zooms the camera.
+2. Use **Press** for steady contact. Set **Angle** anywhere from −90° to +90° and drag the background to orbit. When the pane is edge-on, drag across its thickness to vary pressure. Focus the viewer and use Shift + arrows to slide it in 10 mm steps.
+3. **Loop** presses from the front and both sides in five seconds at 1× speed. Pause to inspect a fold. **Reset glass** recentres and releases the pane. **Glass** removes it. Points and Photo hide the prop and restore it on return to 3D.
+
+The [Rust contact solver](../web/src/glass.rs) tracks a 390 × 234 × 7 mm sheet in the moving chest frame. **Depth** specifies a fraction of the travel available at that angle and pose. At each step, the solver computes the distance of 38 moving landmarks from the inner face. Points at the face can slide along it. Points beyond the rim can curve around the edge. Springs carry the displacement through release. The arm rig anticipates the next 0.2 seconds of motion and turns the shoulders to clear the sheet. A hand can lift from the table or floor while the pane is present.
+
+After skinning, the [surface pass](../web/glass.js) checks the torso, garment, straps and skirt against the same plane. The [volume correction](../web/pressure.js) spreads displaced material along the face and limits that correction to avoid folding the mesh. The dark patch follows the gap between the surfaces. It does not measure contact force. Extreme poses can still lose volume. This is an animation layer on the fitted NatuPy trajectory. The source comparison in Validation runs separately.
+
+The [regression tests](../web/test/glass.test.mjs) check release across all ten avatar fits, triangle intersections, moving arms, camera occlusion, scrubbing, cancelled gestures and recorded playback. Run `npm run build --prefix web` and then `node --test web/test/glass.test.mjs` after installing the [build prerequisites](../README.md#build-the-static-site).
+
 ## Fitting one photo
 
 Open [Jersey](https://nasdin.github.io/NatuRust/?photo=jersey#lab), choose **Rest** and let the graph settle. Compare **Original** with **Photo**. A settled surface samples the original texture at its original coordinates. Press one side in **Split** to see the same correction on the mesh and on the shirt.

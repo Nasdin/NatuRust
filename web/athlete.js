@@ -31,6 +31,7 @@ import { Skirt } from "./skirt.js";
 import { Garment } from "./garment.js";
 import { Pressure } from "./pressure.js";
 import { ArmContact } from "./contact.js";
+import { GlassPane } from "./glass.js";
 import { exercise } from "./lab-settings.js";
 import { jointShape } from "./joints.js";
 import { BodyMotion } from "./body.js";
@@ -209,6 +210,7 @@ export class Athlete {
     this.sky = new SkyVisibility(mesh);
     this.uniforms = clothing(mesh.material, this.tint, {
       nrBlocker: this.sky.uniform,
+      nrPane: { value: new Matrix4().multiplyScalar(0) },
       ...this.diffusion.uniforms,
       ...palmFrame(mesh),
     });
@@ -307,7 +309,11 @@ export class Athlete {
   }
 
   render(renderer, scene, camera, settings) {
-    const { nrForm, nrNet } = this.uniforms;
+    const { nrForm, nrNet, nrPane } = this.uniforms;
+    if (this.pane?.visible) {
+      this.pane.updateWorldMatrix(true, false);
+      nrPane.value.copy(this.pane.matrixWorld).invert().multiply(camera.matrixWorld);
+    } else nrPane.value.elements[15] = 0;
     if (nrForm.value || nrNet.value) {
       renderer.render(scene, camera);
       return;
@@ -334,7 +340,15 @@ export class Athlete {
     });
   }
 
-  update(moved, settings, pose, phase, gaps, panel, { pressing = false, plane = 0, response } = {}) {
+  update(
+    moved,
+    settings,
+    pose,
+    phase,
+    gaps,
+    panel,
+    { pressing = false, plane = 0, response, glass, turns } = {},
+  ) {
     const { outfit, fabric, arms, motion, follow, slack = 1 } = settings;
     this.uniforms.nrDetail.value = settings.detail ?? 1;
     this.uniforms.nrScatter.value = settings.scatter ?? 1;
@@ -365,12 +379,24 @@ export class Athlete {
       this.garment?.dispose();
       // Build the triangle lookup from the neutral fit. Otherwise
       // switching outfits mid-run could bake a transient into the trim.
-      this.garment = new Garment(this.mesh, this.trunk, outfit, this.tint, this.base);
+      this.garment = new Garment(
+        this.mesh,
+        this.trunk,
+        outfit,
+        this.tint,
+        this.base,
+        this.uniforms.nrPane,
+      );
       for (const fabric of [this.garment.mesh, this.garment.straps.mesh])
         fabric.castShadow = fabric.receiveShadow = true;
     }
     const isAuthored = this.exercise.apply(follow ? motion : -1, phase, pose);
     if (!isAuthored) this.placeArms(follow ? pose.arm : 0, arms);
+    if (turns?.some(Boolean)) {
+      this.spine.updateWorldMatrix(true, false);
+      this.chest.multiplyMatrices(this.spine.matrixWorld, this.spineInverse);
+      this.exercise.makeRoom(turns, this.chest);
+    }
     this.fingers?.(positions, follow ? motion : 3, phase);
     this.shapeJoints(positions);
     // Both the shoulder wrap and the waist seam need this frame's bones.
@@ -385,21 +411,51 @@ export class Athlete {
         this.uniforms.nrLookDown.value,
       );
     this.uniforms.nrSkull.value.setFromMatrix4(this.headPose.extractRotation(this.headPose));
-    const contact = this.body ? this.armSurface.update(this.chest) : null;
-    if (contact) {
+    const contact = this.body || glass ? this.armSurface.update(this.chest) : null;
+    if (glass && !this.pane) {
+      this.pane = new GlassPane(this.diffusion.uniforms.nrPass);
+      this.group.add(this.pane);
+    }
+    this.pane?.place(this.chest, glass, contact);
+    const pane = glass ? this.pane : null;
+    if (this.body) {
       const attrs = this.mesh.geometry.attributes;
       for (const k of this.motion.vertices)
         if (this.trunk[k / 3] > 0.6) contact.constrain(attrs, k / 3, 7);
     }
     if (this.body) this.pressure.solve(positions);
+    if (pane) {
+      const attrs = this.mesh.geometry.attributes;
+      // Keep the same solver clearance when the clothing is hidden.
+      const lining = 4;
+      if (pane.constrain(attrs, lining, this.trunk) && this.body) {
+        const used = this.pressure.spread(positions, pane, plane);
+        // A free edge can move back over a corner of the sheet. Recover
+        // its lost volume once, within the original displacement budget.
+        if (
+          used &&
+          pane.constrain(attrs, lining, this.trunk, 0) &&
+          this.pressure.spread(positions, pane, plane, used)
+        ) {
+          pane.constrain(attrs, lining, this.trunk, 0);
+        }
+      }
+    }
     this.refreshNormals();
     if (this.garment) {
       this.garment.mesh.visible = clothed;
-      if (clothed) this.garment.update(this.tint, gaps, panel, slack, this.chest, contact);
+      if (clothed)
+        this.garment.update(this.tint, gaps, panel, slack, this.chest, this.body ? contact : null, pane);
     }
     this.skirt.visible = outfit === "dress";
     if (this.skirt.visible)
-      this.skirt.update(this.garment.mesh, follow ? pose : null, panel, follow && exercise(motion));
+      this.skirt.update(
+        this.garment.mesh,
+        follow ? pose : null,
+        panel,
+        follow && exercise(motion),
+        pane,
+      );
   }
 
   placeArms(swing, arms) {

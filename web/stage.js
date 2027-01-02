@@ -32,7 +32,14 @@ export const physicalKeys = [
   "nedo",
 ];
 export function physicalSettings(state) {
-  return Object.fromEntries(physicalKeys.map((k) => [k, state[k] ?? lightingDefaults[k]]));
+  const settings = Object.fromEntries(physicalKeys.map((k) => [k, state[k] ?? lightingDefaults[k]]));
+  if (state.glass && state.mode !== "points") {
+    // Presets start at the first frame. A Take records the actual pose
+    // separately, including a grab or release halfway through a loop.
+    const { angle, depth, x, y, loop } = state.glass;
+    settings.glass = { angle, depth, x, y, loop };
+  }
+  return settings;
 }
 export function readBody(api) {
   return [0, 1, 2].map((i) => api.body_offset(i));
@@ -95,27 +102,33 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
   const satin = camera.isPerspectiveCamera && !face;
   const counter = wiping && frame === "table";
   const closeup = actor && frame === "beauty";
+  const contact = actor && frame === "contact";
+  // Tall panels and the two MP4 formats have enough room for a full
+  // portrait above the glass. Wide panels stay centred on the contact.
+  const tall = contact && !points && h / w >= 1.2;
   const track = follow && !upright;
   const centered = push && !full;
   const [width, height] = points
     ? [495, 295]
-    : full
-      ? push
-        ? [2230, 1250]
-        : jump
-          ? [1150, 2240]
-          : [1120, 2050]
-      : face
-        ? [428, 507]
-        : counter
-          ? [835, 1195]
-          : portrait
-            ? [618, 965]
-            : satin
-              ? [404, 728]
-              : closeup
-                ? [486, 720]
-                : [560, 502];
+    : contact
+      ? [tall ? 635 : 570, 485]
+      : full
+        ? push
+          ? [2230, 1250]
+          : jump
+            ? [1150, 2240]
+            : [1120, 2050]
+        : face
+          ? [428, 507]
+          : counter
+            ? [835, 1195]
+            : portrait
+              ? [618, 965]
+              : satin
+                ? [404, 728]
+                : closeup
+                  ? [486, 720]
+                  : [560, 502];
   const scale = Math.min(w / width, h / height) * view.zoom;
   if (camera.isPerspectiveCamera) {
     const distance = face ? faceDistance : 470;
@@ -133,6 +146,23 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
   camera.far = 5200;
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
+  // Ride with the thorax in Contact view. Global translation and tilt
+  // cancel out in that frame, but still drive the solver, the skeleton and
+  // the fabric. Leave the hands, shake, orbit, pan and zoom independent.
+  if (contact) {
+    if (ground) ground.group.visible = false;
+    const orientation = new Quaternion().setFromEuler(
+      new Euler(view.pitch + 0.21, view.yaw + 0.22, 0, "XYZ"),
+    );
+    const offset = vec(...body)
+      .sub(vec(0, 0, 100))
+      .applyQuaternion(orientation);
+    if (tall) offset.y -= Math.max(0, 575 - (h * width) / (2 * w)) / view.zoom;
+    const perMM = view.panInPixels ? scale : 1;
+    offset.x += view.panX / perMM;
+    offset.y -= view.panY / perMM;
+    return { scale, orientation, offset };
+  }
   const angle = new Quaternion().setFromEuler(
     new Euler(
       view.pitch +

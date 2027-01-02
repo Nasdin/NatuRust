@@ -13,6 +13,7 @@
 
 <p align="center">
   <a href="https://nasdin.github.io/NatuRust/?view=split&amp;motion=satin&amp;volume=750#lab"><strong>Motion Lab</strong></a> ·
+  <a href="https://nasdin.github.io/NatuRust/?glass=loop&amp;motion=rest&amp;outfit=top&amp;frame=contact&amp;view=solid#lab"><strong>Glass</strong></a> ·
   <a href="https://nasdin.github.io/NatuRust/?photo=jersey#lab"><strong>One photo</strong></a> ·
   <a href="https://nasdin.github.io/NatuRust/?shot=silk&amp;view=split#film"><strong>Live Film</strong></a>
 </p>
@@ -39,12 +40,23 @@ Pick a scene. The same Rust solver drives all three in your browser, with no ins
 
 **[Follow the satin](https://nasdin.github.io/NatuRust/?motion=satin&view=split&volume=750#lab).** Watch the [amber neckline](assets/interactive.gif) as the hand changes direction. Drag the background to see the folds from the side.
 
+**[Press the glass](https://nasdin.github.io/NatuRust/?glass=1&motion=rest&outfit=top&frame=contact&view=solid#lab).** Hold the pane against the character, slide it to one side and let go. Watch the contact patch flatten and the fabric rebound. Try **Split** to see the same press on the mesh and the finished surface.
+
+<p align="center">
+  <a href="https://nasdin.github.io/NatuRust/?glass=loop&amp;motion=rest&amp;outfit=top&amp;frame=contact&amp;view=solid#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/glass-still.webp"><img src="assets/demos/glass.webp" width="508" alt="A clear pane presses the fitted top from the front, then from the left and right. The fabric springs back between presses."></picture></a><br>
+  <a href="https://nasdin.github.io/NatuRust/?glass=loop&amp;motion=rest&amp;outfit=top&amp;frame=contact&amp;view=solid#lab"><strong>Play the loop</strong></a> ·
+  <a href="https://nasdin.github.io/NatuRust/?glass=1&amp;motion=rest&amp;outfit=top&amp;frame=contact&amp;view=split#lab">Move the glass</a> ·
+  <a href="https://nasdin.github.io/NatuRust/glass.mp4">Watch the 5 s MP4</a> ·
+  <a href="docs/deformation.md#press-a-glass-pane">How contact works</a>
+</p>
+
 <details>
 <summary><strong>Controls, outfits and starting settings</strong></summary>
 
 | Try | How |
 | --- | --- |
 | Touch | Drag a point, hold both sides with two fingers or drag the torso to move the body. |
+| Glass | In a 3D view, click **Glass** or focus the viewer and press **G**. Set **Depth** and **Angle**. **Press** holds the pane until **Release**. Shift + arrows slide it in 10 mm steps. |
 | Camera | Shift-drag to pan. Pinch or scroll to zoom up to 4×. Select **Reset camera** or press **Home**. |
 | Keyboard | Focus the viewer. Use **J** to shake, **K** to squeeze, **Space** to pause, arrows to orbit and **+** or **−** to zoom. |
 | Motion map | [Travel](https://nasdin.github.io/NatuRust/?motion=satin&view=split&map=1#lab) shows displacement in mm before skeletal rotation. [Area](https://nasdin.github.io/NatuRust/?motion=jump&view=split&outfit=sports&map=area#lab) shows local stretch and compression up to ±30%. |
@@ -113,7 +125,7 @@ We made these four scenes with LTX-Video and fictional adults. The [close-up gri
 
 ## Record a 3D guide for a video model
 
-Capture your pose, lighting, camera moves and gestures without the interface.
+Capture your pose, lighting, camera moves and gestures without the interface. The recording includes the glass even if you add it halfway through a shot.
 
 1. **Perform the shot.** In Motion Lab, return to **3D avatar** if a photo is open. Choose **Record 5 s for MiniMax** and move the model with the tab visible.
 2. **Watch the take.** [Video Studio](https://nasdin.github.io/NatuRust/#studio) opens your recording. Choose **Render 5 s guide locally**, then **Download** under the preview for a 576 × 768 MP4 at 30 fps.
