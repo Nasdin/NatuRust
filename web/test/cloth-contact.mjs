@@ -38,7 +38,7 @@ export function checkCloth(actor, frame) {
   const worldToRibs = actor.chest.clone().invert();
   const grid = new Map(),
     box = new Box3();
-  const seam = sleeves.connections[0].start;
+  const seam = sleeves?.connections[0].start;
   const bounds = new Box3();
   const scan = (surface, part) => {
     const transform = worldToRibs.clone().multiply(surface.matrixWorld);
@@ -60,7 +60,7 @@ export function checkCloth(actor, frame) {
       triangle.c = vertices[c];
       box.makeEmpty().expandByPoint(triangle.a).expandByPoint(triangle.b).expandByPoint(triangle.c);
       if (skin && !bounds.intersectsBox(box)) continue;
-      const name = surface === sleeves.mesh && a >= seam ? "insert" : part;
+      const name = part === "sleeve" && a >= seam ? "insert" : part;
       // The straps are intentionally stitched into the bodice and inserts.
       const item = skin
         ? null
@@ -90,8 +90,8 @@ export function checkCloth(actor, frame) {
     }
   };
   scan(mesh, "bodice");
-  scan(sleeves.mesh, "sleeve");
-  scan(corset.mesh, "corset");
+  if (sleeves) scan(sleeves.mesh, "sleeve");
+  if (corset) scan(corset.mesh, "corset");
   scan(straps.mesh, "strap");
   scan(actor.mesh, "skin");
 }

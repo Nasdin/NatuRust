@@ -43,6 +43,20 @@ node tools/measure-blouse.mjs --check > my-study.csv
 
 The test compares the posed rig with the checked-in CSV to within 0.001 mm. It also holds the skin and pose fixed, changes only the solved fabric fields, and requires the bodice and both sleeves to move. The waist must stay attached. Other tests check the [knit bridge](../web/test/cloth.test.mjs), [glass](../web/test/glass.test.mjs), arm motion, camera changes, paused redraws and take playback.
 
+## Follow the satin cowl through three wipes
+
+Open [Counter in satin](https://nasdin.github.io/NatuRust-Nedo/?motion=counter&outfit=dress&view=solid&light=window#lab) and watch the low fold between the straps. The shoulders tip forward and the fold swings out from the chest. The [226-frame guide](../assets/demos/counter-guide.mp4) uses the default 750 mL fit, no support, softness 1.50 and damping 1.00. Its [frame data](../assets/demos/counter.csv) comes from the same pose and camera code as **Full cycle**.
+
+| What the simulation tracks | Vertical range | Front-to-back range |
+| --- | ---: | ---: |
+| Left N3 | 12.32 mm | 2.79 mm |
+| Right N3 | 11.03 mm | 9.78 mm |
+| Centre of the satin neckline | 1.32 mm | 28.40 mm |
+
+N3 records each control point’s displacement. The neckline follows the mean position of five fixed vertices on the free edge, columns 35 through 39. Both use chest coordinates. The towel columns use screen pixels from the upper left of the 608 × 896 guide, projected from a point on top of the folded towel. It reaches the right end of each sweep on frames **35, 112 and 192** counting from zero. Use those reversals to check the timing of a [video model’s output](../comfyui/counter.md). Only the original simulation provides 3D measurements.
+
+After the web build, run `node tools/measure-counter.mjs --check --summary` to replay the export, check the CSV and test the skin against the bodice and straps at 24 fps. Run it without flags to print the CSV. The [triangle test](../web/test/cloth-contact.mjs) checks for crossings at the sampled poses. It excludes stitched joins, coplanar faces, full containment and motion between frames.
+
 ## How the layers work
 
 | Layer | What moves it |

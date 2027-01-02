@@ -5,6 +5,37 @@ import { Athlete, lightStage } from "./athlete.js";
 import { platform } from "./exercise.js";
 import { clipEncoder } from "./clip-encoder.js";
 
+// Keep scene placement and skinning identical in recordings and headless
+// measurements. Callers prepare the fit before applying a captured sample.
+export function poseTake(avatar, camera, ground, width, height, sample) {
+  const {
+    settings,
+    step: { path, phase },
+    view,
+    moved,
+    body,
+    gaps,
+    panel,
+    contact,
+  } = sample;
+  const { orientation, offset, aim } = place(
+    camera,
+    ground,
+    width,
+    height,
+    settings,
+    view,
+    body,
+    path,
+    avatar,
+  );
+  avatar.group.position.copy(offset);
+  avatar.group.quaternion.copy(orientation);
+  avatar.update(moved, settings, path, phase, gaps, panel, contact);
+  aim?.();
+  return offset;
+}
+
 class TakeRenderer {
   constructor(lab, settings, avatar, width, height) {
     this.engine = lab.fork();
@@ -27,16 +58,7 @@ class TakeRenderer {
 
   frame(sample, mesh) {
     const { width, height } = this.canvas;
-    const {
-      settings,
-      step: { path, phase },
-      view,
-      moved,
-      body,
-      gaps,
-      panel,
-      contact,
-    } = sample;
+    const { settings } = sample;
     const fit = [settings.volume, settings.condition].join("/");
     if (this.fit !== fit) {
       this.engine.configure(settings);
@@ -45,21 +67,7 @@ class TakeRenderer {
     } else if (this.outfit !== settings.outfit) this.engine.setGarment(settings);
     this.outfit = settings.outfit;
     const camera = this.lenses.for(settings, true);
-    const { orientation, offset, aim } = place(
-      camera,
-      this.ground,
-      width,
-      height,
-      settings,
-      view,
-      body,
-      path,
-      this.avatar,
-    );
-    this.avatar.group.position.copy(offset);
-    this.avatar.group.quaternion.copy(orientation);
-    this.avatar.update(moved, settings, path, phase, gaps, panel, contact);
-    aim?.();
+    const offset = poseTake(this.avatar, camera, this.ground, width, height, sample);
     this.light(settings, offset);
     this.avatar.surface(mesh);
     this.avatar.render(this.renderer, this.scene, camera, settings);
