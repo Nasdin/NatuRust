@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Grab the mesh. Let go. Watch the fabric catch up.</strong><br>
-  Real-time body and cloth physics in Rust and WebAssembly.
+  Real-time breast, body and fabric simulation in Rust and WebAssembly.
 </p>
 
 <p align="center">
@@ -38,7 +38,7 @@ Pick a scene. The same Rust solver drives all three in your browser, with no ins
 
 **[Catch a landing](https://nasdin.github.io/NatuRust-Nedo/?motion=jump&view=split&outfit=sports&map=area#lab).** Scrub across touchdown to freeze the pose. Orange shows stretch and blue shows compression. Toggle **Fit → NeDO** to see what the learned correction changes on that frame.
 
-**[Follow the satin](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&view=split&volume=750#lab).** Watch the [amber neckline](assets/interactive.gif) as the hand changes direction. Drag the background to see the folds from the side.
+**[Follow the satin](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&view=split&volume=750#lab).** Watch the [amber neckline](assets/interactive.gif) beside the same pose in Sunset lighting. Drag the background to see the folds from the side.
 
 **[Can fabric move the body?](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&outfit=dress&view=solid&frame=beauty&tab=fit&slack=0.08&graph=force&light=sunset#lab)** Pause the reach and toggle **Fit → Cloth feedback**. On the left the dress follows the body. On the right it pushes back. Both runs use the same 750 mL fit, 8% drape, Sunset light and no added support.
 
@@ -72,7 +72,7 @@ The graph under the video shows how far each simulated **N3** point shifted betw
 | Camera | Shift-drag to pan. Pinch or scroll to zoom up to 4×. Select **Reset camera** or press **Home**. |
 | Keyboard | Focus the viewer. Use **J** to shake, **K** to squeeze, **Space** to pause, arrows to orbit and **+** or **−** to zoom. |
 | Motion map | [Travel](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&view=split&map=1#lab) shows displacement in mm before skeletal rotation. [Area](https://nasdin.github.io/NatuRust-Nedo/?motion=jump&view=split&outfit=sports&map=area#lab) shows local stretch and compression up to ±30%. |
-| Wardrobe | Try a satin dress, plunge bra, sports bra, bikini or fitted top. [Mannequin](https://nasdin.github.io/NatuRust-Nedo/?outfit=form&view=solid&frame=close&motion=rest#lab) uses neutral covers. [Tape](https://nasdin.github.io/NatuRust-Nedo/?outfit=tape&view=split&frame=close&motion=lean#lab) marks two landmarks without adding support. |
+| Wardrobe | Compare [Satin](https://nasdin.github.io/NatuRust-Nedo/?motion=rest&frame=portrait&view=solid&outfit=dress#lab), [Tape](https://nasdin.github.io/NatuRust-Nedo/?motion=rest&frame=portrait&view=solid&outfit=tape#lab) and [Mannequin](https://nasdin.github.io/NatuRust-Nedo/?motion=rest&frame=portrait&view=solid&outfit=form#lab) in the same held pose. Tape adds coloured strips and Mannequin uses neutral covers. The model, camera, skin and lighting stay the same. |
 | Support | Change the fitted response while keeping the garment, drape, camera and lighting. |
 | Plot | Track a point, compare centre and side trim gaps, or measure cloth force per side. **CSV** saves up to three seconds before display corrections. |
 | NeDO | Compare the same pose with the learned correction on or off. Pick 1, 3, 5, 15 or 30 iterations. The default is 5. |

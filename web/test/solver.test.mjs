@@ -3,8 +3,10 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { Engine, engineUrl, loadEngine } from "../engine.js";
+import { conditions, Engine, engineUrl, loadEngine } from "../engine.js";
 import { dress, labSettings, iterationOptions } from "../lab-settings.js";
+import { styles, study } from "../pattern.js";
+import { motionNames } from "../shots.js";
 import { physicalSettings } from "../stage.js";
 import { Timeline } from "../timeline.js";
 
@@ -179,6 +181,55 @@ test("feedback is preserved through seeks, recomputed on a switch and absent wit
     e.configure(s);
     assert.deepEqual(capture().force, [0, 0]);
   }
+});
+
+test("changing outfit preserves the rig and matched loads throughout the wardrobe", (t) => {
+  const defaults = labSettings({ search: "?frame=face&graph=motion&light=sunset" });
+  const engine = start(defaults);
+  const cases = [{}];
+  if (process.env.NATURUST_SWEEP) {
+    cases.push(
+      { volume: 100, arms: 6, softness: 2, damping: 0.25 },
+      { volume: 984.55, arms: 145, softness: 2, damping: 0.25 },
+    );
+  }
+  let configurations = 0;
+  for (const fit of cases) {
+    for (const motion of motionNames.keys()) {
+      for (const condition of conditions) {
+        const initial = { ...defaults, ...fit, motion, condition };
+        const s = { ...initial };
+        const byDrape = new Map();
+        let rest;
+        for (const outfit of [...styles, "tape", "form"]) {
+          dress(s, outfit);
+          assert.deepEqual(s, { ...initial, outfit, slack: s.slack });
+          engine.configure(s);
+          rest ??= engine.rest;
+          assert.deepEqual(engine.rest, rest);
+          const samples = [];
+          const steps = process.env.NATURUST_SWEEP ? Math.max(100, engine.wasm.clip_len(motion)) : 24;
+          for (let i = 0; i < steps; i++) {
+            engine.advance(motion, i);
+            if (i % 11 && i !== steps - 1) continue;
+            const force = engine.fabricLoad;
+            if (study(outfit)) assert.deepEqual(force, [0, 0]);
+            assert.ok(force.every(Number.isFinite) && engine.panel.every(Number.isFinite));
+            const moved = engine.moved.map((side) => side.slice());
+            assert.ok(moved.every((side) => side.every(Number.isFinite)));
+            samples.push({ moved, force });
+          }
+          // Cuts with the same drape currently share one contact panel.
+          // The two landmark covers have no garment reaction at all.
+          const key = study(outfit) ? "covers" : s.slack;
+          if (byDrape.has(key)) assert.deepEqual(samples, byDrape.get(key));
+          else byDrape.set(key, samples);
+          configurations++;
+        }
+      }
+    }
+  }
+  t.diagnostic(configurations + " combinations of fit, motion, support and outfit");
 });
 
 test("only valid solver settings enter the lab, guide and take", () => {
