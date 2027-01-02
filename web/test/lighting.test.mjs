@@ -12,13 +12,34 @@ import {
 } from "three";
 import { Diffusion } from "../diffusion.js";
 import { labSettings } from "../lab-settings.js";
-import { lightingAt, lightingDefaults, lights, readLights } from "../lighting.js";
+import {
+  lightingAt,
+  lightingDefaults,
+  lights,
+  readLights,
+  lightFor,
+  shotLighting,
+} from "../lighting.js";
 import { captureSize, focusDistance, StudioCamera } from "../optics.js";
 import { physicalSettings } from "../stage.js";
 import { Take } from "../take.js";
 
 const linked =
   "?tab=light&light=sunset&lightDirection=-57&elevation=13&scatter=.81&detail=1.198&exposure=-.27&lens=0&sweep=1";
+
+test("every outfit starts in Sunset, with explicit lights preserved in guides", () => {
+  for (const outfit of ["dress", "sports", "bikini", "bra", "top", "tape", "form"]) {
+    const settings = labSettings({ search: "?outfit=" + outfit });
+    assert.equal(settings.lightRig, "sunset");
+    assert.equal(lightFor(settings.lightRig), lights.sunset);
+    for (const name of Object.keys(lights)) {
+      const other = labSettings({ search: "?outfit=" + outfit + "&light=" + name });
+      assert.equal(physicalSettings(other).lightRig, name);
+      assert.ok(shotLighting(other).startsWith(lights[name].name + " light"));
+    }
+  }
+  for (const name of [undefined, "bad", "__proto__"]) assert.equal(lightFor(name), lights.sunset);
+});
 
 test("lighting links respect slider ranges, steps, workspace and reset defaults", () => {
   const settings = labSettings({ search: linked, hash: "#lab" });

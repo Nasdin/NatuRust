@@ -1,5 +1,4 @@
 import { physicalSettings } from "./stage.js";
-import { exercise, slackFor } from "./lab-settings.js";
 import { asset } from "./assets.js";
 import { generatePortrait, submitVideo, videoRequest, getVideo, glassDirection } from "./minimax.js";
 
@@ -443,16 +442,6 @@ export function attachStudio(lab, changeMotion) {
   function updateSettings(state) {
     const look = portraitBlob ? "custom" : portrait.slice(2, -4);
     const next = { ...(take ? take.initial : physicalSettings(state)), look };
-    const bare = next.outfit === "form";
-    $("guideOutfit").hidden = !bare;
-    if (bare) {
-      const activewear = exercise(next.motion);
-      next.outfit = activewear ? "sports" : "dress";
-      next.slack = slackFor(next.outfit);
-      $("guideOutfit").textContent = activewear
-        ? "The mannequin wears a sports bra in the video guide."
-        : "The mannequin wears the satin dress in the video guide.";
-    }
     const id = JSON.stringify(next) + "/" + (take ? takeNumber : 0);
     if (id !== fingerprint) {
       fingerprint = id;

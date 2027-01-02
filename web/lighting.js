@@ -40,7 +40,7 @@ export const lights = {
   },
 };
 export const lightingDefaults = Object.freeze({
-  lightRig: "window",
+  lightRig: "sunset",
   lightDirection: -32,
   elevation: 29,
   exposure: 0,
@@ -49,6 +49,10 @@ export const lightingDefaults = Object.freeze({
   lens: true,
   sweep: false,
 });
+
+export function lightFor(name) {
+  return Object.hasOwn(lights, name) ? lights[name] : lights[lightingDefaults.lightRig];
+}
 
 // Run independently of the motion clock, including on a held pose.
 // A preset guide starts at the selected angle and loops after five
@@ -88,7 +92,7 @@ export function shotLighting(settings) {
   };
   return (
     [
-      (lights[lightRig] ?? lights.window).name +
+      lightFor(lightRig).name +
         " light at " +
         Math.round(lightDirection) +
         "° and " +

@@ -80,7 +80,7 @@ Around the underarm, the [fitter](../web/surface.js) treats two distances differ
 
 **Lighting and camera.** [Window, Softbox and Sunset](../web/lighting.js) coordinate the key light, wall bounce, rim light, sky and backdrop. [The camera](../web/optics.js) composes the lit figure in linear light. The Face camera follows the eye plane, while Close-up shares focus between the face and torso. Depth limits blur at foreground edges. A small halo around bright reflections, edge falloff, highlight roll-off and fixed dithering complete the image. Exposure works independently of this finish.
 
-The face, shoulders, hands, legs and feet use the same material in all clothed movements. [Hair](../web/hair.js), [brows and lashes](../web/fringe.js) follow the head. [Contact shadows](../web/contact-shadows.js) follow the palms and feet. Mannequin and Tape retain their stylized clay surface. Mesh and measurement views bypass the camera effects. These rendering choices illustrate how light might behave on a character. They cannot predict a particular person’s appearance or the mechanics of living skin.
+The face, shoulders, hands, legs and feet use the same material across every movement and outfit. [Hair](../web/hair.js), [brows and lashes](../web/fringe.js) follow the head. [Contact shadows](../web/contact-shadows.js) follow the palms and feet. Mannequin and Tape keep the same lighting, facial features, skin and shorts. Neutral covers and adhesive strips track the fitted surface in rest coordinates. Sunset is the default. Mesh and measurement views bypass the camera effects. These rendering choices illustrate how light might behave on a character. They cannot predict a particular person’s appearance or the mechanics of living skin.
 
 ## How the fabric moves
 

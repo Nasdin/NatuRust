@@ -201,26 +201,19 @@ function updateButtons() {
   const form = Boolean(study(state.outfit));
   const pointsOnly = viewer.mode === "points";
   const lit = usesLighting();
-  const canShade = lit && !form;
   for (const group of document.querySelectorAll("#lightPanel > div")) group.hidden = !lit;
-  byId("skinControls").hidden = !canShade;
-  byId("lightHelp").hidden = canShade;
+  byId("lightHelp").hidden = lit;
   byId("lightHelp").textContent = pointsOnly
     ? "Lighting requires WebGL 2. The motion points and measurements still work here."
-    : lit
-      ? "Choose a fabric outfit to inspect skin and camera effects."
-      : state.motionMap && state.mode !== "points"
-        ? "Choose Split to light the figure beside the motion map."
-        : "Choose Solid or Split above the viewer to adjust the light.";
+    : state.motionMap && state.mode !== "points"
+      ? "Choose Split to light the figure beside the motion map."
+      : "Choose Solid or Split above the viewer to adjust the light.";
   byId("formInfo").hidden = !form;
   byId("formInfo").textContent =
-    state.outfit === "form"
-      ? "Bare clay study. Choose an outfit to record a video guide."
-      : "Garment removed. Tape adds no support.";
+    state.outfit === "form" ? "Neutral covers. Support is set separately." : "Tape adds no support.";
   byId("slack").disabled = byId("graph").disabled = form;
   byId("captureTake").disabled =
-    !take &&
-    (state.outfit === "form" || viewer.mode === "points" || state.mode === "points" || !viewer.athlete);
+    !take && (viewer.mode === "points" || state.mode === "points" || !viewer.athlete);
   showGraph();
   byId("markers").disabled = state.mode === "points";
   photos?.sync();
@@ -559,8 +552,6 @@ function bindLab() {
   for (const key of ["frame", "graph", "outfit"])
     byId(key).onchange = (e) => {
       if (key === "outfit") {
-        if (take && e.target.value === "form") stopTake();
-        if (study(e.target.value) && ["points", "mesh"].includes(state.mode)) state.mode = "solid";
         dress(state, e.target.value);
         configure(true);
       } else {

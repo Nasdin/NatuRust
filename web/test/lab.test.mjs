@@ -417,6 +417,40 @@ test("the packaged avatar and fitted cloth move together without changing the in
   a.dispose();
 });
 
+test("all seven outfits keep the face, lashes, shadow pass and camera on the solid side", async (t) => {
+  const { scene, animations } = await loadFigure();
+  const a = new Athlete(scene, animations);
+  t.after(() => a.dispose());
+  const e = lab();
+  const { path, phase } = new Paths(e.wasm).at(10, 200);
+  const camera = {},
+    renderer = { render: t.mock.fn() };
+  const optics = t.mock.method(a.optics, "render", () => {});
+  const sky = t.mock.method(a.sky, "update", () => {});
+  const lashes = t.mock.method(a.fringe, "update");
+  a.fit(e.rest, defaults.volume);
+  const material = a.mesh.material;
+  let count = 0;
+  for (const outfit of ["dress", "sports", "tape", "bra", "form", "top", "bikini"]) {
+    const s = { ...labSettings(), outfit, scatter: 1.19, detail: 0.74 };
+    a.update(e.moved, s, path, phase, e.gaps);
+    assert.equal(lashes.mock.callCount(), ++count);
+    assert.equal(a.mesh.material, material);
+    assert.equal(a.uniforms.nrScatter.value, 1.19);
+    assert.equal(a.uniforms.nrDetail.value, 0.74);
+    a.surface(true);
+    assert.equal(a.fringe.visible, false);
+    a.render(renderer, scene, camera, s);
+    assert.equal(renderer.render.mock.callCount(), count);
+    a.surface(false);
+    assert.equal(a.fringe.visible, true);
+    a.render(renderer, scene, camera, s);
+    assert.equal(sky.mock.callCount(), count);
+    assert.equal(optics.mock.callCount(), count);
+    assert.equal(optics.mock.calls.at(-1).arguments.at(-1), s);
+  }
+});
+
 test("tape keeps its swatch through split rendering and outfit changes", async () => {
   const { scene, animations } = await loadFigure();
   const a = new Athlete(scene, animations);

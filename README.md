@@ -60,10 +60,10 @@ Pick a scene. The same Rust solver drives all three in your browser, with no ins
 | Camera | Shift-drag to pan. Pinch or scroll to zoom up to 4×. Select **Reset camera** or press **Home**. |
 | Keyboard | Focus the viewer. Use **J** to shake, **K** to squeeze, **Space** to pause, arrows to orbit and **+** or **−** to zoom. |
 | Motion map | [Travel](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&view=split&map=1#lab) shows displacement in mm before skeletal rotation. [Area](https://nasdin.github.io/NatuRust-Nedo/?motion=jump&view=split&outfit=sports&map=area#lab) shows local stretch and compression up to ±30%. |
-| Wardrobe | Try a satin dress, plunge bra, sports bra, bikini or fitted top. [Mannequin](https://nasdin.github.io/NatuRust-Nedo/?outfit=form&view=solid&frame=close&motion=rest#lab) shows the clay surface. [Tape](https://nasdin.github.io/NatuRust-Nedo/?outfit=tape&view=split&frame=close&motion=lean#lab) marks two landmarks without adding support. |
+| Wardrobe | Try a satin dress, plunge bra, sports bra, bikini or fitted top. [Mannequin](https://nasdin.github.io/NatuRust-Nedo/?outfit=form&view=solid&frame=close&motion=rest#lab) uses neutral covers. [Tape](https://nasdin.github.io/NatuRust-Nedo/?outfit=tape&view=split&frame=close&motion=lean#lab) marks two landmarks without adding support. |
 | Plot | Track one point or compare median neckline gaps at the centre (15 samples) and sides (60). **CSV** saves up to three seconds before display corrections. |
 
-Motion Lab opens on **Satin**. The 14-second reach has 336 frames at 24 fps, with 120 solver steps per second. The final four seconds of the [visual reference](https://x.com/YishenBuilds/status/2138623095468589199) play at half speed. The lab plays the whole motion at normal speed.
+Motion Lab opens on **Satin** under **Sunset** lighting. The 14-second reach has 336 frames at 24 fps, with 120 solver steps per second. The final four seconds of the [visual reference](https://x.com/YishenBuilds/status/2138623095468589199) play at half speed. The lab plays the whole motion at normal speed.
 
 Motion Lab, Live Film and the ComfyUI node start at **750 mL per side**, **Support → None**, **Softness 1.50** and **Damping 1.00**. **Reset** restores the lab defaults.
 

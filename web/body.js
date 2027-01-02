@@ -175,7 +175,7 @@ export class BodyMotion {
     x.set(row);
     this.control[0].set(moved[0]);
     this.control[1].set(moved[1]);
-    // A view change such as a switch to the clay study must not change
+    // A view change such as a switch to a measurement view must not change
     // the underlying motion. Drape is a physical input, visibility isn't.
     const sheet = panel && (settings.slack ?? 1) > 0;
     if (sheet) {

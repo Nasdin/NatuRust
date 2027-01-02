@@ -10,7 +10,7 @@ export const relief = `
   // Displace welded vertices along the rest normal, before skinning.
   // Filter the material to mesh scale. The pores below this scale are
   // carried by the two optical normals, not by the geometric silhouette.
-  if(nrForm<.5 && nrNet<.5 && nrDetail>0.) {
+  if(nrNet<.5 && nrDetail>0.) {
     vec3 p=nrBind.xyz*.00632+vec3(.31,.81,.49);
     vec3 w=nrAxis*nrAxis;
     vec3 relief=vec3(textureLod(nrField,p.yz,3.).b, textureLod(nrField,p.zx,3.).b,
@@ -282,7 +282,7 @@ export const skinNormal = `
   vec3 broadNormal=normalize(nrSoft.xyz)*(gl_FrontFacing ? 1. : -1.);
   normal=normalize(mix(baseNormal,broadNormal,.32));
   vec3 filmNormal=normal;
-  if(nrForm<.5 && nrNet<.5) {
+  if(nrNet<.5) {
     vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
     float bh=nrRelief;
     vec3 rx=cross(dy,normal),ry=cross(normal,dx);
@@ -298,7 +298,7 @@ export const skinNormal = `
 `;
 export const skinLight = `
   #if NUM_DIR_LIGHTS >= 3
-  if(nrForm<.5 && nrNet<.5 && skin>.001){
+  if(nrNet<.5 && skin>.001){
     vec3 view=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
     float wet=nrWetness;
     vec3 pigment=sqrt(max(diffuseColor.rgb,0.));
@@ -389,7 +389,7 @@ export const skinLight = `
     light*=1.-.51*occlusion;
     outgoingLight=mix(outgoingLight,light,skin);
   }
-  if(nrForm<.5 && nrNet<.5 && nrHead>0.){
+  if(nrNet<.5 && nrHead>0.){
     float lock=nrHead*(1.-skin)*(1.-smoothstep(.032,.145,diffuseColor.r));
     vec3 gaze=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
     float glancing=pow(1.-clamp(dot(normal,gaze),0.,1.),3.);

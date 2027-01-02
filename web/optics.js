@@ -14,7 +14,7 @@ import {
   WebGLRenderTarget,
 } from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
-import { lights } from "./lighting.js";
+import { lights, lightFor } from "./lighting.js";
 
 export function captureSize(width, height) {
   // Bound the colour/depth targets when the viewer is expanded on a
@@ -191,7 +191,7 @@ export class StudioCamera {
       this.target?.dispose();
       this.target = new WebGLRenderTarget(width, height, targetOptions(renderer, width, height));
     }
-    const rig = lights[settings.lightRig] ?? lights.window;
+    const rig = lightFor(settings.lightRig);
     const u = this.uniforms;
     u.wall.value.setHex(rig.wall);
     u.spill.value.setHex(rig.spill);

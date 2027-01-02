@@ -66,7 +66,7 @@ export function clothing(material, tint, lighting) {
           "#include <project_vertex>",
           `#include <project_vertex>
           nrBlocked=vec4(0.);
-          if(nrForm<.5 && nrNet<.5) nrBlocked=nrObstruction(mvPosition.xyz,nrSoft.xyz);`,
+          if(nrNet<.5) nrBlocked=nrObstruction(mvPosition.xyz,nrSoft.xyz);`,
         )
         // The CPU already accumulated these directions from posed triangles.
         .replace(
@@ -114,57 +114,33 @@ export function clothing(material, tint, lighting) {
         float occlusion=0., groove=0., nrWater=0.;
         vec4 nrEye=vec4(0.);
         vec3 dye = nrFabric;
+        bool sports=nrStyle<.5;
+        bool satin=abs(nrStyle-2.)<.5;
+        vec3 cloth=nrFabric*rib;
+        // All outfits shade the same skin. In study views only the
+        // small opaque covers use different material coordinates.
         if(nrForm>.5) {
-          // A fired-clay study surface, with a simplified painted head
-          // and graphite leggings. Only the ribbons use the fabric dye.
-          vec3 clay=vec3(.59,.295,.19);
-          // Quantise the head texture into a small painted palette. Keep
-          // highlights in the eyes and the contrast of brows and hair.
-          float tone=dot(diffuseColor.rgb,vec3(.23,.67,.10));
-          vec3 painted=mix(vec3(.037,.018,.023),vec3(.135,.063,.046),smoothstep(.02,.10,tone));
-          painted=mix(painted,vec3(.42,.172,.108),smoothstep(.098,.18,tone));
-          painted=mix(painted,clay,smoothstep(.19,.28,tone));
-          painted=mix(painted,vec3(.78,.49,.36),smoothstep(.44,.59,tone));
-          float neutral=1.-smoothstep(.08,.18,abs(diffuseColor.r-diffuseColor.b));
-          painted=mix(painted,vec3(.86,.77,.68),neutral*smoothstep(.20,.47,tone));
-          vec3 base=mix(clay,painted,smoothstep(1390.,1440.,h));
-          float waist=984.+.0012*min(a*a,26000.);
-          vec3 leggings=vec3(.028,.038,.064)*(1.+.45*smoothstep(waist-26.,waist-24.,h));
-          diffuseColor.rgb=mix(base,leggings,trunk*(1.-smoothstep(waist-1.,waist+1.,h)));
-          if(f>72. && trunk>.5 && nrForm<1.5) {
-            vec2 patchUV=vec2((atan(a,f+8.)-nrTip.x)*nrTip.z,h-nrTip.y);
-            float d = length(patchUV*vec2(1.,1.04));
-            float fired = (1.-smoothstep(15.5,18.,d))*.67 + (1.-smoothstep(4.,6.,d))*.31;
-            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.31,.083,.062),fired);
-          } else if(f>72. && trunk>.5) {
-            // Rest-space coordinates keep the strips attached as the mesh bends.
-            vec2 uv=vec2((atan(a,f+8.)-nrTip.x)*nrTip.z,h-nrTip.y);
-            vec2 p=abs(vec2(uv.x+uv.y,uv.x-uv.y))*.7071;
-            float ribbon=max(max(p.x,p.y)-33.,min(p.x,p.y)-11.);
-            float aa=max(fwidth(ribbon)*.6,.45);
-            tape=1.-smoothstep(-aa,aa,ribbon);
-            float edge=smoothstep(-2.1,-.6,ribbon);
-            float overlap=1.-smoothstep(.2,1.4,abs(p.x-11.));
-            dye=nrFabric*(1.12-.21*overlap-.31*edge)*rib;
-            diffuseColor.rgb=mix(diffuseColor.rgb,dye,tape);
-            // Pick out the narrow selvage of the darkest dye on the navy mesh.
-            float dark=1.-smoothstep(.055,.12,max(max(nrFabric.r,nrFabric.g),nrFabric.b));
-            dye+=dark*vec3(.14,.20,.31)*smoothstep(-3.,-1.,ribbon);
-          }
-        } else {
-          bool sports=nrStyle<.5;
-          bool satin=abs(nrStyle-2.)<.5;
-          // The dress is a separate, double-sided sheet. Never paint
-          // a second neckline or a tape patch onto the torso underneath.
-          if(!satin){
-            float collar=nrCut.x-3.;
-            float bodice=smoothstep(nrCut.y,nrCut.y+1.5,h)*(1.-smoothstep(collar-1.,collar+1.,h));
-            coverage=bodice*smoothstep(.72,.95,nrBody.w)*smoothstep(948.,954.,h);
-          }
-          vec3 cloth=nrFabric*rib;
+          vec2 uv=vec2((atan(a,f+8.)-nrTip.x)*nrTip.z,h-nrTip.y);
+          vec2 p=abs(vec2(uv.x+uv.y,uv.x-uv.y))*.7071;
+          bool crossed=nrForm>1.5;
+          float ribbon=max(max(p.x,p.y)-36.,min(p.x,p.y)-13.);
+          float border=crossed ? ribbon : length(uv*vec2(.95,1.04))-27.;
+          float aa=max(fwidth(border)*.6,.45);
+          float edge=smoothstep(-2.1,-.6,border);
+          float overlap=crossed ? 1.-smoothstep(.2,1.4,abs(p.x-13.)) : 0.;
+          coverage=(1.-smoothstep(-aa,aa,border))*smoothstep(.56,.85,nrBody.w)*smoothstep(0.,36.,f);
+          cloth=(crossed ? nrFabric*rib : vec3(.58,.49,.41))*(1.08-.21*overlap-.25*edge);
+          float dark=1.-smoothstep(.055,.12,max(max(nrFabric.r,nrFabric.g),nrFabric.b));
+          dye=cloth+dark*vec3(.14,.20,.31)*smoothstep(-3.,-1.,border);
+          tape=coverage;
+        } else if(!satin) {
+          // The cowl is a separate sheet with no lining on the skin.
+          float collar=nrCut.x-3.;
+          float bodice=smoothstep(nrCut.y,nrCut.y+1.5,h)*(1.-smoothstep(collar-1.,collar+1.,h));
+          coverage=bodice*smoothstep(.72,.95,nrBody.w)*smoothstep(948.,954.,h);
           if(sports) cloth*=1.-.32*(1.-smoothstep(1112.,1121.,h));
-          ${skinColour}
         }
+        { ${skinColour} }
       `,
         )
         .replace(
@@ -222,7 +198,7 @@ export function clothing(material, tint, lighting) {
           "#include <roughnessmap_fragment>",
           `
         #include <roughnessmap_fragment>
-        roughnessFactor=nrForm>.5 ? .68 : mix(mix(.76,nrRoughness,skin),nrStyle>1.5 ? .39:.65,coverage);
+        roughnessFactor=mix(mix(.76,nrRoughness,skin),nrStyle>1.5 ? .39:.65,coverage);
       `,
         );
   };

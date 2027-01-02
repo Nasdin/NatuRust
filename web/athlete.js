@@ -16,7 +16,7 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { skinZones } from "./dermis.js";
 import { keyDepthRange } from "./skin.js";
-import { lightingDefaults, lights } from "./lighting.js";
+import { lightingDefaults, lightFor } from "./lighting.js";
 import { Diffusion } from "./diffusion.js";
 import { StudioCamera } from "./optics.js";
 import { SkyVisibility } from "./occlusion.js";
@@ -98,7 +98,7 @@ export function lightStage(scene, renderer, ground, actor) {
     chest,
   ) => {
     contacts();
-    const rig = lights[lightRig] ?? lights.window;
+    const rig = lightFor(lightRig);
     setLight(key, rig.key);
     setLight(fill, rig.fill);
     setLight(rim, rig.rim);
@@ -300,7 +300,7 @@ export class Athlete {
   surface(net, map = false, metric = "travel") {
     const layer = map ? (metric === "area" ? 3 : 2) : net ? 1 : 0;
     this.uniforms.nrNet.value = layer;
-    this.fringe.visible = !layer && !this.uniforms.nrForm.value;
+    this.fringe.visible = !layer;
     if (this.garment) {
       this.garment.grid.value = layer;
       this.garment.straps.surface(!!layer);
@@ -309,12 +309,12 @@ export class Athlete {
   }
 
   render(renderer, scene, camera, settings) {
-    const { nrForm, nrNet, nrPane } = this.uniforms;
+    const { nrNet, nrPane } = this.uniforms;
     if (this.pane?.visible) {
       this.pane.updateWorldMatrix(true, false);
       nrPane.value.copy(this.pane.matrixWorld).invert().multiply(camera.matrixWorld);
     } else nrPane.value.elements[15] = 0;
-    if (nrForm.value || nrNet.value) {
+    if (nrNet.value) {
       renderer.render(scene, camera);
       return;
     }
@@ -403,13 +403,12 @@ export class Athlete {
     this.group.updateMatrixWorld(true);
     this.chest.multiplyMatrices(this.spine.matrixWorld, this.spineInverse);
     this.headPose.multiplyMatrices(this.head.matrixWorld, this.headBind);
-    if (clothed)
-      this.fringe.update(
-        this.mesh,
-        this.headPose,
-        this.uniforms.nrLid.value,
-        this.uniforms.nrLookDown.value,
-      );
+    this.fringe.update(
+      this.mesh,
+      this.headPose,
+      this.uniforms.nrLid.value,
+      this.uniforms.nrLookDown.value,
+    );
     this.uniforms.nrSkull.value.setFromMatrix4(this.headPose.extractRotation(this.headPose));
     const contact =
       this.body || glass
