@@ -2,6 +2,8 @@
 
 **Start with [Counter · 9.4 s](counter.md)** for the three-wipe kitchen shot. [Download both inputs and the tested 21-node H3 workflow](https://nasdin.github.io/NatuRust-Nedo/counter-example.zip). The guide comes directly from Motion Lab. The portrait controls the character and room. Check [the license and its geographic restrictions on generated clips](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) first.
 
+For the 9.4 s workflow, drop the JSON into the editor or [check your local setup with `python run.py`](counter.md#run-from-a-terminal). The check lists missing nodes and model filenames before you queue anything.
+
 ## Wipe · 5 s
 
 [**Record a mesh**](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&view=mesh&frame=table&outfit=top&fabric=lagoon#lab) · [**Try the Wipe ZIP**](https://nasdin.github.io/NatuRust-Nedo/motion-example.zip) · [Raw mesh MP4](../assets/demos/naturust-mesh.mp4) · [Workflow JSON](motion-h3.json)

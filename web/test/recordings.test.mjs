@@ -272,6 +272,8 @@ test("the 226-frame starter and personal ZIPs have equivalent editor and API gra
     (await read("assets/demos/counter-guide.mp4")).equals(starter["input/naturust-counter.mp4"]),
   );
   assert.ok((await read("web/media/counter.png")).equals(starter["input/naturust-counter.png"]));
+  assert.ok((await read("comfyui/run.py")).equals(starter["run.py"]));
+  assert.match(strFromU8(starter["README.txt"]), /python run\.py --run/);
   const demo = packTake(new Uint8Array([1, 2]), new Uint8Array([3]), "user.webm", "jersey", 226);
   const personal = checkLongGraph(
     unzipSync(new Uint8Array(await demo.arrayBuffer())),

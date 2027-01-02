@@ -119,8 +119,11 @@ await build({
   target: "es2022",
   legalComments: "inline",
 });
+// Inline the optional offline runner in the on-demand ZIP module only.
+const localRunner = await readFile("../comfyui/run.py", "utf8");
 const result = await build({
   metafile: true,
+  define: { __MOTION_RUNNER__: JSON.stringify(localRunner) },
   entryPoints: ["app.js", "style.css"],
   outdir: out,
   minify: true,
@@ -179,6 +182,7 @@ const counter = packTake(
   "naturust-counter.mp4",
   "counter",
   longFrames,
+  localRunner,
 );
 await writeFile(join(out, "counter-example.zip"), new Uint8Array(await counter.arrayBuffer()));
 

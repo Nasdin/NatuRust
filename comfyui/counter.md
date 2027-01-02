@@ -12,6 +12,24 @@
 
 The API equivalent is in `api/motion-h3.api.json` inside the ZIP. In the repository the two graphs are named `counter-h3.json` and `counter-h3.api.json`. To use the repository graphs directly, rename the two source files to `naturust-counter.mp4` and `naturust-counter.png`. The ZIP already has the right names.
 
+### Run from a terminal
+
+The [starter](https://nasdin.github.io/NatuRust-Nedo/counter-example.zip) and your own **9.4 s** ZIPs include [run.py](run.py). Start ComfyUI on this computer. Open a terminal in the extracted folder and use Python 3.10 or later. Use `python3` on systems where Python 3 has that name.
+
+```sh
+python run.py
+python run.py --run
+```
+
+The first command reads the [local ComfyUI inventory](https://docs.comfy.org/development/comfyui-server/comms_routes) and checks the inputs, node types and model filenames. It reports missing files together. It cannot check GPU capacity or weight integrity. The second command copies the two inputs to the local server, queues one job and prints its ID and final MP4 path. A matching cached result can be reused by ComfyUI. Run only kits you trust.
+
+- **Change the port** with `--port 8000` if that is where your ComfyUI desktop app listens. Only `127.0.0.1` is used.
+- **Change the take** with `--guide my-take.mp4 --portrait character.png`. Personal guides need FFprobe on your PATH or the PyAV module from ComfyUI’s Python environment. A clip of the wrong length, size or frame rate stops before the upload.
+- **Change the prompt** with `--prompt "Follow <Video 1> using the adult character and kitchen from <Picture 1>."`. The command reads the API graph. Editing the canvas graph in the browser changes only editor runs.
+- **Reconnect** with `python run.py --resume JOB_ID`. Closing the terminal leaves a queued job alone. Check the queue before starting another one.
+
+The script never installs weights or calls a cloud service. Check the H3 license above before running. For **5 s** takes use the [editor workflow](README.md).
+
 ## Local test
 
 We used the [reference post](https://x.com/onanidevil/status/2139151487062429992) and [original write-up](https://x.com/fanju_ai/status/2137035747269988580) as a shot and workflow reference. The [Rust performance](../film/src/counter.rs), portrait and set were created for Motion Lab. The native ComfyUI graph uses Ref2VA W6A8, Character Swap v1.5 at 0.80, Motion Repair V2 at 0.45 and Ref2V Turbo at 1.0, in that order. It uses `res_multistep`, the simple schedule, four steps, full denoise and seed `27182818`. We used native nodes in place of Mie-Tela. We left out the unspecified oil-removal adapter.

@@ -8,7 +8,9 @@ import { asset } from "./assets.js";
 import { tableMotion } from "./path.js";
 import { longFrames, shortFrames, takeSize } from "./take.js";
 
-export function packTake(video, portrait, filename, sample, frames = shortFrames) {
+const localRunner = typeof __MOTION_RUNNER__ === "string" ? __MOTION_RUNNER__ : null;
+
+export function packTake(video, portrait, filename, sample, frames = shortFrames, runner = localRunner) {
   const [width, height] = takeSize(frames);
   const long = frames === longFrames;
   const graph = structuredClone(long ? extended : workflow);
@@ -31,6 +33,7 @@ export function packTake(video, portrait, filename, sample, frames = shortFrames
       api[id].inputs[field] = widgets_values[0];
     }
     apiFiles["api/motion-h3.api.json"] = strToU8(JSON.stringify(api, null, 2));
+    if (runner) apiFiles["run.py"] = strToU8(runner);
   }
   const weights = graph.nodes.flatMap((n) => n.properties.models ?? []);
   const models = weights
@@ -55,6 +58,17 @@ The filename identifies AI-generated output. Disclose this when sharing.
 Check the MiniMax H3 license before use. Section V.4 also restricts where
 outputs may be displayed. https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
 The portrait was created with OpenAI ImageGen.
+${
+  runner
+    ? `
+Optional local command (Python 3.10 or later, ComfyUI already running)
+  python run.py           Check this starter and list any missing models.
+  python run.py --run     Send both files to 127.0.0.1 and queue one local render.
+  python run.py --help    Use a different port, guide, portrait or prompt.
+No API key or custom node is needed. The script does not download models.
+`
+    : ""
+}
 
 Setup and licenses
 https://github.com/Nasdin/NatuRust-Nedo/blob/main/comfyui/README.md
