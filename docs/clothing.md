@@ -10,7 +10,7 @@ The neckline gathers, the sleeves swing with the arms and the corset stays close
 
 1. Open the [Pulse preset](https://nasdin.github.io/NatuRust-Nedo/?outfit=blouse&motion=pulse&view=solid&light=window&lightDirection=-50&elevation=32&volume=859.93&softness=1&damping=0.6&support=none&tab=fit#lab). The study uses **859.93 mL per side**, **None**, softness **1.00**, damping **0.60** and **Blouse & corset** at **0.88** drape. The site’s normal opening pose and fit are different.
 2. Use **Split** and drag the background to see the outline from the side. Pause and switch back to **Solid**. Look at the gathers under the neckline and the pinned waist.
-3. Leave the outfit on and change the motion to [Counter](https://nasdin.github.io/NatuRust-Nedo/?motion=counter&outfit=blouse&view=solid&light=window#lab) or [Dance](https://nasdin.github.io/NatuRust-Nedo/?motion=dance&outfit=blouse&view=solid&frame=full#lab). The same rig and garment follow each pose. **Support** selects the underlying NatuPy fit. **Outfit** selects the garment geometry and its starting drape.
+3. Try the low satin cowl in [Counter](https://nasdin.github.io/NatuRust-Nedo/?motion=counter&outfit=dress&view=solid&light=window#lab) or the blouse in [Dance](https://nasdin.github.io/NatuRust-Nedo/?motion=dance&outfit=blouse&view=solid&frame=full#lab). The same rig drives both garments. Changing the motion within the lab keeps your selected outfit. **Support** selects the underlying NatuPy fit. **Outfit** selects the garment geometry and its starting drape.
 
 ### What travels with the chest?
 

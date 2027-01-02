@@ -122,7 +122,7 @@ Your photo stays in the tab. The first fit downloads about 17 MB of detector fil
 
 ## One avatar, 13 motions
 
-Try [**Pulse**](https://nasdin.github.io/NatuRust-Nedo/?outfit=blouse&motion=pulse&view=solid&light=window&lightDirection=-50&elevation=32&volume=859.93&softness=1&damping=0.6&support=none&tab=fit#lab) to isolate the fabric response, then [**Counter**](https://nasdin.github.io/NatuRust-Nedo/?motion=counter&outfit=blouse&view=solid&light=window#lab) for a three-stroke reach. The earlier reel covers the other 11 motions.
+Try [**Pulse**](https://nasdin.github.io/NatuRust-Nedo/?outfit=blouse&motion=pulse&view=solid&light=window&lightDirection=-50&elevation=32&volume=859.93&softness=1&damping=0.6&support=none&tab=fit#lab) to isolate the fabric response, then [**Counter in satin**](https://nasdin.github.io/NatuRust-Nedo/?motion=counter&outfit=dress&view=solid&light=window#lab) for a three-stroke reach. The earlier reel covers the other 11 motions.
 
 [**55-second reel**](https://nasdin.github.io/NatuRust-Nedo/motions.mp4) · [Captions](assets/motions.vtt) · [Camera setup](docs/recording.md#compare-two-cameras)
 
@@ -150,7 +150,7 @@ Pause the [walk](https://nasdin.github.io/NatuRust-Nedo/?motion=walk&outfit=top&
 
 ## Record a clip
 
-**For a complete take**, open [Counter](https://nasdin.github.io/NatuRust-Nedo/?motion=counter&outfit=blouse&view=solid&light=window#lab) and choose **Full cycle · 9.4 s → Export avatar · 9.4 s**. Motion Lab renders 226 frames at 608 × 896, even when paused. The camera stays where you put it. For a wireframe guide use **Mesh**.
+**For a complete take**, open [Counter in satin](https://nasdin.github.io/NatuRust-Nedo/?motion=counter&outfit=dress&view=solid&light=window#lab) and choose **Full cycle · 9.4 s → Export avatar · 9.4 s**. Motion Lab renders 226 frames at 608 × 896, even when paused. The camera stays where you put it. For a wireframe guide use **Mesh**.
 
 [**Download the Counter ZIP**](https://nasdin.github.io/NatuRust-Nedo/counter-example.zip) · [Watch the guide](assets/demos/counter-guide.mp4) · [Portrait](web/media/counter.png) · [MiniMax H3 graphs, settings and results](comfyui/counter.md)
 
@@ -160,7 +160,7 @@ Pause the [walk](https://nasdin.github.io/NatuRust-Nedo/?motion=walk&outfit=top&
 2. If paused, press **Play**. Select **Live · 5 s → Record mesh · 5 s**. Keep the tab visible while you move the camera, drag the avatar or press the glass.
 3. Save the **MP4** or **WebM**. A five-second take is 576 × 768. **Live · 9.4 s** records at 608 × 896. Both run at 24 fps and omit the controls. Choose **Solid** to record a shaded avatar. Split exports the solid side.
 
-**Use your own character.** Select **ComfyUI ZIP** after recording. Unzip it, copy the two inputs to `ComfyUI/input/`, then open `motion-h3.json` and replace the sample portrait in **Load Image**. MiniMax H3 uses your recorded motion as a video reference on your own GPU. On our RTX 4070 Ti the 226-frame take rendered in 11 min 39 s. The rightmost towel positions were within 0.21 s of the guide. Poses and timing can vary. Check [MiniMax’s territorial restrictions on outputs](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) before use or sharing.
+**Use your own character.** Select **ComfyUI ZIP** after recording. Unzip it, copy the two inputs to `ComfyUI/input/`, then open `motion-h3.json` and replace the sample portrait in **Load Image**. MiniMax H3 uses your recorded motion as a video reference on your own GPU. For 9.4 s takes, you can also [run the included local helper](comfyui/counter.md#run-from-a-terminal). Poses and timing can vary. Check [MiniMax’s territorial restrictions on outputs](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) before use or sharing.
 
 [**Try the Wipe ZIP**](https://nasdin.github.io/NatuRust-Nedo/motion-example.zip) · [Mesh MP4](assets/demos/naturust-mesh.mp4) · [ComfyUI setup and prompts](comfyui/README.md) · [RTX 4070 Ti test](comfyui/README.md#what-happened-in-the-wipe-test)
 

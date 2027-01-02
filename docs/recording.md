@@ -10,7 +10,7 @@
 | **Live · 9.4 s** | Capture a longer interaction from any 3D motion | 226 | 608 × 896 |
 | **Full cycle · 9.4 s** | Rebuild Counter from the first pose at 1× | 226 | 608 × 896 |
 
-**To reproduce the complete action**, [open Counter](https://nasdin.github.io/NatuRust-Nedo/?motion=counter&outfit=blouse&view=solid&light=window#lab). Keep whole-body motion on and the glass off. Choose **Full cycle** and press **Export avatar · 9.4 s**. A separate solver advances five 120 Hz steps for each output frame. The camera stays fixed. You can start from a paused or scrubbed view. The video ends one frame before the loop repeats.
+**To reproduce the complete action**, [open Counter in satin](https://nasdin.github.io/NatuRust-Nedo/?motion=counter&outfit=dress&view=solid&light=window#lab). Keep whole-body motion on and the glass off. Choose **Full cycle** and press **Export avatar · 9.4 s**. A separate solver advances five 120 Hz steps for each output frame. The camera stays fixed. You can start from a paused or scrubbed view. The video ends one frame before the loop repeats.
 
 - **Live avatar.** If paused, press **Play** to record movement. Choose **Mesh** for the grid or **Solid** for the shaded surface. Split exports the solid side. Pick a Live duration and select **Record**. Motion Lab [stores the pose and gestures](../web/take.js) and [renders a portrait clip](../web/render-take.js) with the selected surface. The overlay, measurement plots and heat maps stay out of the video.
 - **Photo.** Finish **Align** and choose Photo, Mesh or Split. Select **Record view · 5 s**. The [canvas recorder](../web/photo-clip.js) uses the current framing at 24 fps, sized to fit 1600 × 1080. Under load it can repeat frames to keep the duration at five seconds.

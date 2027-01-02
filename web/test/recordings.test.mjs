@@ -170,8 +170,9 @@ test("recording locks every source and cancellation restores the current surface
 test("Counter exports an independent 226-frame cycle at five solver steps per video frame", async () => {
   const module = await WebAssembly.compile(await read("dist/naturust-simd.wasm"));
   const engine = new Engine(new WebAssembly.Instance(module), module);
-  const settings = labSettings({ search: "?motion=counter&outfit=blouse&light=window&view=solid" });
+  const settings = labSettings({ search: "?motion=counter&outfit=dress&light=window&view=solid" });
   assert.equal(settings.frame, "table");
+  assert.equal(settings.outfit, "dress");
   engine.configure(settings);
   engine.advance(12, 31);
   const before = engine.moved.map((v) => v.slice());
@@ -282,4 +283,6 @@ test("the 226-frame starter and personal ZIPs have equivalent editor and API gra
   );
   assert.doesNotMatch(personal.api[7].inputs.prompt, /kitchen|counter|cardigan/);
   assert.match(api[7].inputs.prompt, /kitchen/);
+  assert.match(api[7].inputs.prompt, /ice-blue satin slip dress/);
+  assert.doesNotMatch(api[7].inputs.prompt, /cardigan|sleeves/);
 });

@@ -63,7 +63,7 @@ The head, limbs, skeleton, walk and run cycles derive from [Woman Base Mesh by G
 
 ## Photo examples
 
-The Jersey, Forward lean, Counter and Close-up samples are original still images of fictional adults created with OpenAI ImageGen. The Jersey GIF and MP4 show the browser simulation applied to a single portrait. The Counter guide is a recording of our 3D rig. Its portrait was made from frame zero as a pose reference.
+The Jersey, Forward lean, Counter and Close-up samples are original still images of fictional adults created with OpenAI ImageGen. The Jersey GIF and MP4 show the browser simulation applied to a single portrait. The Counter guide is a recording of our 3D rig. The satin portrait combines frame zero as a pose reference with the earlier generated Counter portrait.
 
 ## Layered clothing and motion transfer
 

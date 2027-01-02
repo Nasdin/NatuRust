@@ -209,7 +209,7 @@ def prepare(root, args):
     elif sha256(video.read_bytes()).hexdigest() != (
         "83cce5313ca67a45f21504224a65073ab12495dba0465928e36ccd28f42d1f86"
         if wan
-        else "c6377a9716b083c34bea3095cecf12d154f65dc13d7e22629e785307a95266c5"
+        else "dd14fd53672317d3e67328923bc3f807a102c46279c16de3c1b5847eeae74621"
     ):
         raise ValueError(
             "The bundled guide changed. Extract the starter again or pass --guide for a custom H3 take."
