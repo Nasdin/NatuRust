@@ -7,6 +7,9 @@ use naturust::Vec3;
 use std::{array::from_fn, sync::OnceLock};
 
 const WIDTH: usize = 96;
+// Four 24-channel accumulators fit six f32x4 vectors per node on the WASM path.
+const TILE: usize = 24;
+const BATCH: usize = 4;
 type Hidden = [f32; WIDTH];
 
 struct Layer {
@@ -32,6 +35,38 @@ impl Layer {
             }
         }
         out
+    }
+
+    // Keep a small block of nodes in flight together. Each weight tile
+    // is shared across lanes, while each dot product retains its order.
+    #[inline]
+    fn block<const IN: usize, const OUT: usize>(
+        &self,
+        x: &[[f32; IN]; BATCH],
+    ) -> [[f32; OUT]; BATCH] {
+        const {
+            assert!(OUT.is_multiple_of(TILE));
+        }
+        debug_assert_eq!(self.bias.len(), OUT);
+        debug_assert_eq!(self.weights.len(), IN * OUT);
+        let mut y = [[0.; OUT]; BATCH];
+        for (start, bias) in self.bias.as_chunks::<TILE>().0.iter().enumerate() {
+            let mut acc = [*bias; BATCH];
+            let start = start * TILE;
+            for (k, row) in self.weights.as_chunks::<OUT>().0.iter().enumerate() {
+                let weights = &row[start..start + TILE];
+                for b in 0..BATCH {
+                    let a = x[b][k];
+                    for j in 0..TILE {
+                        acc[b][j] += a * weights[j];
+                    }
+                }
+            }
+            for b in 0..BATCH {
+                y[b][start..start + TILE].copy_from_slice(&acc[b]);
+            }
+        }
+        y
     }
 
     fn norm(&self, x: &Hidden) -> Hidden {
@@ -140,7 +175,18 @@ impl Graph {
         }
         let rms = (sum / dof as f64).sqrt();
         let net = network();
+        // Pinned nodes start with the same zero features. Share the initial
+        // encoding, then let each one receive its own neighbourhood below.
+        let mut fixed = None;
         for (i, n) in nodes.iter().enumerate() {
+            if n.pinned {
+                if let Some(j) = fixed {
+                    self.encoded[i] = self.encoded[j];
+                    self.normalized[i] = self.normalized[j];
+                    continue;
+                }
+                fixed = Some(i);
+            }
             let features: [f32; 9] = from_fn(|k| {
                 if n.pinned {
                     return 0.;
@@ -158,24 +204,44 @@ impl Graph {
             self.normalized[i] = net[2].norm(&self.encoded[i]);
         }
         let mut pool = [0.; WIDTH];
-        for (i, links) in self.neighbors.iter().enumerate() {
-            let mut mean = [0.; WIDTH];
-            for &neighbor in links {
-                for (a, b) in mean.iter_mut().zip(&self.normalized[neighbor]) {
-                    *a += b;
+        for base in (0..nodes.len()).step_by(BATCH) {
+            let count = (nodes.len() - base).min(BATCH);
+            // The tail is zero-padded. Only real nodes contribute to the pool.
+            let mut skip = [[0.; WIDTH]; BATCH];
+            let mut normalized = [[0.; WIDTH]; BATCH];
+            for b in 0..count {
+                let i = base + b;
+                let links = &self.neighbors[i];
+                let mut mean = [0.; WIDTH];
+                for &neighbor in links {
+                    for (a, b) in mean.iter_mut().zip(&self.normalized[neighbor]) {
+                        *a += b;
+                    }
+                }
+                let weight = 1. / links.len().max(1) as f32;
+                let projected = net[3].linear::<96>(&mean.map(|s| s * weight));
+                skip[b] = from_fn(|k| self.encoded[i][k] + projected[k]);
+                normalized[b] = net[4].norm(&skip[b]);
+            }
+            let mut z = net[5].block::<96, 384>(&normalized);
+            for row in &mut z[..count] {
+                for v in row {
+                    *v = gelu(*v);
                 }
             }
-            let weight = 1. / links.len().max(1) as f32;
-            let projected = net[3].linear::<96>(&mean.map(|s| s * weight));
-            let skip: Hidden = from_fn(|k| self.encoded[i][k] + projected[k]);
-            let z = net[5].linear::<384>(&net[4].norm(&skip)).map(gelu);
-            let residual = net[6].linear::<96>(&z);
-            let hidden = net[7].norm(&from_fn(|k| skip[k] + residual[k]));
-            for (s, v) in pool.iter_mut().zip(hidden) {
-                *s += v;
+            let residual = net[6].block::<384, 96>(&z);
+            for b in 0..count {
+                let hidden = net[7].norm(&from_fn(|k| skip[b][k] + residual[b][k]));
+                for (s, v) in pool.iter_mut().zip(hidden) {
+                    *s += v;
+                }
+                // Pinned nodes contribute to the scale but have no update.
+                if nodes[base + b].pinned {
+                    continue;
+                }
+                let h = net[8].linear::<96>(&hidden).map(silu);
+                out[base + b] = net[9].linear::<3>(&h).map(|s| s.tanh() as f64);
             }
-            let h = net[8].linear::<96>(&hidden).map(silu);
-            out[i] = net[9].linear::<3>(&h).map(|s| s.tanh() as f64);
         }
         let pooled = pool.map(|v| v / nodes.len() as f32);
         let ctrl = net[10].linear::<96>(&pooled).map(silu);
@@ -274,6 +340,20 @@ impl Optimizer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn batched_layers_preserve_each_dot_product() {
+        fn check<const IN: usize, const OUT: usize>(layer: &Layer) {
+            let x = from_fn(|b| from_fn(|i| ((b * IN + i) as f32 * 0.003 - 1.5).sin()));
+            let scores = layer.block::<IN, OUT>(&x);
+            for (input, batch) in x.iter().zip(scores) {
+                assert_eq!(layer.linear::<OUT>(input), batch);
+            }
+        }
+        let net = network();
+        check::<96, 384>(&net[5]);
+        check::<384, 96>(&net[6]);
+    }
+
     #[test]
     fn torch_trajectory_with_projected_history_matches_the_pinned_checkpoint() {
         // Regenerate with tools/nedo_reference.py. The data contains all

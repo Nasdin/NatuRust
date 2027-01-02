@@ -7,6 +7,7 @@ import {
   Uint16BufferAttribute,
   Vector3,
 } from "three";
+import { garmentNormals } from "./normals.js";
 
 // A tensioned ribbon wraps the posed shoulder. Its centreline is a convex
 // section around the collarbone in the thorax frame. The end stitches
@@ -275,7 +276,7 @@ export class Straps {
       }
     }
     pane?.constrain(geo.attributes, 0.45);
-    geo.computeVertexNormals();
+    garmentNormals(geo);
     pos.needsUpdate = true;
   }
   dispose() {

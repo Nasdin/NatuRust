@@ -1207,7 +1207,7 @@ dialog p {
 }
 .motion-strip {
   display: grid;
-  grid-template-columns: 55px minmax(0, 1fr) 102px;
+  grid-template-columns: minmax(55px, max-content) minmax(0, 1fr) 102px;
   gap: 12px;
   align-items: center;
   padding: 5px clamp(12px, 2.3cqw, 22px) 0;

@@ -2,6 +2,7 @@
 // their skinned positions onto a succession of planes normal to the skirt.
 // The upper ring follows the actual waist edge, including its joint blend.
 import { BufferGeometry, Float32BufferAttribute, Matrix4, Mesh, Quaternion, Vector3 } from "three";
+import { garmentNormals } from "./normals.js";
 import { MovingHem } from "./hem.js";
 import { weave, angleAt, columns, rows } from "./garment.js";
 
@@ -151,7 +152,7 @@ export class Skirt extends Mesh {
       }
     pane?.constrainSkirt(out, stride);
     out.needsUpdate = true;
-    geo.computeVertexNormals();
+    garmentNormals(geo);
     // The U seam has duplicate vertices for the texture. Fold harmonics
     // must be periodic, and its normals must agree in a grazing light.
     const normals = geo.attributes.normal;

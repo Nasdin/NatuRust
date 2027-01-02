@@ -11,6 +11,7 @@ import {
   Uint16BufferAttribute,
   Vector3,
 } from "three";
+import { garmentNormals } from "./normals.js";
 import { join, stays } from "./blouse.js";
 
 const tau = 2 * Math.PI;
@@ -114,7 +115,7 @@ class Trim {
     }
     pane?.constrain(geometry.attributes, 0.28);
     out.needsUpdate = true;
-    geometry.computeVertexNormals();
+    garmentNormals(geometry);
   }
 }
 
@@ -252,7 +253,7 @@ export class Corset {
     }
     pane?.constrain(geometry.attributes, 0.48);
     pos.needsUpdate = true;
-    geometry.computeVertexNormals();
+    garmentNormals(geometry);
     for (let i = 0; i < cage.length; i++) point(cage[i], geometry.attributes, i);
     this.trim.update(pane);
   }

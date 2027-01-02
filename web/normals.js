@@ -3,6 +3,50 @@
 // Work on welded, posed triangles so UV chart splits do not split the light.
 import { DynamicDrawUsage, Float32BufferAttribute, Int8BufferAttribute, Matrix4 } from "three";
 
+// The animated garments are dense indexed XYZ meshes. Accumulate their
+// area-weighted triangle normals in the reusable WebGL buffer. Use the same
+// winding, sum order and Float32 writes as BufferGeometry.computeVertexNormals.
+export function garmentNormals(geometry) {
+  const p = geometry.attributes.position.array;
+  const index = geometry.index.array;
+  if (!geometry.attributes.normal) {
+    geometry.setAttribute("normal", new Float32BufferAttribute(p.length, 3).setUsage(DynamicDrawUsage));
+  }
+  const normal = geometry.attributes.normal,
+    n = normal.array;
+  n.fill(0);
+  for (let f = 0; f < index.length; f += 3) {
+    const a = index[f] * 3,
+      b = index[f + 1] * 3,
+      c = index[f + 2] * 3;
+    const ux = p[c] - p[b],
+      uy = p[c + 1] - p[b + 1],
+      uz = p[c + 2] - p[b + 2];
+    const vx = p[a] - p[b],
+      vy = p[a + 1] - p[b + 1],
+      vz = p[a + 2] - p[b + 2];
+    const x = uy * vz - uz * vy,
+      y = uz * vx - ux * vz,
+      z = ux * vy - uy * vx;
+    for (let j = f; j < f + 3; j++) {
+      const i = index[j] * 3;
+      n[i] += x;
+      n[i + 1] += y;
+      n[i + 2] += z;
+    }
+  }
+  for (let i = 0; i < n.length; i += 3) {
+    const x = n[i],
+      y = n[i + 1],
+      z = n[i + 2];
+    const scale = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+    n[i] = x * scale;
+    n[i + 1] = y * scale;
+    n[i + 2] = z * scale;
+  }
+  normal.needsUpdate = true;
+}
+
 export function posedNormals(mesh) {
   const { geometry, skeleton } = mesh;
   const { position, normal, skinIndex, skinWeight } = geometry.attributes;

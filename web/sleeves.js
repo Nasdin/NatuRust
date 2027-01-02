@@ -6,6 +6,7 @@ import {
   Uint16BufferAttribute,
   Vector3,
 } from "three";
+import { garmentNormals } from "./normals.js";
 
 // Each sleeve is fitted in the upper arm's local frame. The elbow and
 // shoulder can turn independently of the thorax. The moving skin, including
@@ -443,7 +444,7 @@ export class Sleeves {
       for (const link of this.connections) seam(link);
     }
     pos.needsUpdate = true;
-    geometry.computeVertexNormals();
+    garmentNormals(geometry);
     const normal = geometry.attributes.normal;
     for (let side = 0; side < 2; side++)
       for (let j = 0; j < stride; j++) {

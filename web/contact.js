@@ -162,14 +162,21 @@ export class ArmContact {
   // The garment inherits the body skeleton and bind matrix, but may use
   // other weights at a seam. Resolve each point after its own skinning.
   skin({ skinIndex, skinWeight }, i) {
-    const coefficients = this.matrix.elements;
-    coefficients.fill(0);
-    for (let j = 4 * i; j < 4 * i + 4; j++) {
-      const weight = skinWeight.array[j];
-      if (!weight) continue;
-      const part = this.palette[skinIndex.array[j]].elements;
-      for (let k = 0; k < 16; k++) coefficients[k] += weight * part[k];
-    }
+    // Accumulate all four influences in one pass. Keep the fourth row,
+    // since the four stored weights can sum to slightly less than one.
+    const m = this.matrix.elements,
+      id = skinIndex.array,
+      w = skinWeight.array;
+    const j = i * 4;
+    const a = this.palette[id[j]].elements,
+      b = this.palette[id[j + 1]].elements,
+      c = this.palette[id[j + 2]].elements,
+      d = this.palette[id[j + 3]].elements;
+    const u = w[j],
+      v = w[j + 1],
+      s = w[j + 2],
+      t = w[j + 3];
+    for (let k = 0; k < 16; k++) m[k] = u * a[k] + v * b[k] + s * c[k] + t * d[k];
   }
   constrain(attrs, i, ease, front = false) {
     const { position } = attrs;

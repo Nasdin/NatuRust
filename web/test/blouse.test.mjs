@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { Vector3 } from "three";
 import { Athlete } from "../athlete.js";
+import { garmentNormals } from "../normals.js";
 import { Engine, points } from "../engine.js";
 import { bake, header, measure, pose, studyLink, pulseStats } from "../../tools/blouse-study.mjs";
 import { checkCloth } from "./cloth-contact.mjs";
@@ -51,6 +52,26 @@ async function rig(t, s = linked()) {
   };
   return { engine, actor, draw, seek, s };
 }
+
+test("the indexed normal pass matches Three.js on deformed clothing and reuses its buffers", async (t) => {
+  const { actor, seek } = await rig(t);
+  for (const frame of [0, 271]) {
+    seek(frame);
+    for (const mesh of surfaces(actor)) {
+      const g = mesh.geometry.clone();
+      g.computeVertexNormals();
+      const expected = g.attributes.normal.array.slice();
+      g.deleteAttribute("normal");
+      garmentNormals(g);
+      const buffer = g.attributes.normal.array;
+      assert.deepEqual(buffer, expected);
+      garmentNormals(g);
+      assert.equal(g.attributes.normal.array, buffer);
+      assert.deepEqual(buffer, expected);
+      g.dispose();
+    }
+  }
+});
 
 test("with skin and pose held fixed the NeDO fields move the actual bodice and each sleeve", async (t) => {
   const { engine, actor, seek, s } = await rig(t);
