@@ -137,7 +137,7 @@ Pause the [walk](https://nasdin.github.io/NatuRust-Nedo/?motion=walk&outfit=top&
 
 **Use your own character.** Select **ComfyUI ZIP** after recording. Unzip it, copy the two inputs to `ComfyUI/input/`, then open `motion-h3.json` and replace the sample portrait in **Load Image**. MiniMax H3 uses your recorded motion as a video reference on your own GPU. Pose and timing can vary in the generated result.
 
-[**Try the Wipe ZIP**](https://nasdin.github.io/NatuRust-Nedo/motion-example.zip) · [Mesh MP4](assets/demos/naturust-mesh.mp4) · [ComfyUI setup and prompts](comfyui/README.md)
+[**Try the Wipe ZIP**](https://nasdin.github.io/NatuRust-Nedo/motion-example.zip) · [Mesh MP4](assets/demos/naturust-mesh.mp4) · [ComfyUI setup and prompts](comfyui/README.md) · [RTX 4070 Ti test](comfyui/README.md#what-happened-in-the-wipe-test)
 
 Photo mode uses **Record view · 5 s** to capture the visible canvas, including the mesh if you select it. [Recording tips and camera comparisons](docs/recording.md)
 

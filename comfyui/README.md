@@ -14,6 +14,19 @@ Give MiniMax H3 two inputs. **Video 1** supplies the performance you recorded in
 
 The [starter ZIP](https://nasdin.github.io/NatuRust-Nedo/motion-example.zip) contains the actual five-second Wipe recording from the browser, a [table portrait](../web/media/table.png) and the same graph. Start at step 3 to try it. All generation happens in ComfyUI on your hardware. The ZIP contains no model weights, custom nodes, API keys or generated film.
 
+## What happened in the Wipe test
+
+We imported the [workflow](motion-h3.json) unchanged in ComfyUI. All 21 nodes and 24 connections loaded. A GeForce RTX 4070 Ti with 12 GB of VRAM rendered the clip in 14 minutes using the five models below, 20 steps and seed `27182818`. This is one run on one machine.
+
+| Check | Browser guide | H3 output |
+| --- | --- | --- |
+| Video | 576 × 768, 24 fps, 5 s | 576 × 768, 24 fps, 5 s |
+| Frames | 120, padded to 124 in the graph | 120 distinct frames after trimming |
+| Cloth reaches the rightmost point | 1.21 s | 1.38 s |
+| Horizontal travel of the cloth | About 30% of the frame width | About 40% of the frame width |
+
+The wiping hand followed the cloth, the other hand stayed planted and the kitchen and dress stayed consistent. We saw no grid in the 120 output frames. The reach went farther and peaked about 0.17 seconds later. For a closer match, frame the portrait at the same distance and camera angle as the guide. The pause near the end is in the source motion.
+
 ## Choose a different character
 
 Create a single portrait in your preferred image generator. For the Wipe example, try this prompt.
