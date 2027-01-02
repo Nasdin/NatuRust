@@ -297,14 +297,14 @@ pub extern "C" fn hand_cue(motion: usize, phase: f64, left: bool) -> f64 {
     }
     let swing = (TAU * phase.fract()).sin() * if left { 1. } else { -1. };
     match Preset::ALL.get(motion) {
-        Some(Preset::Satin | Preset::Wipe | Preset::PushUp) => 1.,
+        Some(Preset::Satin | Preset::Wipe | Preset::Counter | Preset::PushUp) => 1.,
         Some(Preset::Run) => -0.76 - 0.14 * swing,
         Some(Preset::Walk) => -0.18 - 0.08 * swing,
         Some(Preset::Jump) => -0.39 + 0.28 * (TAU * phase.fract()).cos(),
         Some(Preset::Bounce) => -0.26 - 0.18 * swing,
         Some(Preset::Dance) => -dance_at(phase).curl,
         Some(Preset::Lean | Preset::Turn) => -0.12 - 0.08 * swing,
-        Some(Preset::Rest) | None => 0.,
+        Some(Preset::Rest | Preset::Pulse) | None => 0.,
     }
 }
 
@@ -348,8 +348,10 @@ mod tests {
                 for i in 0..120 {
                     let w = hand_cue(motion, f64::from(i) / 120., left);
                     match preset {
-                        Preset::Satin | Preset::Wipe | Preset::PushUp => assert_eq!(w, 1.),
-                        Preset::Rest => assert_eq!(w, 0.),
+                        Preset::Satin | Preset::Wipe | Preset::Counter | Preset::PushUp => {
+                            assert_eq!(w, 1.)
+                        }
+                        Preset::Rest | Preset::Pulse => assert_eq!(w, 0.),
                         _ => assert!((-1.0..0.0).contains(&w)),
                     }
                 }

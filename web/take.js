@@ -1,17 +1,26 @@
-import { cameraState, physicalSettings, readBody } from "./stage.js";
+import { cameraState, Paths, physicalSettings, readBody } from "./stage.js";
+import { lightingAt } from "./lighting.js";
 
 // MiniMax H3 reads reference frames at 24 Hz regardless of container metadata.
 export const takeFps = 24;
 export const takeSeconds = 5;
+export const shortFrames = takeFps * takeSeconds;
+export const longFrames = 226;
+
+export function takeSize(frames) {
+  if (frames === shortFrames) return [576, 768];
+  if (frames === longFrames) return [608, 896];
+  throw new RangeError("Unsupported take length");
+}
 
 // A display can miss many frames while a tab remains visible. Advance the
 // real solver through the gap, sampling intermediate poses for the encoder.
 // Only the last pose needs a display render. Outside a recording keep the
 // normal 250 ms limit on catch-up work.
-export function advanceDisplay(previous, now, step, capture) {
+export function advanceDisplay(previous, now, step, capture, limit = takeSeconds) {
   const elapsed = Math.max(0, (now - previous) / 1000);
   if (!capture) return step(Math.min(0.25, elapsed));
-  const seconds = Math.min(takeSeconds, elapsed);
+  const seconds = Math.min(limit, elapsed);
   const parts = Math.max(1, Math.ceil(seconds * takeFps));
   const dt = seconds / parts;
   for (let i = 1; i < parts; i++) {
@@ -59,7 +68,10 @@ function replayGlass(a, b, moved, blend, numbers, offset) {
 // Record the evaluated simulation, never a webcam or a screen. Store up to
 // 60 model samples/s and resample at the video codec's exact timestamps.
 export class Take {
-  constructor(start, settings) {
+  constructor(start, settings, frameCount = shortFrames) {
+    [this.width, this.height] = takeSize(frameCount);
+    this.frameCount = frameCount;
+    this.duration = frameCount / takeFps;
     this.start = start;
     this.initial = physicalSettings(settings);
     this.frames = [];
@@ -69,7 +81,7 @@ export class Take {
     const t = Math.max(0, (now - this.start) / 1000);
     const { engine } = viewer;
     const last = this.frames.at(-1);
-    if (!last || t >= takeSeconds || t - last.t >= 1 / 60 - 0.0008) {
+    if (!last || t >= this.duration || t - last.t >= 1 / 60 - 0.0008) {
       this.glassOffset ??= engine.wasm.glass_offset;
       this.frames.push({
         t: last ? t : 0,
@@ -84,7 +96,7 @@ export class Take {
         moved: engine.moved.map((side) => side.slice()),
       });
     }
-    return Math.max(0, takeSeconds - t);
+    return Math.max(0, this.duration - t);
   }
 
   at(t) {
@@ -140,6 +152,8 @@ export class Take {
         turns:
           a.contact.turns && b.contact.turns ? numbers(a.contact.turns, b.contact.turns) : undefined,
         glass: replayGlass(a, b, moved, blend, numbers, this.glassOffset),
+        swing:
+          a.contact.swing && b.contact.swing ? numbers(a.contact.swing, b.contact.swing) : undefined,
         response:
           a.contact.response && b.contact.response
             ? numbers(a.contact.response, b.contact.response)
@@ -152,4 +166,34 @@ export class Take {
       moved,
     };
   }
+}
+
+// Reproduce one whole performance from the initial pose, even if the live
+// player is paused or partway through a stroke. Touch and moving cameras
+// use the live recorder instead. Never rewind the user's solver.
+export function counterTake(view, state) {
+  const settings = { ...state, speed: 1 };
+  const engine = view.engine.fork();
+  engine.configure(settings);
+  const api = engine.wasm,
+    paths = new Paths(api);
+  const { motion } = settings;
+  const pre = api.warmup(motion),
+    count = api.clip_len(motion);
+  const stride = count / longFrames;
+  if (
+    motion !== 12 ||
+    !Number.isInteger(stride) ||
+    Math.abs(stride * api.interval(motion) * takeFps - 1) > 1e-8
+  )
+    throw new RangeError("Choose Counter to export a complete cycle.");
+  const take = new Take(0, settings, longFrames);
+  const viewer = { ...cameraState(view), scale: 1, engine };
+  for (let i = 0; i < pre + count; ++i) {
+    engine.advance(motion, i);
+    if (i < pre || (i - pre) % stride) continue;
+    const t = (i - pre) / stride / takeFps;
+    take.capture(1000 * t, lightingAt(settings, t), viewer, paths.at(motion, i + 1, t));
+  }
+  return take;
 }

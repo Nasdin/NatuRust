@@ -75,6 +75,9 @@ export class BodyMotion {
     // Reserve scratch before the host hands us any WASM-backed views.
     api.motion_buffer(640);
     this.ptr = api.refine_buffer();
+    this.sleevePtr = api.sleeve_buffer();
+    this.profilePtr = api.sleeve_profile();
+    this.swing = new Float64Array(6);
     this.panel = new Float64Array(315);
   }
   cycle(motion, arms) {
@@ -136,11 +139,13 @@ export class BodyMotion {
     const field = new Float64Array(api.memory.buffer, address, count * stride).slice();
     // Only retain the latest arm spread for each motion. A slider drag
     // must not cache a separate whole-body cycle for every degree.
-    this.fields.set(motion, { arms, field });
+    const swingAddress = api.sleeve_motion();
+    const swing = new Float64Array(api.memory.buffer, swingAddress, count * 6).slice();
+    this.fields.set(motion, { arms, field, swing });
     return field;
   }
 
-  sample({ motion, follow, softness = 1.5, arms = 24 }, phase, response) {
+  sample({ motion, follow, softness = 1.5, arms = 24 }, phase, response, liveSwing) {
     const key = follow ? motion : 3;
     const cached = this.fields.get(key);
     const field = cached?.arms === arms ? cached.field : this.cycle(key, arms);
@@ -150,6 +155,9 @@ export class BodyMotion {
     const a = Math.floor(p) % n,
       b = (a + 1) % n;
     const gain = Math.sqrt(softness / 1.5);
+    const { swing } = this.fields.get(key);
+    for (let k = 0; k < 6; k++)
+      this.swing[k] = (1 - f) * swing[a * 6 + k] + f * swing[b * 6 + k] + (liveSwing?.[k] ?? 0);
     for (let i = 0; i < stride; i++) {
       this.row[i] =
         gain * ((1 - f) * field[a * stride + i] + f * field[b * stride + i] + (response?.[i] ?? 0));
@@ -157,8 +165,8 @@ export class BodyMotion {
     return this.row;
   }
 
-  refine(settings, phase, moved, panel, response) {
-    const row = this.sample(settings, phase, response);
+  refine(settings, phase, moved, panel, response, liveSwing) {
+    const row = this.sample(settings, phase, response, liveSwing);
     if (settings.nedo === false) {
       this.work = 0;
       return { row, moved, panel };
@@ -187,6 +195,29 @@ export class BodyMotion {
     row.set(x.subarray(0, stride));
     if (sheet) for (let k = 0; k < panel.length; k++) this.panel[k] = 1000 * x[stride + 114 + k];
     return { row, moved: this.control, panel: sheet ? this.panel : panel };
+  }
+
+  sleeves({ arms, profile }, { nedo, iterations = 5, slack = 1 }) {
+    const { api, sleevePtr } = this;
+    const out = new Float64Array(api.memory.buffer, sleevePtr, 2 * 5 * 8 * 3);
+    new Float64Array(api.memory.buffer, this.profilePtr, profile.length).set(profile);
+    // Express the relative motion of each arm and its shoulder in the
+    // material frame. The camera is deliberately absent from this mapping.
+    const drive = new Vector3(),
+      joint = new Vector3();
+    for (const [i, arm] of arms.entries()) {
+      drive
+        .fromArray(this.swing, i * 3)
+        .addScaledVector(joint.fromArray(this.row, (2 + i) * 3), 0.55)
+        .addScaledVector(joint.fromArray(this.row, i * 3), -0.35)
+        .multiplyScalar(slack);
+      out[3 * i] = drive.dot(arm.right);
+      out[3 * i + 1] = drive.dot(arm.axis);
+      out[3 * i + 2] = drive.dot(arm.front);
+    }
+    this.sleeveWork = api.sleeve_solve(nedo === false || !slack ? 0 : iterations);
+    if (!Number.isFinite(this.sleeveWork)) throw new Error("Invalid sleeve prediction.");
+    return out;
   }
 
   apply(positions, row) {

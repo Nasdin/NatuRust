@@ -689,9 +689,6 @@ legend {
   padding: 0;
   grid-template-columns: repeat(12, minmax(0, 1fr));
 }
-.motion-choices button:nth-child(-n + 3) {
-  grid-column: span 4;
-}
 .motion-choices button {
   grid-column: span 3;
   gap: 4px;
@@ -699,6 +696,9 @@ legend {
   border: 1px solid #30353c;
   border-radius: 9px;
   background: #1b1f25;
+}
+.motion-choices button[data-motion="12"] {
+  grid-column: 1 / -1;
 }
 .motion-choices svg {
   width: 18px;
@@ -1433,6 +1433,18 @@ dialog p {
 .record-actions {
   margin-top: auto;
   gap: 9px;
+}
+.take-mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.take-mode select {
+  min-width: 0;
+  max-width: 72%;
+  font-size: 13px;
 }
 .record-actions .secondary,
 .record-actions button {

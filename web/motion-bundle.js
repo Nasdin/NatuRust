@@ -2,25 +2,47 @@
 // visitor, project paths or credentials are needed to run this workflow.
 import { strToU8, zipSync } from "fflate";
 import workflow from "../comfyui/motion-h3.json" with { type: "json" };
+import extended from "../comfyui/counter-h3.json" with { type: "json" };
+import extendedApi from "../comfyui/counter-h3.api.json" with { type: "json" };
 import { asset } from "./assets.js";
 import { tableMotion } from "./path.js";
+import { longFrames, shortFrames, takeSize } from "./take.js";
 
-export function packTake(video, portrait, filename, sample) {
-  const graph = structuredClone(workflow);
+export function packTake(video, portrait, filename, sample, frames = shortFrames) {
+  const [width, height] = takeSize(frames);
+  const long = frames === longFrames;
+  const graph = structuredClone(long ? extended : workflow);
   const node = (type) => graph.nodes.find((n) => n.type === type);
+  const reference = "MiniMaxH3ReferenceToVideo";
+  if (long && sample !== "counter") {
+    node(reference).widgets_values[0] = workflow.nodes.find(
+      (n) => n.type === reference,
+    ).widgets_values[0];
+  }
   node("LoadVideo").widgets_values[0] = filename;
   const picture = "naturust-" + sample + ".png";
   node("LoadImage").widgets_values[0] = picture;
-  const models = graph.nodes
-    .flatMap((n) => n.properties.models ?? [])
+  const apiFiles = {};
+  if (long) {
+    const api = structuredClone(extendedApi);
+    for (const type of ["LoadVideo", "LoadImage", reference]) {
+      const { id, widgets_values } = node(type);
+      const field = type === reference ? "prompt" : type === "LoadVideo" ? "file" : "image";
+      api[id].inputs[field] = widgets_values[0];
+    }
+    apiFiles["api/motion-h3.api.json"] = strToU8(JSON.stringify(api, null, 2));
+  }
+  const weights = graph.nodes.flatMap((n) => n.properties.models ?? []);
+  const models = weights
     .map((m) => "  models/" + m.directory + "/" + m.name + "\n  " + m.url)
     .join("\n");
   const instructions = `NatuRust – NeDO | Motion Lab → ComfyUI
 
 1. Copy the two files in input/ into ComfyUI/input/.
-2. Update ComfyUI and put the five files listed below in ComfyUI/models/.
+2. Update ComfyUI and put the ${weights.length} files listed below in ComfyUI/models/.
 3. Refresh ComfyUI. Drag motion-h3.json onto the canvas.
-4. Check the inputs. Video 1 is ${filename}, your 5 s motion reference.
+4. Check the inputs. Video 1 is ${filename}.
+   It has ${frames} frames at 24 fps, ${width} x ${height}.
    Picture 1 is a sample portrait of a fictional adult. Replace it in
    Load Image with your own fictional adult character in opaque clothing.
 5. Edit the prompt as needed and select Run. Look in output/NatuRust/.
@@ -28,9 +50,11 @@ export function packTake(video, portrait, filename, sample) {
 This workflow uses MiniMax H3 on your hardware. It contains no weights
 or keys. The video model interprets the pose, timing and camera movement.
 If it copies the grid, record the same movement in Solid mode.
-The graph adds four hold frames for H3 and trims the result to 5 s.
+${long ? "All 226 frames go straight to H3. No hold or trim is needed.\nThe API graph in api/ is optional. Use the top-level JSON in the editor.\nThe first pass also saves a video latent in output/NatuRust/latents/." : "The graph adds four hold frames for H3 and trims the result to 5 s."}
 The filename identifies AI-generated output. Disclose this when sharing.
-Review model terms before use. The portrait was created with OpenAI ImageGen.
+Check the MiniMax H3 license before use. Section V.4 also restricts where
+outputs may be displayed. https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
+The portrait was created with OpenAI ImageGen.
 
 Setup and licenses
 https://github.com/Nasdin/NatuRust-Nedo/blob/main/comfyui/README.md
@@ -41,6 +65,7 @@ ${models}
     {
       "README.txt": strToU8(instructions),
       "motion-h3.json": strToU8(JSON.stringify(graph, null, 2)),
+      ...apiFiles,
       ["input/" + filename]: video,
       ["input/" + picture]: portrait,
     },
@@ -49,9 +74,9 @@ ${models}
   return new Blob([bytes], { type: "application/zip" });
 }
 
-export async function motionBundle(blob, kind, motion, signal) {
+export async function motionBundle(blob, kind, motion, signal, frames = shortFrames) {
   signal.throwIfAborted();
-  const sample = tableMotion(motion) ? "table" : "jersey";
+  const sample = motion === 12 ? "counter" : tableMotion(motion) ? "table" : "jersey";
   const response = await fetch(asset("./" + sample + ".png"), { signal });
   if (!response.ok || !response.headers.get("content-type")?.startsWith("image/png"))
     throw new Error("Sample portrait unavailable");
@@ -59,5 +84,5 @@ export async function motionBundle(blob, kind, motion, signal) {
   const video = new Uint8Array(await blob.arrayBuffer());
   signal.throwIfAborted();
   const ext = blob.type === "video/mp4" ? "mp4" : "webm";
-  return packTake(video, portrait, "naturust-" + kind + "-" + Date.now() + "." + ext, sample);
+  return packTake(video, portrait, "naturust-" + kind + "-" + Date.now() + "." + ext, sample, frames);
 }

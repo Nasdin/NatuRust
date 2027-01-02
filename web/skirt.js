@@ -42,6 +42,7 @@ export class Skirt extends Mesh {
     const geo = new BufferGeometry();
     const grid = { value: 0 };
     super(geo, weave(tint, grid, "dress"));
+    this.material.name = "satin";
     this.grid = grid;
     this.frustumCulled = false;
     this.body = body;
@@ -63,8 +64,14 @@ export class Skirt extends Mesh {
     geo.setIndex(index);
   }
 
-  update(garment, bend, panel, exercise = false, pane) {
-    this.material.color.copy(garment.material.color);
+  update(garment, bend, panel, exercise = false, pane, twill) {
+    const fabric = twill ? "twill" : "satin";
+    if (this.material.name !== fabric) {
+      this.material.dispose();
+      this.material = weave(garment.material.color, this.grid, twill ? "corset" : "dress");
+      this.material.name = fabric;
+    }
+    this.material.color.copy(twill ?? garment.material.color);
     const inverse = new Matrix4().copy(this.parent.matrixWorld).invert();
     const p = new Vector3();
     const local = (mesh, i) => {

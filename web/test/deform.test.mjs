@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { Vector3 } from "three";
 import { Engine } from "../engine.js";
 import { Athlete } from "../athlete.js";
-import { labSettings } from "../lab-settings.js";
+import { labSettings, motionNames } from "../lab-settings.js";
 import { focusDistance } from "../optics.js";
 import { Paths, Lenses, place, cameraState } from "../stage.js";
 import { palmDown, platform } from "../exercise.js";
@@ -90,7 +90,7 @@ test("all motion presets share the same mesh, skeleton, body fit and material co
   assert.ok(actor.body.weights.every((v) => v.length > 0));
   draw(0, 17);
   assert.deepEqual(pos, jog);
-  for (let motion = 1; motion <= 10; motion++) render(motion);
+  for (let motion = 1; motion < motionNames.length; motion++) render(motion);
   engine.wasm.memory.grow(1);
   render(0);
   assert.deepEqual(pos, jog);
@@ -151,7 +151,7 @@ test("manual spread drives the arm patches and the fibres stay on the same face 
   assert.ok(hair.matrixWorld.equals(fringe.matrixWorld));
 });
 
-test("the face camera keeps the posed skull in shot and matches the recorded camera on all 11 motions", async (t) => {
+test("the face camera keeps the posed skull in shot and matches the recorded camera on every motion", async (t) => {
   const { actor, engine, draw, settings } = await rig(t);
   const paths = new Paths(engine.wasm),
     lenses = new Lenses();
@@ -208,7 +208,7 @@ test("the face camera keeps the posed skull in shot and matches the recorded cam
     if (!view.panY) assert.ok(top > 0.41 && top < 0.976, `Hairline reached ${top} on ${motion}/${n}`);
     return { scale, cam: cam.position.clone(), offset };
   };
-  for (let i = 0; i < 11; i++) {
+  for (let i = 0; i < motionNames.length; i++) {
     const n = Math.floor(engine.wasm.clip_len(i) * 0.37);
     const live = shoot(i, n, viewer, 850, 430);
     const guide = shoot(i, n, cameraState({ ...viewer, scale: live.scale }), 576, 768);
@@ -325,7 +325,7 @@ test("the posed soles and fingertip pads meet their moving support surfaces", as
     }
     return y;
   };
-  for (let motion = 0; motion < 11; motion++) {
+  for (let motion = 0; motion < motionNames.length; motion++) {
     const n = engine.wasm.clip_len(motion),
       every = process.env.NATURUST_SWEEP || motion === 2 ? 1 : Math.ceil(n / 10);
     const state = { ...settings, frame: "full", motion };
@@ -372,7 +372,7 @@ test("the posed soles and fingertip pads meet their moving support surfaces", as
         assert.ok(residual < (motion === 9 ? 1.6 : 0.6), `Sole gap ${residual} mm at ${motion}/${k}`);
       }
       count++;
-      if (![6, 9, 10].includes(motion)) continue;
+      if (![6, 9, 10, 12].includes(motion)) continue;
       const cloth = ground.table.cloth.matrixWorld.clone().invert();
       for (const [j, ids] of pads.entries()) {
         const wiping = j < 5 && motion !== 9;
@@ -454,7 +454,7 @@ test("Rust checks contact at the displayed shoulders, elbows and wrists across t
   );
   let worst = 0,
     samples = 0;
-  assert.ok(Number.isNaN(api.arm_joint(11, 0, 1, 2, 0)));
+  assert.ok(Number.isNaN(api.arm_joint(motionNames.length, 0, 1, 2, 0)));
   assert.ok(Number.isNaN(api.arm_joint(0, 111, 1, 2, 0)));
   assert.equal(api.arm_pose(NaN, true), 0);
   for (const [arms, follow] of [
@@ -463,7 +463,7 @@ test("Rust checks contact at the displayed shoulders, elbows and wrists across t
     [131, false],
   ]) {
     engine.armPose({ arms, follow });
-    for (let motion = 0; motion < 11; motion++) {
+    for (let motion = 0; motion < motionNames.length; motion++) {
       const count = api.clip_len(motion);
       for (let n = 0; n < count; n += arms === 24 ? 1 : Math.ceil(count / 7)) {
         const { path, phase } = paths.at(motion, n + 1);
@@ -651,7 +651,8 @@ test("all other motions conserve swept volume on the same dense mesh, including 
   const api = engine.wasm;
   let peak = 0,
     count = 0;
-  for (let motion = 0; motion < 10; motion++) {
+  for (const motion of motionNames.keys()) {
+    if (motionNames[motion] === "satin") continue;
     api.reset();
     const n = api.clip_len(motion),
       warm = api.warmup(motion);

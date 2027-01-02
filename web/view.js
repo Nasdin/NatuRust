@@ -2,7 +2,7 @@ import { Quaternion, Scene, Vector3, WebGLRenderer } from "three";
 import { Mannequin, positionAt } from "./mannequin.js";
 import { study } from "./pattern.js";
 import { points } from "./engine.js";
-import { Lenses, Paths, place, readBody } from "./stage.js";
+import { Lenses, Paths, homePitch, place, readBody } from "./stage.js";
 import { platform } from "./exercise.js";
 import { attachHands } from "./hands.js";
 
@@ -145,7 +145,7 @@ export class Viewer {
   home() {
     this.cancelHands?.();
     this.yaw = 0;
-    this.pitch = 0.026;
+    this.pitch = homePitch;
     this.zoom = 1;
     this.panX = this.panY = 0;
     this.hits = [];

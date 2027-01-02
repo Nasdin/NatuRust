@@ -57,6 +57,11 @@ fn controls(preset: Preset, t: f64) -> [f64; 5] {
     let breath = 0.5 - 0.5 * (TAU * t / (4.1 - 1.82 * effort)).cos();
     let down = match preset {
         Preset::Wipe => 1.,
+        Preset::Counter => {
+            0.75 * smooth(
+                (naturust_film::counter_head((120. * t).round() as usize)[0] + 0.04) / 0.27,
+            )
+        }
         Preset::PushUp => 0.55,
         Preset::Lean => 0.29 * (1. - (TAU * t / 5.).cos()),
         _ => 0.064 + 0.066 * breath,
@@ -100,7 +105,7 @@ mod tests {
         }
         assert!(controls(Preset::Run, 1.27)[0] > 0.99);
         assert!(controls(Preset::Run, 1.27 + 2. / 3.)[0] < 0.1);
-        assert!(face_cue(11, 1., 0).is_nan());
+        assert!(face_cue(Preset::ALL.len(), 1., 0).is_nan());
         assert!(face_cue(0, f64::INFINITY, 0).is_nan());
         assert!(face_cue(1, 0., 5).is_nan());
     }

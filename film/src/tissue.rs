@@ -291,7 +291,13 @@ mod tests {
                 for (i, &(drive, arm)) in clip.samples.iter().enumerate() {
                     let mut frame = from_fn(|s| pair[s].step(clip.dt, drive, arm).unwrap());
                     let raw = frame;
-                    tissue.apply(clip.dt, drive, &clip.reach(i).unwrap(), &pair, &mut frame);
+                    tissue.apply(
+                        clip.dt,
+                        clip.tissue_drive(drive, drive),
+                        &clip.reach(i).unwrap(),
+                        &pair,
+                        &mut frame,
+                    );
                     for (side, values) in frame.iter().enumerate() {
                         let rest = &pair[side].rest().0;
                         let height = (rest[0][1] - rest[14][1]).abs();

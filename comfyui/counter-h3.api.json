@@ -1,0 +1,298 @@
+{
+  "1": {
+    "_meta": {
+      "title": "01 · Adult portrait · Picture 1"
+    },
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "naturust-counter.png"
+    }
+  },
+  "2": {
+    "_meta": {
+      "title": "02 · Motion Lab · Video 1"
+    },
+    "class_type": "LoadVideo",
+    "inputs": {
+      "file": "naturust-counter.mp4",
+      "video-preview": ""
+    }
+  },
+  "3": {
+    "_meta": {
+      "title": "226 images · use full clip"
+    },
+    "class_type": "GetVideoComponents",
+    "inputs": {
+      "video": [
+        "2",
+        0
+      ]
+    }
+  },
+  "4": {
+    "_meta": {
+      "title": "Qwen3-VL · MiniMax H3"
+    },
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "device": "default",
+      "type": "minimax"
+    }
+  },
+  "5": {
+    "_meta": {
+      "title": "H3 · Video VAE"
+    },
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "minimax_h3_video_vae_int8_convrot.safetensors"
+    }
+  },
+  "6": {
+    "_meta": {
+      "title": "H3 · Audio VAE"
+    },
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "minimax_h3_audio_vae_fp32.safetensors"
+    }
+  },
+  "7": {
+    "_meta": {
+      "title": "03 · Motion and appearance"
+    },
+    "class_type": "MiniMaxH3ReferenceToVideo",
+    "inputs": {
+      "audio_vae": [
+        "6",
+        0
+      ],
+      "clip": [
+        "4",
+        0
+      ],
+      "height": 896,
+      "length": 226,
+      "prompt": "Use <Video 1> for the movement and timing. Replace the animated figure and setting with the fictional adult woman and sunlit kitchen from <Picture 1>. In a single uninterrupted shot the adult woman leans over the counter, slowly wipes the surface three times with her right hand on the folded striped cloth on the left of the image and braces her left palm on the stone at the right. Follow the exact side-to-side reversals, weight shifts and elbow bends in the guide. She watches the cloth, briefly glances up halfway through, then continues wiping. Keep her face, dark bun, pearl earrings, opaque powder-blue rib-knit cardigan over a matching camisole and navy skirt consistent. Her clothing stays fully fastened. Fine vertical ribs stretch, wrinkle and relax naturally with her breathing and inertia. Soft matte skin, natural daylight from the left, realistic contact shadows. Fixed camera, real time, both hands visible. No cuts, titles or graphics.",
+      "ref_image_size": "match",
+      "ref_images.ref_image_0": [
+        "1",
+        0
+      ],
+      "ref_videos.ref_video_0": [
+        "3",
+        0
+      ],
+      "vae": [
+        "5",
+        0
+      ],
+      "width": 608
+    }
+  },
+  "8": {
+    "_meta": {
+      "title": "H3 · Reference to video"
+    },
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "minimax_h3_ref2va_pruned_w6a8.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "9": {
+    "_meta": {
+      "title": "Character Swap v1.5 · 0.80"
+    },
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "h3_character_swap_v1.5.safetensors",
+      "model": [
+        "8",
+        0
+      ],
+      "strength_model": 0.8
+    }
+  },
+  "28": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "model": [
+        "9",
+        0
+      ],
+      "lora_name": "Motion_Repair_V2.safetensors",
+      "strength_model": 0.45
+    },
+    "_meta": {
+      "title": "Motion Repair V2 · 0.45"
+    }
+  },
+  "20": {
+    "_meta": {
+      "title": "H3 Ref2V Turbo · 1.00"
+    },
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors",
+      "model": [
+        "28",
+        0
+      ],
+      "strength_model": 1.0
+    }
+  },
+  "10": {
+    "_meta": {
+      "title": "Conditioning"
+    },
+    "class_type": "BasicGuider",
+    "inputs": {
+      "conditioning": [
+        "7",
+        0
+      ],
+      "model": [
+        "20",
+        0
+      ]
+    }
+  },
+  "11": {
+    "_meta": {
+      "title": "Four steps · full denoise"
+    },
+    "class_type": "BasicScheduler",
+    "inputs": {
+      "denoise": 1,
+      "model": [
+        "20",
+        0
+      ],
+      "scheduler": "simple",
+      "steps": 4
+    }
+  },
+  "12": {
+    "_meta": {
+      "title": "Multistep sampler"
+    },
+    "class_type": "KSamplerSelect",
+    "inputs": {
+      "sampler_name": "res_multistep"
+    }
+  },
+  "13": {
+    "_meta": {
+      "title": "Fixed seed"
+    },
+    "class_type": "RandomNoise",
+    "inputs": {
+      "noise_seed": 27182818
+    }
+  },
+  "14": {
+    "_meta": {
+      "title": "04 · Motion synthesis"
+    },
+    "class_type": "SamplerCustomAdvanced",
+    "inputs": {
+      "guider": [
+        "10",
+        0
+      ],
+      "latent_image": [
+        "7",
+        1
+      ],
+      "noise": [
+        "13",
+        0
+      ],
+      "sampler": [
+        "12",
+        0
+      ],
+      "sigmas": [
+        "11",
+        0
+      ]
+    }
+  },
+  "23": {
+    "class_type": "LTXVSeparateAVLatent",
+    "inputs": {
+      "av_latent": [
+        "14",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "H3 video only"
+    }
+  },
+  "24": {
+    "class_type": "SaveLatent",
+    "inputs": {
+      "samples": [
+        "23",
+        0
+      ],
+      "filename_prefix": "NatuRust/latents/AI-generated-H3-video"
+    },
+    "_meta": {
+      "title": "Private video latent"
+    }
+  },
+  "15": {
+    "_meta": {
+      "title": "Decode all 226 frames"
+    },
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "24",
+        0
+      ],
+      "vae": [
+        "5",
+        0
+      ]
+    }
+  },
+  "21": {
+    "_meta": {
+      "title": "24 fps · silent video"
+    },
+    "class_type": "CreateVideo",
+    "inputs": {
+      "bit_depth": 8,
+      "chroma_subsampling": "auto",
+      "codec": "none",
+      "color_space": "sRGB",
+      "fps": 24,
+      "images": [
+        "15",
+        0
+      ]
+    }
+  },
+  "22": {
+    "_meta": {
+      "title": "05 · Private AI-generated MP4"
+    },
+    "class_type": "SaveVideo",
+    "inputs": {
+      "codec": "auto",
+      "filename_prefix": "NatuRust/AI-generated-counter-226",
+      "format": "mp4",
+      "format.codec": "auto",
+      "video": [
+        "21",
+        0
+      ]
+    }
+  }
+}

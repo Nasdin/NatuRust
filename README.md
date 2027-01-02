@@ -19,12 +19,27 @@
 Move the 3D avatar or fit the mesh to a single photo. The Rust solver runs in your browser. Your photos and recordings stay on your device.
 
 <p align="center">
-  <a href="https://nasdin.github.io/NatuRust-Nedo/motions.mp4">Watch all 11 motions</a> ·
+  <a href="https://nasdin.github.io/NatuRust-Nedo/motions.mp4">Watch the 11-motion reel</a> ·
+  <a href="#see-how-fabric-moves">Cloth study</a> ·
   <a href="#record-a-clip">Record a clip</a> ·
   <a href="comfyui/README.md">ComfyUI export</a> ·
   <a href="#check-the-motion-against-the-source">Physics</a> ·
   <a href="#try-the-native-port">Rust</a>
 </p>
+
+## See how fabric moves
+
+<p align="center">
+  <a href="https://nasdin.github.io/NatuRust-Nedo/layered-cloth.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/layered-cloth-still.webp"><img src="assets/demos/layered-cloth.webp" width="79%" alt="A rotating view of a gathered blouse with moving puff sleeves, straps and a laced corset"></picture></a>
+  <br>
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?outfit=blouse&amp;motion=pulse&amp;view=solid&amp;light=window&amp;lightDirection=-50&amp;elevation=32&amp;volume=859.93&amp;softness=1&amp;damping=0.6&amp;support=none&amp;tab=fit#lab"><strong>Open the same fit</strong></a> ·
+  <a href="https://nasdin.github.io/NatuRust-Nedo/layered-cloth.mp4">Watch the 15 s turntable</a> ·
+  <a href="assets/demos/layered-cloth.csv">360 frames of data</a>
+</p>
+
+**Follow the top of the laces.** During a 2 Hz bounce, the blouse travels **35.6 mm** vertically and the corset seam travels **4.8 mm**, both relative to the chest. Switch to the clay pass at [0:06](https://nasdin.github.io/NatuRust-Nedo/layered-cloth.mp4#t=6) to see the shape of the folds without the weave.
+
+The [layered clothing study](docs/clothing.md) follows [symplect3d’s experiment](https://github.com/tuzuminami/symplect3d/blob/main/prompts/dressed-softbody-tips.ja.md) with our Rust solver and avatar. After the [web build](#build-the-static-site), run `node tools/measure-blouse.mjs --check --summary` to reproduce the simulated motion and check the sampled triangles.
 
 ## Try it in 30 seconds
 
@@ -105,13 +120,15 @@ The browser finds the shoulders, estimates the torso angle and fits a curved mes
 
 Your photo stays in the tab. The first fit downloads about 17 MB of detector files. If your browser can't open a large HEIC, use a JPEG or a HEIC up to 13 MP. You set the size and softness. A single photo cannot establish cup size or tissue properties. [How the fit works](docs/deformation.md#fitting-one-photo) · [Download the sample MP4](assets/photo-take.mp4)
 
-## One avatar, 11 motions
+## One avatar, 13 motions
+
+Try [**Pulse**](https://nasdin.github.io/NatuRust-Nedo/?outfit=blouse&motion=pulse&view=solid&light=window&lightDirection=-50&elevation=32&volume=859.93&softness=1&damping=0.6&support=none&tab=fit#lab) to isolate the fabric response, then [**Counter**](https://nasdin.github.io/NatuRust-Nedo/?motion=counter&outfit=blouse&view=solid&light=window#lab) for a three-stroke reach. The earlier reel covers the other 11 motions.
 
 [**55-second reel**](https://nasdin.github.io/NatuRust-Nedo/motions.mp4) · [Captions](assets/motions.vtt) · [Camera setup](docs/recording.md#compare-two-cameras)
 
 Try [**Dance**](https://nasdin.github.io/NatuRust-Nedo/?motion=dance&view=solid#lab) or [watch the 14-second loop](https://nasdin.github.io/NatuRust-Nedo/dance-loop.mp4). Two peace signs lead into a full turn, then the hips and shoulders swing in opposite directions. Switch to [Full body](https://nasdin.github.io/NatuRust-Nedo/?motion=dance&view=solid&frame=full#lab) to see the pivot. Dance shares Satin’s **750 mL per side** default and keeps your fit when you switch motions.
 
-Switch between [Satin](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&view=solid#lab) and [Wipe](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&view=solid#lab) in Close-up. Both start at the same table with the same lens, fitted body and shoulder rig. Watch how a wider reach changes the folds. Your fit, outfit and fabric settings stay with you across all 11 motions.
+Switch between [Satin](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&view=solid#lab) and [Wipe](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&view=solid#lab) in Close-up. Both start at the same table with the same lens, fitted body and shoulder rig. Watch how a wider reach changes the folds. Your fit, outfit and fabric settings stay with you across all 13 motions.
 
 Follow the towel in [Table view](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&outfit=top&frame=table&view=solid&fabric=lagoon&orbit=-6#lab), catch both feet off the ground in [Run](https://nasdin.github.io/NatuRust-Nedo/?motion=run&outfit=sports&frame=full&view=solid&fabric=ruby&orbit=57#lab), then [run in satin](https://nasdin.github.io/NatuRust-Nedo/?motion=run&outfit=dress&view=split#lab) to see the hem swing over the knees.
 
@@ -133,11 +150,17 @@ Pause the [walk](https://nasdin.github.io/NatuRust-Nedo/?motion=walk&outfit=top&
 
 ## Record a clip
 
-1. Open [Wipe in Mesh view](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&view=mesh&frame=table&outfit=top&fabric=lagoon#lab) and choose your camera.
-2. If paused, press **Play**. Select **Record mesh · 5 s**. Keep the tab visible while you move the camera, drag the avatar or press the glass.
-3. Save the **MP4** or **WebM**. The 3D clip is 576 × 768 at 24 fps, with no controls. Choose **Solid** to record a shaded avatar. Split exports the solid side.
+**For a complete take**, open [Counter](https://nasdin.github.io/NatuRust-Nedo/?motion=counter&outfit=blouse&view=solid&light=window#lab) and choose **Full cycle · 9.4 s → Export avatar · 9.4 s**. Motion Lab renders 226 frames at 608 × 896, even when paused. The camera stays where you put it. For a wireframe guide use **Mesh**.
 
-**Use your own character.** Select **ComfyUI ZIP** after recording. Unzip it, copy the two inputs to `ComfyUI/input/`, then open `motion-h3.json` and replace the sample portrait in **Load Image**. MiniMax H3 uses your recorded motion as a video reference on your own GPU. Pose and timing can vary in the generated result.
+[**Download the Counter ZIP**](https://nasdin.github.io/NatuRust-Nedo/counter-example.zip) · [Watch the guide](assets/demos/counter-guide.mp4) · [Portrait](web/media/counter.png) · [MiniMax H3 graphs, settings and results](comfyui/counter.md)
+
+**For a live recording**, try the following.
+
+1. Open [Wipe in Mesh view](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&view=mesh&frame=table&outfit=top&fabric=lagoon#lab) and choose your camera.
+2. If paused, press **Play**. Select **Live · 5 s → Record mesh · 5 s**. Keep the tab visible while you move the camera, drag the avatar or press the glass.
+3. Save the **MP4** or **WebM**. A five-second take is 576 × 768. **Live · 9.4 s** records at 608 × 896. Both run at 24 fps and omit the controls. Choose **Solid** to record a shaded avatar. Split exports the solid side.
+
+**Use your own character.** Select **ComfyUI ZIP** after recording. Unzip it, copy the two inputs to `ComfyUI/input/`, then open `motion-h3.json` and replace the sample portrait in **Load Image**. MiniMax H3 uses your recorded motion as a video reference on your own GPU. On our RTX 4070 Ti the 226-frame take rendered in 11 min 39 s. The rightmost towel positions were within 0.21 s of the guide. Poses and timing can vary. Check [MiniMax’s territorial restrictions on outputs](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) before use or sharing.
 
 [**Try the Wipe ZIP**](https://nasdin.github.io/NatuRust-Nedo/motion-example.zip) · [Mesh MP4](assets/demos/naturust-mesh.mp4) · [ComfyUI setup and prompts](comfyui/README.md) · [RTX 4070 Ti test](comfyui/README.md#what-happened-in-the-wipe-test)
 
@@ -145,7 +168,7 @@ Photo mode uses **Record view · 5 s** to capture the visible canvas, including 
 
 ## Check the motion against the source
 
-[NatuPy](https://github.com/mino-minomushi/NatuPy) predicts movement at 19 points per side from chest motion. NatuRust brings that solver to the command line and WebAssembly. The 3D rig runs the trained [NeDO](https://github.com/zhojyu/nedo) optimizer on [14 body controls, 38 chest landmarks and 105 fabric nodes](docs/deformation.md#what-comes-from-nedo). The rig and contact model are specific to this project.
+[NatuPy](https://github.com/mino-minomushi/NatuPy) predicts movement at 19 points per side from chest motion. NatuRust brings that solver to the command line and WebAssembly. The 3D rig runs the trained [NeDO](https://github.com/zhojyu/nedo) optimizer on [14 body controls, 38 chest landmarks and 105 fabric nodes](docs/deformation.md#what-comes-from-nedo). The blouse adds [two 40-node sleeve grids](docs/clothing.md#how-the-layers-work). The rig and contact model are specific to this project.
 
 **Does the port match Python?** Rust and NatuPy produced 216 byte-identical CSVs across 42,048 frames. Both native Rust and WebAssembly matched 16,416 reference coordinates within 0.000001 mm.
 

@@ -21,7 +21,7 @@ const linked =
   "?tab=light&light=sunset&lightDirection=-57&elevation=13&scatter=.81&detail=1.198&exposure=-.27&lens=0&sweep=1";
 
 test("every outfit starts in Sunset, with explicit lights preserved in recordings", () => {
-  for (const outfit of ["dress", "sports", "bikini", "bra", "top", "tape", "form"]) {
+  for (const outfit of ["dress", "sports", "bikini", "bra", "top", "tape", "form", "blouse"]) {
     const settings = labSettings({ search: "?outfit=" + outfit });
     assert.equal(settings.lightRig, "sunset");
     assert.equal(lightFor(settings.lightRig), lights.sunset);

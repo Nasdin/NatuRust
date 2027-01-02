@@ -82,6 +82,21 @@ export class Table {
       for (const z of [233, 627]) {
         block(this.bench, [41, height - 60, 41], [x, tableY - (height + 60) / 2, z], 0x302923, 5);
       }
+    // A deep island fills the foreground of a tall video. Keep the back
+    // edge and surface height identical to the table used by the arm rig.
+    this.island = new Group();
+    this.island.visible = false;
+    this.group.add(this.island);
+    const depth = 946,
+      center = worktop.center + (depth - worktop.depth) / 2;
+    this.islandTop = block(this.island, [1310, 38, depth], [0, tableY - 19, center], 0xdddad4, 5, 0.43);
+    block(
+      this.island,
+      [1260, height - 38, depth - 60],
+      [0, tableY - (height + 38) / 2, center],
+      0x695547,
+      4,
+    );
     this.cloth = new Group();
     this.group.add(this.cloth);
     for (let i = 0; i < 2; ++i) {
@@ -101,7 +116,9 @@ export class Table {
     this.cloth.rotation.y = 0.11;
   }
 
-  follow(path) {
+  follow(path, kitchen = false) {
+    this.bench.visible = !kitchen;
+    this.island.visible = kitchen;
     const [x, , z] = countertopWrist(path, -1);
     this.cloth.position.x = x + 10;
     this.cloth.position.z = z + 94;

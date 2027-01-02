@@ -27,7 +27,9 @@ test("the browser selects one compatible module and both solve the same 157-node
     const e = start(s, module);
     const api = e.wasm;
     for (let n = 0; n < 180; n++) e.advance(s.motion, n);
-    const x = new Float64Array(api.memory.buffer, api.refine_buffer(), 3 * 157);
+    // Preparing this fit can grow WASM memory and detach the old buffer.
+    const ptr = api.refine_buffer();
+    const x = new Float64Array(api.memory.buffer, ptr, 3 * 157);
     x.fill(0.0015, 0, 42);
     x.set(e.moved[0], 42);
     x.set(e.moved[1], 99);
@@ -266,4 +268,29 @@ test("only valid solver settings enter the lab and recording", () => {
   assert.equal(take.slack, 0.45);
   assert.equal(take.nedo, false);
   assert.equal(take.feedback, true);
+});
+
+test("a pattern swap after memory growth refreshes skin, cloth and solver views", () => {
+  const s = labSettings({ search: "?motion=counter&outfit=blouse" });
+  for (const module of [portable, simd]) {
+    const e = start(s, module);
+    for (const outfit of ["dress", "blouse", "blouse", "dress"]) {
+      e.advance(s.motion, 81);
+      const old = [e.moved[0], e.gaps, e.panel];
+      e.wasm.memory.grow(1);
+      e.setGarment({ ...s, outfit });
+      const ptr = e.wasm.refine_buffer();
+      const current = [e.moved[0], e.gaps, e.panel];
+      const buffer = e.wasm.memory.buffer;
+      const x = new Float64Array(buffer, ptr, 3 * 157);
+      x.fill(0);
+      x.set(current[0], 42);
+      assert.ok(Number.isFinite(e.wasm.refine_iterations(s.slack, 5)));
+      for (let i = 0; i < 3; i++) {
+        assert.notEqual(old[i].buffer, current[i].buffer);
+        assert.equal(current[i].buffer, e.wasm.memory.buffer);
+        assert.ok(current[i].length && current[i].every(Number.isFinite));
+      }
+    }
+  }
 });

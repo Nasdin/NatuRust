@@ -42,6 +42,7 @@ varying vec2 vUv;
 uniform sampler2D image;
 uniform sampler2D depth;
 uniform vec4 optics;
+uniform float pixelPitch;
 uniform vec3 wall;
 uniform vec3 spill;
 uniform vec3 source;
@@ -76,7 +77,28 @@ vec3 room(vec2 uv) {
 }
 float distanceMM(vec2 uv) {
   float d=texture2D(depth,uv).x;
+  if(optics.w==0.)return mix(optics.x,optics.y,d);
   return optics.x*optics.y/(optics.y+(optics.x-optics.y)*d);
+}
+// Approximate short range visibility from opposing depth samples.
+// A planar slope cancels. A cuff, cord or folded edge shades only
+// the neighbouring surface on its recessed side. Drop distant samples
+// at silhouettes, and keep the radius physical as the camera zooms.
+float foldVisibility(vec2 uv) {
+  float z=distanceMM(uv);
+  float mm=pixelPitch*(optics.w==0.?1.:z);
+  vec2 dir=vec2(.971,.239);
+  float sum=0.;
+  for(int i=0;i<7;i++){
+    float r=max(mm*1.36,1.9+float(i)*1.68);
+    vec2 offset=(r/mm)*dir/resolution;
+    vec2 dz=z-vec2(distanceMM(uv+offset),distanceMM(uv-offset));
+    vec2 angle=dz*inversesqrt(dz*dz+r*r);
+    angle*=1.-smoothstep(vec2(2.5*r+3.),vec2(6.*r+12.),abs(dz));
+    sum+=clamp(angle.x+angle.y-.105,0.,1.);
+    dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+  }
+  return max(.48,1.-.083*sum);
 }
 vec3 defocus(vec2 uv,vec3 rgb) {
   if(optics.w<=0.)return rgb;
@@ -117,7 +139,7 @@ vec3 response(vec3 rgb) {
 void main() {
   vec4 colour=textureLod(image,vUv,0.);
   vec3 rgb=colour.rgb;
-  if(finish>.5&&colour.a>.99)rgb=defocus(vUv,rgb);
+  if(finish>.5&&colour.a>.99)rgb=defocus(vUv,rgb)*foldVisibility(vUv);
   // MSAA resolves a premultiplied silhouette against transparent black.
   rgb+=room(vUv)*(1.-colour.a);
   if(finish>.5) {
@@ -154,12 +176,16 @@ function targetOptions(renderer, width, height) {
 }
 
 export class StudioCamera {
+  // Only offline masters opt in. Keep the realtime viewport and mobile
+  // captures within the normal colour and depth buffer budget.
+  nativeResolution = false;
   viewport = new Vector4();
   focus = new Vector3();
   uniforms = {
     image: { value: null },
     depth: { value: null },
     optics: { value: new Vector4() },
+    pixelPitch: { value: 1 },
     resolution: { value: new Vector2() },
     wall: { value: new Color() },
     spill: { value: new Color() },
@@ -186,7 +212,7 @@ export class StudioCamera {
 
   render(renderer, scene, camera, actor, settings) {
     const { z, w } = renderer.getCurrentViewport(this.viewport);
-    const [width, height] = captureSize(z, w);
+    const [width, height] = this.nativeResolution ? [z, w] : captureSize(z, w);
     if (!this.target || this.target.width !== width || this.target.height !== height) {
       this.target?.dispose();
       this.target = new WebGLRenderTarget(width, height, targetOptions(renderer, width, height));
@@ -202,6 +228,7 @@ export class StudioCamera {
       ? (aperture * camera.projectionMatrix.elements[5] * height * 0.5) / focus
       : 0;
     u.optics.value.set(camera.near, camera.far, focus, pupil);
+    u.pixelPitch.value = 2 / (height * camera.projectionMatrix.elements[5]);
     u.exposure.value = 2 ** (settings.exposure ?? 0);
     u.finish.value = settings.lens === false ? 0 : 1;
     u.resolution.value.set(width, height);

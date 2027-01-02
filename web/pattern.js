@@ -1,6 +1,6 @@
 // Single set of cut lines for the garment mesh and its inside facing.
 // Coordinates are measured around the rib cage and upwards in millimetres.
-export const styles = ["sports", "top", "dress", "bra", "bikini"];
+export const styles = ["sports", "top", "dress", "bra", "bikini", "blouse"];
 // Body studies share the same geometry as the garment views.
 export function study(outfit) {
   return outfit === "tape" ? 2 : outfit === "form" ? 1 : 0;
@@ -15,6 +15,13 @@ export function cut(style, angle) {
   const a = Math.acos(Math.cos(angle));
   let front, arm, back, bottom, peak;
   switch (style) {
+    case "blouse":
+      peak = 0.99;
+      arm = 1163;
+      bottom = 987;
+      front = 1290 + 14 * smooth(0.04, 0.87, a);
+      back = 1281 - 21 * smooth(2.48, 3.14, a);
+      break;
     case "dress":
       peak = 0.82;
       arm = 1192;

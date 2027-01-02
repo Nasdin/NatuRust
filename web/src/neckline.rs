@@ -1,7 +1,10 @@
 //! A narrow elastic trim riding on the animated body. Each sample has a
 //! single degree of freedom along local +Z, measured in millimetres.
 //! This visual extension is separate from the fitted NatuPy model.
-use super::{PAIR, panel::Panel};
+use super::{
+    PAIR,
+    panel::{Cut, Panel},
+};
 use naturust::{Drive, Frame};
 
 pub const SAMPLES: usize = 75;
@@ -20,7 +23,7 @@ pub(super) struct Neckline {
 impl Neckline {
     fn new(slack: f64) -> Self {
         Self {
-            panel: Panel::new(),
+            panel: Panel::new(Cut::Slip),
             feedback: false,
             slack,
             gap: [2.; SAMPLES],
@@ -93,6 +96,28 @@ pub extern "C" fn drape(slack: f64) -> bool {
                 rim
             })
             .slack = slack;
+        true
+    })
+}
+
+/// Rebind a changed pattern without changing the fit or support preset.
+#[unsafe(no_mangle)]
+pub extern "C" fn garment_pattern(blouse: u32) -> bool {
+    let cut = match blouse {
+        0 => Cut::Slip,
+        1 => Cut::Blouse,
+        _ => return false,
+    };
+    PAIR.with_borrow_mut(|pair| {
+        let Some(p) = pair else { return false };
+        let Some(rim) = p.neckline.as_mut() else {
+            return false;
+        };
+        if rim.panel.sheet.cut != cut {
+            rim.panel = Panel::new(cut);
+            rim.panel.bind([p.models[0].rest(), p.models[1].rest()]);
+            rim.reset();
+        }
         true
     })
 }

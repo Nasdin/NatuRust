@@ -276,7 +276,7 @@ function restart(index = 0) {
 // The 24 fps Satin study has five solver steps per authored frame.
 // The other clips expose their native samples, including the short run.
 function frameStride() {
-  return state.motion === 10 ? 5 : 1;
+  return state.motion === 10 || state.motion === 12 ? 5 : 1;
 }
 function showTime() {
   const slider = byId("motionTime");
@@ -342,7 +342,13 @@ function draw(time) {
   try {
     const active = !photoStill() && (playing || engine.wasm.interacting());
     const recording = recorder.active;
-    advanceDisplay(previousTime, time, advanceScene, recorder.samplingAvatar ? capturePose : null);
+    advanceDisplay(
+      previousTime,
+      time,
+      advanceScene,
+      recorder.samplingAvatar ? capturePose : null,
+      recorder.duration,
+    );
     const frame = lightingAt(state, lightTime);
     if (state.sweep && Math.round(frame.lightDirection) !== byId("lightDirection").valueAsNumber)
       showSlider("lightDirection", Math.round(frame.lightDirection));
@@ -561,8 +567,7 @@ function bindLab() {
     byId(key).onchange = (e) => {
       if (key === "outfit") {
         dress(state, e.target.value);
-        engine.setDrape(state.slack);
-        engine.setFeedback(state.feedback && !study(state.outfit));
+        engine.setGarment(state);
         restartAtPhase();
       } else {
         state[key] = e.target.value;

@@ -6,6 +6,7 @@
 
 mod avatar;
 mod clips;
+mod counter;
 mod dance;
 pub mod elastic;
 mod exercise;
@@ -22,6 +23,7 @@ mod wipe;
 
 pub use avatar::{AvatarModel, DEFAULT_VOLUME_ML};
 pub use clips::{Clip, Preset, gesture_pose};
+pub use counter::{COUNTER_FRAMES, counter, counter_head};
 pub use dance::{DANCE_FRAMES, DanceFrame, dance_frame};
 pub use exercise::{RigFrame, rig_frame};
 use mesh::Garment;
@@ -236,8 +238,16 @@ fn sampled_motion(
             models[0].step(dt, drive, arm)?,
             models[1].step(dt, drive, arm)?,
         ];
-        if let Some(reach) = clip.and_then(|c| c.reach(i)) {
-            tissue.apply(dt, drive, &reach, models, &mut body);
+        if let Some(clip) = clip
+            && let Some(reach) = clip.reach(i)
+        {
+            tissue.apply(
+                dt,
+                clip.tissue_drive(drive, drive),
+                &reach,
+                models,
+                &mut body,
+            );
         }
         Ok(body)
     };

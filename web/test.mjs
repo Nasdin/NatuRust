@@ -1,3 +1,4 @@
+import { motionNames } from "./lab-settings.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
@@ -18,7 +19,7 @@ test("the browser module has no imports and requires the adult confirmation", ()
   assert.equal(api.configure(400, 1, 1, 1, 1), 1);
   assert.equal(api.tune(1, 0), 0);
   assert.equal(api.frame(2, false), 0);
-  assert.equal(api.play(11, 0), 0);
+  assert.equal(api.play(motionNames.length, 0), 0);
 });
 
 test("Dance exposes the turn, two hand signs and landing on the same WebAssembly clock", () => {
@@ -83,14 +84,14 @@ test("WebAssembly reproduces all 16,416 upstream golden coordinates", () => {
   console.log("Maximum difference in mm", maxError);
 });
 
-test("both sides, all preset changes, eleven motion clips and reset", () => {
+test("both sides, all preset changes, all motion clips and reset", () => {
   const engine = new Engine(new WebAssembly.Instance(module));
   for (const volume of volumes)
     for (const condition of conditions) {
       engine.configure({ ...defaults, volume, condition });
       assert.equal(engine.rest[0][42], -engine.rest[1][42]);
       engine.tune({ softness: 1.5, damping: 0.5 });
-      for (let clip = 0; clip < 11; ++clip) {
+      for (let clip = 0; clip < motionNames.length; ++clip) {
         assert.ok(engine.wasm.interval(clip) > 0);
         for (let i = 0; i < 420; ++i) engine.advance(clip, i);
         for (const side of engine.moved) {
@@ -111,7 +112,21 @@ test("the recording rig follows the current clip and never changes the lab's sta
   const before = lab.moved.map((d) => d.slice());
   const rig = lab.fork();
   rig.configure({ ...defaults, volume: 743.54 });
-  for (const [clip, count] of [111, 48, 14 * 120, 1, 600, 600, 600, 120, 240, 300, 14 * 120].entries()) {
+  for (const [clip, count] of [
+    111,
+    48,
+    14 * 120,
+    1,
+    600,
+    600,
+    600,
+    120,
+    240,
+    300,
+    14 * 120,
+    60,
+    1130,
+  ].entries()) {
     const path = rigPath(rig.wasm, clip);
     assert.equal(path.length, count);
     if (clip === 4) assert.ok(path[220].pitch > 0.35 && path[220].z > 120);
@@ -119,7 +134,7 @@ test("the recording rig follows the current clip and never changes the lab's sta
     for (const sample of path) {
       const { hands, ...axes } = sample;
       assert.ok(Object.values(axes).every(Number.isFinite));
-      if (clip === 6 || clip === 10) assert.ok(hands.flat().every(Number.isFinite));
+      if (clip === 6 || clip === 10 || clip === 12) assert.ok(hands.flat().every(Number.isFinite));
     }
     if (clip === 1) {
       const heights = path.map((p) => p.y);
@@ -142,10 +157,12 @@ test("every static preview and download resolves in the built site", async () =>
   }
   for (const path of [
     "replay.zip",
+    "counter-example.zip",
     "motion-example.zip",
     "naturust.wasm",
     "naturust-simd.wasm",
     "cloth-feedback.mp4",
+    "layered-cloth.mp4",
     "glass.mp4",
     "wardrobe.mp4",
     "motions.mp4",
@@ -212,6 +229,19 @@ test("the mesh reference is a 5-second portrait MP4 with 120 frames", async () =
   assert.deepEqual([width, height, frames], [576, 768, 120]);
   assert.ok(Math.abs(fps - 24) < 0.001);
   assert.ok(Math.abs(duration - 5) < 0.001);
+});
+
+test("Counter and the clothing study retain every exported frame at 24 Hz", async () => {
+  for (const [file, w, h, count] of [
+    ["../assets/demos/counter-guide.mp4", 608, 896, 226],
+    ["../dist/layered-cloth.mp4", 1920, 1080, 360],
+  ]) {
+    const { width, height, frames, fps, duration } = await videoInfo(
+      await readFile(new URL(file, import.meta.url)),
+    );
+    assert.deepEqual([width, height, frames], [w, h, count]);
+    assert.ok(Math.abs(fps - 24) < 0.001 && Math.abs(duration - count / 24) < 0.001);
+  }
 });
 
 test("the photo examples, local pose detector and five-second take ship together", async () => {
@@ -309,12 +339,14 @@ test("the public build only ships the lab, replay and local recording tools", as
     "cloth-feedback.mp4",
     "dance-loop.mp4",
     "glass.mp4",
+    "layered-cloth.mp4",
     "motions.mp4",
     "photo-take.mp4",
     "skin.mp4",
     "wardrobe.mp4",
   ]);
   assert.deepEqual(files.filter((name) => name.endsWith(".zip")).sort(), [
+    "counter-example.zip",
     "motion-example.zip",
     "replay.zip",
   ]);

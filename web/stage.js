@@ -8,6 +8,7 @@ import { lightingDefaults } from "./lighting.js";
 const vec = (...a) => new Vector3(...a);
 const rotation = (...angles) => new Quaternion().setFromEuler(new Euler(...angles, "YXZ"));
 const rad = Math.PI / 180;
+export const homePitch = 0.026;
 // Keep separate camera transforms. Tracking the skull must never shift
 // the fixed table camera after a user changes framing during a take.
 const faceDistance = 940;
@@ -100,6 +101,7 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
     face = actor && frame === "face";
   const wiping = follow && tableMotion(motion) && actor;
   const counter = wiping && frame === "table";
+  const kitchen = counter && motion === 12;
   const closeup = actor && frame === "beauty";
   const contact = actor && frame === "contact";
   // Tall panels and the two MP4 formats have enough room for a full
@@ -120,7 +122,9 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
         : face
           ? [428, 507]
           : counter
-            ? [835, 1195]
+            ? kitchen
+              ? [597, 879]
+              : [835, 1195]
             : portrait
               ? motion === 2
                 ? [1080, 1260]
@@ -165,7 +169,21 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
   const angle = new Quaternion().setFromEuler(
     new Euler(
       view.pitch +
-        (face ? (push ? -0.92 : 0) : push ? 0.19 : counter ? 0.25 : full ? 0.11 : closeup ? 0.139 : 0),
+        (face
+          ? push
+            ? -0.92
+            : 0
+          : push
+            ? 0.19
+            : kitchen
+              ? 0.286 - homePitch
+              : counter
+                ? 0.25
+                : full
+                  ? 0.11
+                  : closeup
+                    ? 0.139
+                    : 0),
       view.yaw + (push ? (face ? 0.41 : 1.14) : 0),
       0,
       "XYZ",
@@ -183,19 +201,21 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
       : jump
         ? -260
         : -354
-    : counter
-      ? -2
-      : portrait
-        ? motion === 2
-          ? -52
-          : 110
-        : closeup
-          ? wiping
-            ? 31
-            : 106
-          : actor
-            ? -20
-            : 0;
+    : kitchen
+      ? -130
+      : counter
+        ? -2
+        : portrait
+          ? motion === 2
+            ? -52
+            : 110
+          : closeup
+            ? wiping
+              ? 31
+              : 106
+            : actor
+              ? -20
+              : 0;
   // Keep the lens fixed. The table is farther along the floor than the
   // standing mark. Orbit around the performer, not the camera's near plane.
   const pivot = closeup && wiping ? 268 : 0;
@@ -219,7 +239,7 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
     ground.group.visible = !!(full || wiping);
     ground.side.visible = ground.shadow.visible = !!full;
     ground.table.group.visible = !!wiping;
-    if (wiping) ground.table.follow(path);
+    if (wiping) ground.table.follow(path, motion === 12);
     ground.group.quaternion.copy(angle);
     ground.group.position.copy(anchor);
     ground.shadow.scale.set(push ? 412 : 365, push ? 1150 : 275, 1);

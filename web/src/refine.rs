@@ -5,7 +5,7 @@ use crate::{
     PAIR,
     body::{Patch, REGIONS},
     fabric::Binding,
-    panel::{self, COUNT, Sheet},
+    panel::{self, COUNT, Cut, Sheet},
 };
 use naturust::{Frame, Vec3};
 use naturust_film::{
@@ -42,8 +42,8 @@ struct Solver {
 }
 
 impl Solver {
-    fn new(rest: [&Frame; 2], volume_ml: f64) -> Self {
-        let sheet = Sheet::new();
+    fn new(rest: [&Frame; 2], volume_ml: f64, cut: Cut) -> Self {
+        let sheet = Sheet::new(cut);
         let links = sheet.bindings(rest);
         let mut edges = vec![
             [0, 1],
@@ -271,17 +271,22 @@ impl Refinement {
             report: Report::default(),
         }
     }
-    fn prepare(&mut self, rest: [&Frame; 2], volume_ml: f64) {
-        if self
-            .solver
-            .as_ref()
-            .is_none_or(|solver| solver.problem.rest.each_ref() != rest)
-        {
-            self.solver = Some(Box::new(Solver::new(rest, volume_ml)));
+    fn prepare(&mut self, rest: [&Frame; 2], volume_ml: f64, cut: Cut) {
+        if self.solver.as_ref().is_none_or(|solver| {
+            solver.problem.rest.each_ref() != rest || solver.problem.sheet.cut != cut
+        }) {
+            self.solver = Some(Box::new(Solver::new(rest, volume_ml, cut)));
         }
     }
-    fn solve(&mut self, rest: [&Frame; 2], volume_ml: f64, drape: f64, iterations: usize) -> f64 {
-        self.prepare(rest, volume_ml);
+    fn solve(
+        &mut self,
+        rest: [&Frame; 2],
+        volume_ml: f64,
+        cut: Cut,
+        drape: f64,
+        iterations: usize,
+    ) -> f64 {
+        self.prepare(rest, volume_ml, cut);
         let solver = self.solver.as_mut().unwrap();
         self.report = solver.solve(&mut self.input, drape, iterations);
         self.report.initial - self.report.final_energy
@@ -301,6 +306,9 @@ pub extern "C" fn refine_buffer() -> *mut f64 {
                 s.prepare(
                     [p.models[0].rest(), p.models[1].rest()],
                     p.models[0].volume_ml(),
+                    p.neckline
+                        .as_ref()
+                        .map_or(Cut::Slip, |rim| rim.panel.sheet.cut),
                 );
             }
         });
@@ -333,6 +341,9 @@ pub extern "C" fn refine_iterations(drape: f64, iterations: usize) -> f64 {
             s.solve(
                 [p.models[0].rest(), p.models[1].rest()],
                 p.models[0].volume_ml(),
+                p.neckline
+                    .as_ref()
+                    .map_or(Cut::Slip, |rim| rim.panel.sheet.cut),
                 drape,
                 iterations,
             )
@@ -383,7 +394,7 @@ mod tests {
         solver.input[REGIONS + 19 + 13] = [0.005, 0.003, 0.009];
         solver.input[SHEET + 7] = [0.002, 0.004, 0.014];
         let input = solver.input;
-        let reduction = solver.solve(rest, 750., 1., 5);
+        let reduction = solver.solve(rest, 750., Cut::Slip, 1., 5);
         assert!(reduction.is_finite() && reduction > 0.);
         let updated = solver.input;
         let mut maxima = [0_f64; 3];
@@ -409,10 +420,10 @@ mod tests {
         }
         // Repeated calls with the same shape have no display-rate history.
         solver.input = input;
-        assert_eq!(solver.solve(rest, 750., 1., 5), reduction);
+        assert_eq!(solver.solve(rest, 750., Cut::Slip, 1., 5), reduction);
         assert_eq!(solver.input, updated);
         solver.input = input;
-        solver.solve(rest, 750., 0., 5);
+        solver.solve(rest, 750., Cut::Slip, 0., 5);
         assert_eq!(&solver.input[SHEET..], &input[SHEET..]);
     }
     #[test]
@@ -428,25 +439,27 @@ mod tests {
             )
             .unwrap()
         });
-        let p = Solver::new(models.each_ref().map(|a| a.rest()), 750.).problem;
-        assert!(p.links.len() >= 12);
-        let mut x: State = from_fn(|i| from_fn(|j| 0.0015 * ((3 * i + j) as f64).sin()));
-        for v in &mut x[REGIONS..SHEET] {
-            v[2] += 0.01;
-        }
-        let objective = p.evaluate(&x, &ZERO, 0.63);
-        assert!(objective.contacts > 0);
-        let h = 1e-7;
-        for i in 0..NODES {
-            for k in 0..3 {
-                let original = x[i][k];
-                x[i][k] = original + h;
-                let plus = p.evaluate(&x, &ZERO, 0.63).energy;
-                x[i][k] = original - h;
-                let minus = p.evaluate(&x, &ZERO, 0.63).energy;
-                x[i][k] = original;
-                let error = ((plus - minus) / (2. * h) - objective.gradient[i][k]).abs();
-                assert!(error < 2e-7, "gradient {i}/{k}: {error}");
+        for cut in [Cut::Slip, Cut::Blouse] {
+            let p = Solver::new(models.each_ref().map(|a| a.rest()), 750., cut).problem;
+            assert!(p.links.len() >= 12);
+            let mut x: State = from_fn(|i| from_fn(|j| 0.0015 * ((3 * i + j) as f64).sin()));
+            for v in &mut x[REGIONS..SHEET] {
+                v[2] += 0.01;
+            }
+            let objective = p.evaluate(&x, &ZERO, 0.63);
+            assert!(objective.contacts > 0);
+            let h = 1e-7;
+            for i in 0..NODES {
+                for k in 0..3 {
+                    let original = x[i][k];
+                    x[i][k] = original + h;
+                    let plus = p.evaluate(&x, &ZERO, 0.63).energy;
+                    x[i][k] = original - h;
+                    let minus = p.evaluate(&x, &ZERO, 0.63).energy;
+                    x[i][k] = original;
+                    let error = ((plus - minus) / (2. * h) - objective.gradient[i][k]).abs();
+                    assert!(error < 2e-7, "gradient {i}/{k}: {error}");
+                }
             }
         }
     }

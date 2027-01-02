@@ -3,6 +3,7 @@
 // motion and skeletal animation all act on the same surface.
 import {
   BufferGeometry,
+  Color,
   DoubleSide,
   Float32BufferAttribute,
   MeshStandardMaterial,
@@ -14,8 +15,14 @@ import { contactLight } from "./glass.js";
 import { Straps } from "./straps.js";
 import { Cowl, sample } from "./satin.js";
 import { cut, arc } from "./pattern.js";
+import { Blouse, blouseHeight, stays } from "./blouse.js";
+import { Jersey } from "./jersey.js";
+import { Sleeves } from "./sleeves.js";
+import { Corset } from "./corset.js";
+import { textile, tracePattern } from "./textile.js";
 
 const N = 75;
+const linen = new Color(0xfff6e6);
 export const columns = 148,
   rows = 32;
 export function angleAt(col) {
@@ -103,12 +110,12 @@ function transferSkin(attributes, hit, ids, values, arm) {
   }
 }
 
-export function weave(tint, grid, style, pane) {
+export function weave(tint, grid, style, pane, pattern = false) {
   const satin = style === "dress";
   const material = new MeshStandardMaterial({
     color: tint,
     side: DoubleSide,
-    roughness: satin ? 0.51 : 0.69,
+    roughness: satin ? 0.51 : style === "corset" ? 0.56 : 0.81,
   });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.nrGrid = grid;
@@ -182,7 +189,7 @@ export function weave(tint, grid, style, pane) {
         outgoingLight+=fibre*highlight*light*(1.+1.9*weave);
         outgoingLight*=1.-.27*turn-.12*stitch;
         if(!gl_FrontFacing) outgoingLight*=.29;
-      #else
+      #elif !defined(NR_BLOUSE) && !defined(NR_SLEEVE) && !defined(NR_CORSET)
         float hem=1.-smoothstep(.033,.044,1.-nrUV.y);
         float seam=smoothstep(.047,.06,1.-nrUV.y)*(1.-smoothstep(.06,.072,1.-nrUV.y));
         outgoingLight*=1.-.27*hem-.16*seam;
@@ -192,7 +199,12 @@ export function weave(tint, grid, style, pane) {
         vec2 cells=nrUV*vec2(74.,32.);
         vec2 wire=abs(fract(cells-.5)-.5)/max(fwidth(cells),vec2(.00001));
         float line=1.-smoothstep(.12,.91,min(wire.x,wire.y));
-        float middle=(1.-smoothstep(7.3,7.55,abs(nrUV.x*148.-37.)))*(1.-smoothstep(.025,.09,nrUV.y));
+        float middle=0.;
+        #ifdef NR_PATTERN
+          #ifndef NR_CORSET
+          middle=(1.-smoothstep(7.3,7.55,abs(nrUV.x*148.-37.)))*(1.-smoothstep(.025,.09,nrUV.y));
+          #endif
+        #endif
         vec3 dye=mix(vec3(.04,.83,.84),vec3(1.,.39,.08),middle);
         float diffuse=clamp(dot(normal,normalize(vec3(-.5,.55,1.))),0.,1.);
         outgoingLight=(vec3(.002,.030,.045)+dye*(.055+.12*diffuse+max(.62*line,edge)))*(.72+.35*diffuse);
@@ -208,22 +220,28 @@ export function weave(tint, grid, style, pane) {
       #include <opaque_fragment>
       `,
       );
+    textile(shader);
   };
-  if (satin) material.defines = { ...material.defines, NR_SATIN: 1 };
+  if (pattern) material.defines.NR_PATTERN = 1;
+  if (satin) material.defines.NR_SATIN = 1;
+  if (style === "blouse") material.defines.NR_BLOUSE = 1;
+  if (style === "top" || style === "sports") material.defines.NR_JERSEY = 1;
+  if (style === "sleeve") material.defines.NR_SLEEVE = 1;
+  if (style === "corset") material.defines.NR_CORSET = 1;
   return material;
 }
 
 // A fabric normal spans several stitches. Sampling through the UV seam
 // avoids the dark vertical line made by one-sided triangle normals.
-function fabricNormals(geometry) {
+function fabricNormals(geometry, span = 2) {
   const { position, normal } = geometry.attributes;
   const across = new Vector3(),
     down = new Vector3(),
     edge = new Vector3();
   const stride = rows + 1;
   for (let col = 0; col <= columns; col++) {
-    const left = ((col + columns - 2) % columns) * stride,
-      right = ((col + 2) % columns) * stride;
+    const left = ((col + columns - span) % columns) * stride,
+      right = ((col + span) % columns) * stride;
     const at = col * stride;
     for (let row = 0; row <= rows; row++) {
       across
@@ -263,7 +281,8 @@ export class Garment {
       let previous;
       for (let row = 0; row <= rows; row++) {
         const v = row / rows;
-        const y = top + (bottom - top) * v;
+        const y =
+          style === "blouse" ? blouseHeight(angle, row, rows, top, bottom) : top + (bottom - top) * v;
         let hit = col === columns ? this.bindings[row].hit : intersect(s, c, y);
         if (!hit) {
           for (let j = 1; !hit && j <= 158; j++) hit = intersect(s, c, y - j);
@@ -275,7 +294,7 @@ export class Garment {
         xyz.push(0, 0, 0);
         uv.push(col / columns, v);
         transferSkin(body.geometry.attributes, hit, ids, weights, arm);
-        this.bindings.push({ hit, s, c, col, v });
+        this.bindings.push({ hit, s, c, col, v, angle, height: y });
         if (row && col) {
           const prev = k - rows - 1;
           indices.push(prev - 1, prev, k - 1, prev, k, k - 1);
@@ -288,7 +307,8 @@ export class Garment {
     geom.setAttribute("skinIndex", new Uint16BufferAttribute(ids, 4));
     geom.setAttribute("skinWeight", new Float32BufferAttribute(weights, 4));
     geom.setIndex(indices);
-    this.mesh = new SkinnedMesh(geom, weave(tint, this.grid, style, pane));
+    tracePattern(geom, this.bindings, rest, rows + 1);
+    this.mesh = new SkinnedMesh(geom, weave(tint, this.grid, style, pane, true));
     this.mesh.frustumCulled = false;
     this.body = body;
     const { nrLining, nrBind } = body.geometry.attributes;
@@ -296,7 +316,7 @@ export class Garment {
       const h = nrBind.getY(index);
       if (h < 820 || h > 1430) continue;
       const theta = Math.atan2(nrBind.getX(index), nrBind.getZ(index) + 8);
-      if (satin) {
+      if (satin || style === "blouse") {
         nrLining.setXY(index, 0, 0);
         continue;
       }
@@ -305,13 +325,31 @@ export class Garment {
     }
     nrLining.needsUpdate = true;
     if (satin) this.cowl = new Cowl(this.bindings, rest, trunk, rows);
+    if (style === "top" || style === "sports")
+      this.jersey = new Jersey(this.bindings, rest, trunk, rows, style);
     this.mesh.bind(body.skeleton, body.bindMatrix);
     body.add(this.mesh);
+    if (style === "blouse") {
+      this.blouse = new Blouse(this.bindings, rest, trunk, rows);
+      this.sleeves = new Sleeves(body, this.mesh, weave(tint, this.grid, "sleeve", pane), rows + 1);
+      this.corset = new Corset(
+        body,
+        this.mesh,
+        this.bindings,
+        rows + 1,
+        weave(stays, this.grid, "corset", pane, true),
+      );
+    }
     this.straps = new Straps(body, this.mesh, style, tint, rows);
   }
 
-  update(tint, gaps, panel, slack, chest, contact, pane) {
+  update(tint, gaps, panel, slack, chest, contact, pane, field) {
     this.mesh.material.color.copy(tint);
+    if (this.blouse) {
+      // The gathered cotton takes a lighter wash of the selected dye.
+      const lightness = (tint.r + tint.g + tint.b) / 3;
+      this.mesh.material.color.lerp(linen, Math.min(0.855, 1.83 * lightness));
+    }
     const { geometry } = this.mesh;
     const out = geometry.attributes.position;
     const base = this.body.geometry.attributes.position.array;
@@ -321,6 +359,7 @@ export class Garment {
       const offset = k * 3;
       for (let i = 0; i < 3; i++)
         out.array[offset + i] = base[a + i] * l + base[b + i] * m + base[d + i] * n;
+      if (this.blouse) continue;
       // The 75 front samples measure separation in local Z at the trim.
       // The free fold gradually fades into the fitted waist seam.
       const gap = !this.cowl && col < N && gaps ? gaps[col] : 2;
@@ -350,18 +389,33 @@ export class Garment {
         out.array[offset + 2] += ease * (outward * c - slide * s) * 0.001;
       }
     }
-    this.cowl?.project(out.array, base, panel, gaps, slack);
+    const hanging = this.cowl ?? this.blouse ?? this.jersey;
+    hanging?.project(out.array, base, panel, gaps, slack);
     if (contact) {
       this.cowl?.clearBody(geometry.attributes, contact, pane);
+      this.jersey?.clearBody(geometry.attributes, contact, pane);
       for (let i = 0; i < N * (rows + 1); i++) contact.constrain(geometry.attributes, i, 3.5);
+      if (this.blouse) {
+        this.blouse.clearBody(geometry.attributes, contact, pane);
+        // A forearm can be in front of the cloth. Restore only the
+        // outer contact that a lift over the torso has displaced.
+        for (let i = 0; i < N * (rows + 1); i++) contact.constrain(geometry.attributes, i, 3, true);
+      }
     }
-    pane?.constrain(geometry.attributes, 0.65, undefined, 6, !!this.cowl);
+    pane?.constrain(geometry.attributes, 0.65, undefined, 6, !!hanging);
+    // Arm contact only visits the front copy of the UV seam.
+    const stride = 3 * (rows + 1);
+    out.array.set(out.array.subarray(0, stride), columns * stride);
     out.needsUpdate = true;
-    fabricNormals(geometry);
-    this.straps.update(tint, chest, pane);
+    fabricNormals(geometry, this.blouse ? 1 : 2);
+    this.corset?.update(tint, contact, pane);
+    this.straps.update(this.corset?.mesh.material.color ?? tint, chest, pane);
+    this.sleeves?.update(this.mesh.material.color, contact, pane, field, slack, this.blouse.body);
   }
 
   dispose() {
+    this.sleeves?.dispose();
+    this.corset?.dispose();
     this.straps.dispose();
     this.mesh.removeFromParent();
     this.mesh.geometry.dispose();

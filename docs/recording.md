@@ -2,18 +2,26 @@
 
 [Open the lab](https://nasdin.github.io/NatuRust-Nedo/#lab) · [See the wardrobe comparison](https://nasdin.github.io/NatuRust-Nedo/wardrobe.mp4) · [Try a photo](https://nasdin.github.io/NatuRust-Nedo/?photo=jersey#lab)
 
-## Capture five seconds
+## Choose a take
 
-- **3D avatar.** If paused, press **Play** to record a preset. Select **Mesh → Record mesh · 5 s** for the moving grid or **Solid → Record avatar · 5 s** for the shaded surface. Split exports the solid side. Move the camera, drag the character or press the glass. Motion Lab [stores the pose and gestures](../web/take.js) and [renders a clean portrait clip](../web/render-take.js) at 576 × 768 and 24 fps. The surface is chosen at the start of the take. The overlay, measurement plots and heat maps stay out of the video.
+| Mode | What you can do | Frames at 24 fps | Size |
+| --- | --- | ---: | --- |
+| **Live · 5 s** | Move the camera, press the glass, drag and release | 120 | 576 × 768 |
+| **Live · 9.4 s** | Capture a longer interaction from any 3D motion | 226 | 608 × 896 |
+| **Full cycle · 9.4 s** | Rebuild Counter from the first pose at 1× | 226 | 608 × 896 |
+
+**To reproduce the complete action**, [open Counter](https://nasdin.github.io/NatuRust-Nedo/?motion=counter&outfit=blouse&view=solid&light=window#lab). Keep whole-body motion on and the glass off. Choose **Full cycle** and press **Export avatar · 9.4 s**. A separate solver advances five 120 Hz steps for each output frame. The camera stays fixed. You can start from a paused or scrubbed view. The video ends one frame before the loop repeats.
+
+- **Live avatar.** If paused, press **Play** to record movement. Choose **Mesh** for the grid or **Solid** for the shaded surface. Split exports the solid side. Pick a Live duration and select **Record**. Motion Lab [stores the pose and gestures](../web/take.js) and [renders a portrait clip](../web/render-take.js) with the selected surface. The overlay, measurement plots and heat maps stay out of the video.
 - **Photo.** Finish **Align** and choose Photo, Mesh or Split. Select **Record view · 5 s**. The [canvas recorder](../web/photo-clip.js) uses the current framing at 24 fps, sized to fit 1600 × 1080. Under load it can repeat frames to keep the duration at five seconds.
 
 Keep the tab visible. You can cancel from the recording button. Choose **Download MP4** or **Download WebM** before switching sources or leaving Motion Lab. Both paths run locally and produce silent clips. If recording is unavailable, use a browser with WebCodecs and H.264 or VP9 encoding on HTTPS or localhost.
 
-**Check the speed.** Keep **1×** for real time. **0.5×** records 2.5 seconds of the preset over a five-second clip. For example, the Run stride repeats every 16 video frames at full speed and every 32 at half speed. If the screen misses an update during 3D capture, the recorder samples intermediate poses from the Rust solver.
+**Check the speed of a live take.** Keep **1×** for real time. **0.5×** records 2.5 seconds of the preset over a five-second clip. For example, the Run stride repeats every 16 video frames at full speed and every 32 at half speed. If the screen misses an update during 3D capture, the recorder samples intermediate poses from the Rust solver.
 
 ## Take a performance into ComfyUI
 
-After a 3D take choose **ComfyUI ZIP**. It contains the same 24 fps video as the direct download, a fictional adult portrait and a MiniMax H3 workflow. Select your own portrait inside ComfyUI. The ZIP uses one of the public sample images and excludes uploaded photos. The model runs separately. [Setup, prompt and timing](../comfyui/README.md) · [Example ZIP](https://nasdin.github.io/NatuRust-Nedo/motion-example.zip)
+After a 3D take choose **ComfyUI ZIP**. It contains the same 24 fps video as the direct download, a fictional adult portrait and a MiniMax H3 workflow. Select your own portrait inside ComfyUI. The ZIP uses one of the public sample images and excludes uploaded photos. The model runs separately. The 226-frame graph takes the entire clip. The shorter graph adds four frames at the end and drops them after decoding. [Counter recipe](../comfyui/counter.md) · [Counter ZIP](https://nasdin.github.io/NatuRust-Nedo/counter-example.zip) · [Wipe ZIP](https://nasdin.github.io/NatuRust-Nedo/motion-example.zip)
 
 ## Compare two cameras
 

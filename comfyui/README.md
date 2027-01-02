@@ -1,12 +1,16 @@
 # Animate your own character in ComfyUI
 
+**Start with [Counter · 9.4 s](counter.md)** for the three-wipe kitchen shot. [Download both inputs and the tested 21-node H3 workflow](https://nasdin.github.io/NatuRust-Nedo/counter-example.zip). The guide comes directly from Motion Lab. The portrait controls the character and room. Check [the license and its geographic restrictions on generated clips](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) first.
+
+## Wipe · 5 s
+
 [**Record a mesh**](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&view=mesh&frame=table&outfit=top&fabric=lagoon#lab) · [**Try the Wipe ZIP**](https://nasdin.github.io/NatuRust-Nedo/motion-example.zip) · [Raw mesh MP4](../assets/demos/naturust-mesh.mp4) · [Workflow JSON](motion-h3.json)
 
 Give MiniMax H3 two inputs. **Video 1** supplies the performance you recorded in Motion Lab. **Picture 1** supplies the person, clothing and setting. You can try a new character without recording the performance again.
 
 ## From a take to a video
 
-1. In Motion Lab, select **3D avatar → Mesh**. Frame the action. If paused, press **Play**. Select **Record mesh · 5 s**. Keep the tab visible. Orbit, change pose or interact with the avatar during the take. Use **Solid** for a shaded guide if the grid appears in the result.
+1. In Motion Lab, select **3D avatar → Mesh**. Frame the action. If paused, press **Play**. Select **Live · 5 s** and then **Record mesh · 5 s**. Keep the tab visible. Orbit, change pose or interact with the avatar during the take. Use **Solid** for a shaded guide if the grid appears in the result.
 2. Select **ComfyUI ZIP** after the recording finishes. The browser packages your video, one fictional adult sample portrait, a ready-to-open workflow and a setup note. You can also download the video by itself. No recording is sent to a server.
 3. Unzip the file. Copy both files inside `input/` into `ComfyUI/input/`. Use a current local [ComfyUI](https://docs.comfy.org/tutorials/video/minimax/minimax-h3-native) installation with the five files below. Refresh its model list, then drag **motion-h3.json** onto the canvas.
 4. Check the previews in **01 · Your adult character** and **02 · Motion Lab take**. Use the sample or select your own generated portrait in **Load Image**. For a new video, select your 24 fps export in **Load Video**. Keep the camera angle and framing close to the portrait.

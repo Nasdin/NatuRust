@@ -66,10 +66,7 @@ export class Engine {
       throw new RangeError("Unsupported model or tuning");
     }
     this.panelView = this.gapView = this.frameViews = undefined;
-    if (slack != null) {
-      this.setDrape(slack);
-      this.setFeedback(feedback && !study(outfit));
-    }
+    if (slack != null) this.setGarment({ outfit, slack, feedback });
     this.armPose({ arms, follow });
     if (lean || tilt || weightless) this.pose({ lean, tilt, weightless });
     this.rest = [this.read(0, true).slice(), this.read(1, true).slice()];
@@ -93,6 +90,16 @@ export class Engine {
       !this.wasm.weightless(Number(weightless))
     )
       throw new RangeError("Invalid body orientation");
+  }
+
+  setGarment({ outfit, slack, feedback }) {
+    this.setDrape(slack);
+    if (!this.wasm.garment_pattern(Number(outfit === "blouse")))
+      throw new RangeError("Could not fit the cloth pattern.");
+    // A different cut changes the NeDO graph even at constant volume.
+    // Finish allocations before the renderer borrows any panel or skin views.
+    this.wasm.refine_buffer();
+    this.setFeedback(feedback && !study(outfit));
   }
 
   setDrape(slack) {
@@ -152,10 +159,12 @@ export class Engine {
     const response = address
       ? new Float64Array(this.wasm.memory.buffer, address, 14 * 3).slice()
       : undefined;
+    const swing = this.wasm.live_swing();
     return {
       pressing: !!this.wasm.interacting(),
       plane: this.wasm.contact_offset(),
       response,
+      swing: swing ? new Float64Array(this.wasm.memory.buffer, swing, 6).slice() : undefined,
       glass: this.glass,
       turns: [this.wasm.glass_arm(0), this.wasm.glass_arm(1)],
     };

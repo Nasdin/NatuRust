@@ -21,7 +21,7 @@ export function sample(panel, i, j, fu, fv, axis) {
 // for that slope when differentiating along a row in material space.
 // Output is fractional shortening on the weft and vertical warp, plus
 // shear. A translation or rigid rotation must produce no wrinkles.
-export function panelStrain(panel, out) {
+export function panelStrain(panel, out, blouse = false) {
   if (!panel) return out.fill(0);
   for (let row = 0; row <= 6; row++) {
     const above = Math.max(0, row - 1),
@@ -35,8 +35,11 @@ export function panelStrain(panel, out) {
         d = 3 * (15 * below + col);
       const u = col / 7 - 1;
       const width = (290 * (right - left)) / 14;
-      const rise = 44 * ((right / 7 - 1) ** 2 - (left / 7 - 1) ** 2) * (1 - row / 6);
-      const height = ((247 + 44 * u * u) * (above - below)) / 6;
+      // Match the two rest cuts in Rust's Sheet::new, including the
+      // gathered neckline and the lower curve of the corset.
+      const slope = blouse ? 14 - 23 * (row / 6) : 44 * (1 - row / 6);
+      const rise = slope * ((right / 7 - 1) ** 2 - (left / 7 - 1) ** 2);
+      const height = ((blouse ? 165 + 23 * u * u : 247 + 44 * u * u) * (above - below)) / 6;
       const vx = (panel[d] - panel[c]) / height,
         vy = (panel[d + 1] - panel[c + 1]) / height,
         vz = (panel[d + 2] - panel[c + 2]) / height;
@@ -62,15 +65,20 @@ function amplitude(e, length) {
 
 // A conservative radial depth buffer sampled directly from the deforming
 // torso, independent of lighting, camera angle and the cloth's tessellation.
-const cols = 91,
+const cols = 205,
   rows = 80;
-const column = (theta) => Math.min(cols - 1, Math.max(0, Math.round(45 + theta * 32)));
+const column = (theta) => Math.min(cols - 1, Math.max(0, Math.round(102 + theta * 32)));
 const level = (y) => Math.min(rows - 1, Math.max(0, Math.round((y - 950) / 5)));
 class BodyField {
-  constructor(rest, trunk) {
+  constructor(rest, trunk, wrap) {
+    this.wrap = wrap;
     const selected = [];
     for (let k = 0; k < rest.length; k += 3) {
-      if (rest[k + 1] < 0.942 || rest[k + 1] > 1.34 || rest[k + 2] < -0.03 || trunk[k / 3] < 0.95)
+      if (
+        rest[k + 1] < 0.942 ||
+        rest[k + 1] > 1.34 ||
+        (wrap ? trunk[k / 3] < 0.62 : rest[k + 2] < -0.03 || trunk[k / 3] < 0.95)
+      )
         continue;
       selected.push(k);
     }
@@ -94,9 +102,9 @@ class BodyField {
         y = point.y + 1193;
         z = point.z + 43;
       }
-      if (z <= 0) continue;
+      if (!this.wrap && z <= 0) continue;
       const a = Math.atan2(x, z);
-      if (Math.abs(a) > 1.48) continue;
+      if (!this.wrap && Math.abs(a) > 1.48) continue;
       const i = level(y) * cols + column(a);
       r[i] = Math.max(r[i], Math.sqrt(x * x + z * z));
       if (y > 1105 && y < 1280) {
@@ -122,12 +130,12 @@ class BodyField {
   }
 }
 
-export class Cowl {
-  constructor(bindings, rest, trunk, height) {
+export class TorsoContact {
+  constructor(bindings, rest, trunk, height, wrap = false) {
     this.stride = height + 1;
-    this.body = new BodyField(rest, trunk);
+    this.body = new BodyField(rest, trunk, wrap);
     this.samples = [];
-    for (let k = 0; k < 75 * this.stride; k++) {
+    for (let k = 0; k < (wrap ? bindings.length - this.stride : 75 * this.stride); k++) {
       const {
         hit: [a, b, c, l, m, n],
         col,
@@ -136,6 +144,7 @@ export class Cowl {
       const height = (rest[a + 1] * l + rest[b + 1] * m + rest[c + 1] * n) * 1000;
       const angle = ((col - center) * arc) / center;
       const s = Math.abs(angle);
+      const arcLength = Math.acos(Math.cos(bindings[k].angle));
       const free = 1 - smooth((s - 0.22) / 0.66);
       const u = 14 * clamp(0.5 + angle / 1.72),
         w = v * 6;
@@ -150,7 +159,14 @@ export class Cowl {
         j,
         fu: u - i,
         fv: w - j,
-        fade: smooth((arc - s) / 0.23),
+        fade: wrap
+          ? smooth((1 - v) * 10) *
+            (smooth((2.26 - arcLength) / 0.46) +
+              0.72 *
+                clamp(1 - 4 * v) *
+                smooth((2.54 - arcLength) / 0.25) *
+                smooth((arcLength - 1.95) / 0.32))
+          : smooth((arc - s) / 0.23),
       });
     }
     const array = () => new Float32Array(this.samples.length);
@@ -168,7 +184,7 @@ export class Cowl {
   clearBody(attrs, skin, pane) {
     const { position } = attrs;
     const { body, samples, sin, cos, stride, contact } = this;
-    if (!pane) {
+    if (!pane && !body.wrap) {
       // The first radial pass already covers an upright torso. Only
       // rebuild the field when the waist shifts by at least one row.
       const waist = (center + 1) * stride - 1;
@@ -191,7 +207,7 @@ export class Cowl {
       sin[i] = x / Math.max(1, r);
       cos[i] = (z + 43) / Math.max(1, r);
       const support = body.boundary(Math.atan2(x, z + 43), y + 1193);
-      const gap = Math.min(100, Math.max(0, support + 3 - r));
+      const gap = Math.min(100, Math.max(0, support + (body.wrap ? 1.5 : 3) - r));
       lift[i] = contact[i] = gap * samples[i].fade;
       if (lift[i] > 0) hit = true;
     }
@@ -201,7 +217,9 @@ export class Cowl {
         const row = k % stride;
         const l = lift[k - stride] ?? lift[k],
           right = lift[k + stride] ?? lift[k];
-        const up = row === 0 ? lift[k] : lift[k - 1],
+        // Contact may lift an anchored row, but a fold on its free
+        // side cannot pull a fitted support away from the skin.
+        const up = row === 0 || row === this.anchorRow ? lift[k] : lift[k - 1],
           down = row === stride - 1 ? lift[k] : lift[k + 1];
         next[k] = Math.max(contact[k], 0.2 * (l + right + up + down + lift[k]));
       }
@@ -210,7 +228,7 @@ export class Cowl {
     for (let i = 0; i < lift.length; i++) {
       // Relaxation must not move the duplicated side seam or the waist
       // ring shared with the skirt. Ease the lift out at both boundaries.
-      const liftHere = lift[i] * samples[i].fade * smooth((1 - samples[i].v) * 10);
+      const liftHere = lift[i] * samples[i].fade * (body.wrap ? 1 : smooth((1 - samples[i].v) * 10));
       if (!liftHere) continue;
       skin.skin(attrs, i);
       const q = skin.matrix.invert().elements;
@@ -224,7 +242,9 @@ export class Cowl {
       );
     }
   }
+}
 
+export class Cowl extends TorsoContact {
   project(positions, skin, panel, gaps, slack) {
     const { samples, body, stride, sin, cos, contact } = this;
     body.update(skin);

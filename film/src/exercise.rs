@@ -6,6 +6,8 @@ use std::f64::consts::TAU;
 
 pub fn period(clip: Preset) -> usize {
     match clip {
+        Preset::Pulse => 60,
+        Preset::Counter => crate::COUNTER_FRAMES,
         Preset::Dance => crate::DANCE_FRAMES,
         Preset::Walk => 120,
         Preset::Jump => 240,
@@ -68,6 +70,10 @@ pub fn rig_frame(clip: Preset, frame: usize) -> Option<RigFrame> {
     }
     let phase = TAU * frame as f64 / length as f64;
     Some(match clip {
+        Preset::Pulse => RigFrame {
+            torso: [0., 0.026 * phase.sin(), 0., 0., 0., 0.],
+            ..RigFrame::default()
+        },
         Preset::Dance => crate::dance_frame(frame)?.rig,
         Preset::Walk => {
             let arm = 16. * phase.cos();
@@ -102,7 +108,7 @@ pub fn rig_frame(clip: Preset, frame: usize) -> Option<RigFrame> {
                 ..RigFrame::default()
             }
         }
-        Preset::Wipe | Preset::Satin => {
+        Preset::Wipe | Preset::Satin | Preset::Counter => {
             let sample = clip.table_frame(frame)?;
             RigFrame {
                 torso: sample.torso,
@@ -122,6 +128,27 @@ pub fn rig_frame(clip: Preset, frame: usize) -> Option<RigFrame> {
 mod tests {
     use super::*;
     use crate::Clip;
+    #[test]
+    fn pulse_has_the_same_phase_in_the_pose_and_specific_force() {
+        let clip = Clip::new(Preset::Pulse);
+        assert_eq!(clip.samples.len(), 60);
+        assert_eq!(clip.warmup(), 1080);
+        for (i, (force, arm)) in clip.samples.iter().enumerate() {
+            let y = rig_frame(Preset::Pulse, i).unwrap().torso[1];
+            let height = 0.026 * (4. * std::f64::consts::PI * clip.dt * i as f64).sin();
+            assert!((y - height).abs() < 1e-12);
+            assert!((force[1] + GRAVITY - 4. * TAU * TAU * height).abs() < 1e-12);
+            let mut user = *force;
+            user[1] += 1.75;
+            user[2] -= 0.42;
+            let secondary = clip.tissue_drive(*force, user);
+            assert!((secondary[1] + GRAVITY - 1.75).abs() < 1e-12);
+            assert_eq!(secondary[2], user[2]);
+            assert_eq!(*arm, 0.);
+            assert_eq!(force[0], 0.);
+            assert!(force[2..].iter().all(|x| *x == 0.));
+        }
+    }
     #[test]
     fn jump_matches_free_fall_and_lands_on_both_feet() {
         let clip = Clip::new(Preset::Jump);

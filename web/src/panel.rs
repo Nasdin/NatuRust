@@ -19,19 +19,34 @@ pub(super) fn pinned(i: usize) -> bool {
     i.is_multiple_of(WIDTH) || i % WIDTH == WIDTH - 1 || i >= COUNT - WIDTH
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub(super) enum Cut {
+    #[default]
+    Slip,
+    Blouse,
+}
+
 pub(super) struct Sheet {
+    pub(super) cut: Cut,
     rest: Nodes,
     triangles: Vec<Face>,
     bends: Vec<Hinge>,
 }
 impl Sheet {
-    pub(super) fn new() -> Self {
+    pub(super) fn new(cut: Cut) -> Self {
         // Cut in material space. Each pair of triangles shares the
         // actual edge used for the bending energy, including diagonals.
         let rest: Nodes = from_fn(|i| {
             let s = (i % WIDTH) as f64 / 7. - 1.;
             let t = (i / WIDTH) as f64 / 6.;
-            [0.145 * s, 0.044 * s * s * (1. - t) - 0.247 * t, 0.]
+            // The blouse starts under the smocking and ends at the
+            // corset, well above the waist. Use those heights for both
+            // the rest lengths and the barycentric contact samples.
+            let y = match cut {
+                Cut::Slip => 0.044 * s * s * (1. - t) - 0.247 * t,
+                Cut::Blouse => (0.083 + 0.014 * s * s) * (1. - t) - (0.082 + 0.009 * s * s) * t,
+            };
+            [0.145 * s, y, 0.]
         });
         let mut triangles = Vec::new();
         let mut bends = Vec::new();
@@ -62,6 +77,7 @@ impl Sheet {
             }
         }
         Self {
+            cut,
             rest,
             triangles,
             bends,
@@ -99,7 +115,7 @@ impl Sheet {
 #[derive(Clone)]
 pub(super) struct Panel {
     // Checkpoints share the unchanging pattern and its bending constraints.
-    sheet: Rc<Sheet>,
+    pub(super) sheet: Rc<Sheet>,
     position: Field,
     velocity: Field,
     rate: [Vec3; 2],
@@ -109,9 +125,9 @@ pub(super) struct Panel {
 }
 
 impl Panel {
-    pub(super) fn new() -> Self {
+    pub(super) fn new(cut: Cut) -> Self {
         Self {
-            sheet: Rc::new(Sheet::new()),
+            sheet: Rc::new(Sheet::new(cut)),
             position: ZERO,
             velocity: ZERO,
             rate: [[0.; 3]; 2],
@@ -255,7 +271,7 @@ mod tests {
     use naturust::AT_REST;
     #[test]
     fn anchored_panel_hangs_and_swings_after_the_drive_stops() {
-        let mut cloth = Panel::new();
+        let mut cloth = Panel::new(Cut::Slip);
         let frames = [Frame::default(); 2];
         let mut leaning = AT_REST;
         leaning[1] = -7.;
@@ -286,7 +302,7 @@ mod tests {
         }
         assert!(cloth.position[0][7][0].abs() < 0.01);
         assert!(cloth.position[0][7][2].abs() < 0.01);
-        let mut fitted = Panel::new();
+        let mut fitted = Panel::new(Cut::Slip);
         for _ in 0..32 {
             fitted.advance(1. / 24., leaning, &frames, 0.);
         }

@@ -171,19 +171,20 @@ export class ArmContact {
       for (let k = 0; k < 16; k++) coefficients[k] += weight * part[k];
     }
   }
-  constrain(attrs, i, ease) {
+  constrain(attrs, i, ease, front = false) {
     const { position } = attrs;
     if (Math.abs(position.getX(i)) < 0.044 || position.getY(i) < 1.01 || position.getY(i) > 1.329)
       return;
     this.skin(attrs, i);
     const { x, y, z } = this.p.fromBufferAttribute(position, i).applyMatrix4(this.matrix);
-    if (z < -33 || y > 134) return;
+    const start = front ? 61 : -33;
+    if (z < start || y > 134) return;
     const surface = this.fields[x > 0 ? 0 : 1].bound(y, z);
     const depth = Math.abs(x) - Math.max(60, surface - ease);
-    const width = 12;
+    const width = front ? 1.5 : 12;
     if (depth <= -width) return;
     const move = depth >= width ? depth : (depth + width) ** 2 / (4 * width);
-    const fade = Math.min(1, (134 - y) / 31, (z + 33) / 32);
+    const fade = Math.min(1, (134 - y) / 31, (z - start) / 32);
     const shift = -Math.sign(x) * move * fade * fade * (3 - 2 * fade);
     // Invert only for contacts. The first inverse column converts a
     // purely lateral displacement from chest mm to bind-space metres.

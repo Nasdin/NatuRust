@@ -1,3 +1,4 @@
+import { motionNames } from "../lab-settings.js";
 // Test actual indexed triangles and the imported skeleton. Agreement with
 // the input anchors is a rendering check, not a human validation score.
 import assert from "node:assert/strict";
@@ -219,7 +220,7 @@ test("posed shoulder, elbow, wrist and knee surfaces retain their joint radii", 
   );
 });
 
-test("raising both arms keeps all five garment meshes attached to the torso", async () => {
+test("raising both arms keeps every bodice attached to the torso", async () => {
   const avatar = await actor();
   const { path, phase } = paths.at(3, 0);
   const p = new Vector3(),
@@ -228,7 +229,7 @@ test("raising both arms keeps all five garment meshes attached to the torso", as
   for (const volume of [400, 984.55]) {
     engine.configure({ volume, condition: "none", ...unit, slack: 1 });
     avatar.fit(engine.rest, volume);
-    for (const outfit of ["dress", "sports", "top", "bra", "bikini"]) {
+    for (const outfit of styles) {
       avatar.update(engine.moved, { ...settings, outfit, arms: 135 }, path, phase, engine.gaps);
       avatar.group.updateMatrixWorld(true);
       const cloth = avatar.garment.mesh;
@@ -488,7 +489,7 @@ test("the full width of every strap remains sewn to the posed front and back", a
 
 // Ray-test the span as well as the seam. A ribbon with two perfect
 // attachments can still float above or intersect a moving shoulder.
-test("the five strap cuts follow the posed shoulders between their seams", async (t) => {
+test("all strap cuts follow the posed shoulders between their seams", async (t) => {
   const a = await actor(engine.wasm);
   t.after(() => a.dispose());
   const fit = {
@@ -525,7 +526,7 @@ test("the five strap cuts follow the posed shoulders between their seams", async
     hit = new Vector3();
   const gaps = [];
   let attempted = 0;
-  for (let motion = 0; motion < 11; motion++) {
+  for (let motion = 0; motion < motionNames.length; motion++) {
     const n = engine.wasm.clip_len(motion),
       pre = engine.wasm.warmup(motion);
     engine.wasm.reset();
@@ -605,6 +606,7 @@ test("the five strap cuts follow the posed shoulders between their seams", async
 for (const [motion, label] of [
   [10, "Satin"],
   [6, "Wipe"],
+  [12, "Counter"],
 ])
   test(label + " keeps the waist, straps and arms registered throughout the reach", async (t) => {
     const a = await actor(engine.wasm);
@@ -627,12 +629,12 @@ for (const [motion, label] of [
       seamAngle = 0,
       strap = 0;
     const period = engine.wasm.clip_len(motion);
-    assert.equal(period, (motion === 10 ? 14 : 5) * 120);
+    assert.equal(period, motion === 12 ? 1130 : (motion === 10 ? 14 : 5) * 120);
     let clearance = Infinity;
     const arm = a.armSurface.arm;
     for (let n = 0; n < 2 * period; n++) {
       engine.advance(motion, n);
-      if (n < period || n % 30) continue;
+      if (n < period || (n - period) % 30) continue;
       const { path, phase } = paths.at(motion, n + 1);
       a.group.rotation.set(path.pitch, path.yaw, path.roll, "YXZ");
       a.group.position.set(path.x, path.y, path.z);

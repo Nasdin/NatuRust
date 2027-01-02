@@ -6,7 +6,7 @@ import { tableMotion } from "./path.js";
 export const glassDefaults = Object.freeze({ angle: 0, depth: 0, x: 0, y: 0, loop: false });
 export const exercise = (motion) => [0, 7, 8, 9].includes(motion);
 export const slackFor = (outfit) =>
-  study(outfit) ? 0 : outfit === "dress" ? 1 : outfit === "top" ? 0.45 : 0.08;
+  study(outfit) ? 0 : ({ dress: 1, blouse: 0.88, top: 0.45 }[outfit] ?? 0.08);
 export const iterationOptions = [1, 3, 5, 15, 30];
 const solverDefaults = { nedo: true, iterations: 5, feedback: true };
 export const motionNames = [
@@ -21,10 +21,20 @@ export const motionNames = [
   "jump",
   "pushup",
   "satin",
+  "pulse",
+  "counter",
 ];
 
 export const defaultFrame = (motion) =>
-  exercise(motion) ? "full" : motion === 2 ? "portrait" : "beauty";
+  exercise(motion)
+    ? "full"
+    : motion === 2
+      ? "portrait"
+      : motion === 11
+        ? "close"
+        : motion === 12
+          ? "table"
+          : "beauty";
 
 // A clip selects a performance, never a new fit, support or outfit.
 // Follow a manual camera choice unless the prop it frames is absent.
@@ -96,6 +106,13 @@ export function labSettings({ search = "", hash = "" } = {}, compact = false) {
     if (motion >= 0) selectMotion(state, motion);
     const volume = Number(query.get("volume"));
     if (animationVolumes.includes(volume)) state.volume = volume;
+    for (const [key, min, max] of [
+      ["softness", 1, 2],
+      ["damping", 0.25, 1],
+    ]) {
+      const value = Number(query.get(key));
+      if (value >= min && value <= max) state[key] = Math.round(100 * value) / 100;
+    }
     if (exercise(motion)) state.graph = "motion";
     const support = query.get("support");
     if (conditions.includes(support)) state.condition = support;

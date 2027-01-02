@@ -1,6 +1,7 @@
 //! Secondary motion of the articulated character. The host samples the
 //! actual skeleton in its local frames once per cycle. Integrating those
 //! samples here makes the field independent of rendering and scrubbing.
+use super::sleeve::{Drives, Swing};
 use naturust::Vec3;
 use naturust_film::elastic::{Solid, add, dot};
 use std::array::from_fn;
@@ -10,6 +11,7 @@ pub const REGIONS: usize = 14;
 type Row = [Vec3; REGIONS];
 thread_local! {
     static MOTION:RefCell<Vec<Row>>=const{RefCell::new(Vec::new())};
+    static SLEEVES: RefCell<Vec<Drives>> = const { RefCell::new(Vec::new()) };
 }
 
 // One free patch vertex over three deep points fixed to a bone.
@@ -76,6 +78,8 @@ pub extern "C" fn motion_buffer(count: usize) -> *mut f64 {
     if !(1..=1024).contains(&count) {
         return std::ptr::null_mut();
     }
+    // Reserve both output fields before the caller borrows any WASM views.
+    SLEEVES.with_borrow_mut(|s| s.resize(count, [[0.; 3]; 2]));
     MOTION.with_borrow_mut(|data| {
         data.resize(count, [[0.; 3]; REGIONS]);
         data.as_mut_ptr().cast()
@@ -89,11 +93,13 @@ pub extern "C" fn motion_buffer(count: usize) -> *mut f64 {
 pub(super) struct Response {
     offsets: Row,
     speed: Row,
+    swing: Swing,
     active: bool,
 }
 
 impl Response {
     fn step(&mut self, row: &Row, dt: f64) {
+        self.swing.step([row[2], row[3]], dt);
         static PATCHES: std::sync::OnceLock<[Patch; REGIONS]> = std::sync::OnceLock::new();
         let patches = PATCHES.get_or_init(|| from_fn(Patch::new));
         let steps = (dt * 240.).ceil() as usize;
@@ -128,6 +134,7 @@ impl Response {
         }
         self.step(&[load; REGIONS], dt);
         self.active = load != [0.; 3]
+            || self.swing.moving()
             || self
                 .offsets
                 .iter()
@@ -147,17 +154,41 @@ pub extern "C" fn live_offsets() -> *const f64 {
     })
 }
 
+#[unsafe(no_mangle)]
+pub extern "C" fn live_swing() -> *const f64 {
+    super::PAIR.with_borrow(|p| {
+        p.as_ref().map_or(std::ptr::null(), |pair| {
+            pair.body.swing.offset.as_ptr().cast()
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sleeve_motion() -> *const f64 {
+    SLEEVES.with_borrow(|s| {
+        if s.is_empty() {
+            std::ptr::null()
+        } else {
+            s.as_ptr().cast()
+        }
+    })
+}
+
 fn solve(data: &mut [Row], dt: f64) {
     let mut response = Response::default();
     let loops = 1 + (1.8 / (data.len() as f64 * dt)).ceil() as usize;
-    for lap in 0..loops {
-        for row in data.iter_mut() {
-            response.step(row, dt);
-            if lap + 1 == loops {
-                *row = response.offsets;
+    SLEEVES.with_borrow_mut(|sleeves| {
+        sleeves.resize(data.len(), [[0.; 3]; 2]);
+        for lap in 0..loops {
+            for (i, row) in data.iter_mut().enumerate() {
+                response.step(row, dt);
+                if lap + 1 == loops {
+                    *row = response.offsets;
+                    sleeves[i] = response.swing.offset;
+                }
             }
         }
-    }
+    });
 }
 
 #[unsafe(no_mangle)]

@@ -259,6 +259,9 @@ test("the same finite plane contains the skinned torso, cloth and straps with a 
     [0, 78, 45, "sports"],
     [10, 78, 0, "dress"],
     [10, 78, -90, "dress"],
+    [1, 25, 0, "blouse"],
+    [10, 78, -75, "blouse"],
+    [6, 78, 90, "blouse"],
     [6, 78, 90, "bra"],
     [8, 78, 0, "bikini"],
   ]) {
@@ -284,6 +287,12 @@ test("the same finite plane contains the skinned torso, cloth and straps with a 
     assert.ok(patches > 25, `missing flat patch on ${motion} at ${angle}°, ${patches} vertices`);
     assert.ok(inspect(a.garment.mesh, a.pane) > 5, "missing cloth contact");
     inspect(a.garment.straps.mesh, a.pane);
+    if (outfit === "blouse") {
+      inspect(a.garment.sleeves.mesh, a.pane);
+      inspect(a.garment.corset.mesh, a.pane);
+      inspect(a.garment.corset.trim.mesh, a.pane);
+      inspect(a.skirt, a.pane);
+    }
     if (outfit === "dress") checkSatin(a);
     const center = new Vector3().setFromMatrixPosition(a.pane.matrixWorld).project(camera);
     assert.ok(a.pane.hit(camera, center.x, center.y, 0));

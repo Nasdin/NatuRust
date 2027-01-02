@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { Box3, Euler, Vector3 } from "three";
-import { labSettings } from "../lab-settings.js";
+import { labSettings, motionNames } from "../lab-settings.js";
 import { zoomAt } from "../hands.js";
 import { platform } from "../exercise.js";
 import { panelStrain } from "../satin.js";
+import { bridge } from "../jersey.js";
 import { cameraState, Lenses, Paths, place } from "../stage.js";
 import { Table, tableY } from "../table.js";
 
@@ -14,6 +15,25 @@ const { instance } = await WebAssembly.instantiate(
 );
 const api = instance.exports;
 const paths = new Paths(api);
+
+test("knit tension bridges hollows without moving the contact peaks or a neighbouring thread", () => {
+  const knots = new Int32Array(7);
+  for (const tension of [0, 0.5, 1]) {
+    const support = [4, 8, 5, 2, 11, 3, 1];
+    const taut = [4, 8, 9, 10, 11, 6, 1];
+    for (const stride of [1, 3, 65]) {
+      const surface = new Float32Array(7 * stride + 2).fill(-3);
+      const expected = surface.slice();
+      support.forEach((height, i) => {
+        const k = 1 + i * stride;
+        surface[k] = height;
+        expected[k] = height + tension * (taut[i] - height);
+      });
+      bridge(surface, 1, support.length, stride, knots, tension);
+      assert.deepEqual(surface, expected);
+    }
+  }
+});
 
 test("the bias-cut panel separates compression and shear from rigid motion", () => {
   const delta = new Float64Array(315);
@@ -54,7 +74,7 @@ test("the close-up lens is shared and both strokes begin at the same mark", () =
     settings = labSettings();
   const view = { yaw: 0, pitch: 0.026, zoom: 1, panX: 0, panY: 0 };
   for (const follow of [true, false]) {
-    for (let motion = 0; motion < 11; motion++) {
+    for (let motion = 0; motion < motionNames.length; motion++) {
       const camera = lenses.for({ ...settings, motion, follow }, true);
       assert.equal(camera, lenses.portrait);
       assert.ok(camera.isPerspectiveCamera);
@@ -93,18 +113,20 @@ test("the close-up lens is shared and both strokes begin at the same mark", () =
   assert.ok(Number.isNaN(api.table_pose(6, 600, 12)));
 });
 
-test("both complete wipe paths keep the towel inside the tabletop", (t) => {
+test("all three wipe paths keep the towel inside the active worktop", (t) => {
   assert.equal(tableY, 1000 * api.table_height());
   const table = new Table();
   const cloth = new Box3(),
     surface = new Box3();
   let count = 0,
     margin = Infinity;
-  for (const motion of [10, 6]) {
+  for (const motion of [10, 12, 6]) {
     for (let n = 0; n < api.clip_len(motion); n++) {
-      table.follow(paths.at(motion, n + 1).path);
+      table.follow(paths.at(motion, n + 1).path, motion === 12);
+      assert.equal(table.bench.visible, motion !== 12);
+      assert.equal(table.island.visible, motion === 12);
       table.group.updateMatrixWorld(true);
-      surface.setFromObject(table.top);
+      surface.setFromObject(motion === 12 ? table.islandTop : table.top);
       cloth.setFromObject(table.cloth);
       assert.ok(Math.abs(surface.max.y - cloth.min.y) < 0.001);
       for (const key of ["x", "z"]) {
@@ -113,7 +135,7 @@ test("both complete wipe paths keep the towel inside the tabletop", (t) => {
       count++;
     }
   }
-  assert.equal(count, 2280);
+  assert.equal(count, 3410);
   assert.ok(margin > 9, `Insufficient clearance from the rounded edge: ${margin} mm`);
   t.diagnostic(`Minimum towel clearance over ${count} samples, ${margin.toFixed(1)} mm`);
 });

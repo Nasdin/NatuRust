@@ -1,6 +1,7 @@
-import { Take } from "./take.js";
+import { Take, counterTake, shortFrames, longFrames, takeFps } from "./take.js";
 
 const byId = (id) => document.getElementById(id);
+const duration = (frames) => (frames === longFrames ? "9.4 s" : "5 s");
 
 // Photos record the visible canvas. For 3D, freeze the output surface when
 // recording starts and replay the measured motion without the lab controls.
@@ -11,9 +12,12 @@ export function bindRecorder(view, state) {
     link = byId("downloadClip"),
     bundle = byId("bundleClip"),
     bundleLabel = bundle.querySelector("span"),
+    mode = byId("takeMode"),
+    fullCycle = mode.querySelector('[value="cycle"]'),
     error = byId("recordError"),
     timer = byId("recordTimer");
   const locked = [
+    mode,
     byId("photoChoose"),
     byId("photoExample"),
     byId("photoRemove"),
@@ -24,11 +28,24 @@ export function bindRecorder(view, state) {
   let job,
     write,
     saved,
+    liveMode = "short",
+    cycleAvailable = false,
+    frameCount = shortFrames,
     segment = 0,
     samplingAvatar = false;
+  const selectedFrames = () => (view.photo || mode.value === "short" ? shortFrames : longFrames);
+  mode.onchange = () => {
+    if (mode.value !== "cycle") liveMode = mode.value;
+    sync();
+  };
   function sync() {
     if (job) return;
     const mesh = state.mode === "mesh";
+    byId("takeOptions").hidden = !!view.photo;
+    const cycle = !view.photo && state.motion === 12 && !!state.follow && !state.glass;
+    fullCycle.hidden = fullCycle.disabled = !cycle;
+    if (cycle !== cycleAvailable || !mode.value) mode.value = cycle ? "cycle" : liveMode;
+    cycleAvailable = cycle;
     byId("bundleHelp").hidden = files.hidden || !!view.photo;
     const help = byId("clipHelp");
     if (view.photo) {
@@ -36,10 +53,17 @@ export function bindRecorder(view, state) {
       help.textContent = "Records the current view. Choose Photo for a clean clip.";
       return;
     }
-    label.textContent = mesh ? "Record mesh · 5 s" : "Record avatar · 5 s";
+    const automatic = mode.value === "cycle";
+    label.textContent =
+      (automatic ? "Export " : "Record ") +
+      (mesh ? "mesh" : "avatar") +
+      " · " +
+      duration(selectedFrames());
     if (saved) {
       const surface = saved.kind === "mesh" ? "Mesh" : "Solid avatar";
-      help.textContent = surface + " · 5 s · 24 fps";
+      help.textContent = surface + " · " + saved.frames + " frames · " + takeFps + " fps";
+    } else if (automatic) {
+      help.textContent = "Starts at frame one at 1×. Choose Live to capture touch and camera moves.";
     } else {
       help.textContent = mesh
         ? "Record the moving mesh for ComfyUI or save a video."
@@ -80,7 +104,13 @@ export function bindRecorder(view, state) {
     try {
       if (!clip.url) {
         const { motionBundle } = await import("./motion-bundle.js");
-        const zip = await motionBundle(clip.blob, clip.kind, clip.motion, clip.request.signal);
+        const zip = await motionBundle(
+          clip.blob,
+          clip.kind,
+          clip.motion,
+          clip.request.signal,
+          clip.frames,
+        );
         if (saved !== clip || job) return;
         clip.url = URL.createObjectURL(zip);
       }
@@ -107,14 +137,18 @@ export function bindRecorder(view, state) {
     const photo = !!view.photo;
     const kind = photo ? "photo" : state.mode === "mesh" ? "mesh" : "avatar";
     const motion = state.motion;
+    const automatic = !photo && mode.value === "cycle";
+    frameCount = selectedFrames();
     const request = (job = new AbortController());
     for (const button of locked) button.disabled = true;
     record.dataset.busy = "";
-    label.textContent = "Cancel recording";
+    label.textContent = automatic ? "Cancel export" : "Cancel recording";
     timer.hidden = false;
     timer.textContent = "Preparing…";
     error.hidden = files.hidden = byId("bundleHelp").hidden = true;
-    byId("clipHelp").textContent = "Keep this tab visible. Move the camera or interact with the model.";
+    byId("clipHelp").textContent = automatic
+      ? "Rendering one complete cycle at 24 fps."
+      : "Keep this tab visible. Move the camera or interact with the model.";
     byId("stage").scrollIntoView({ block: "nearest" });
 
     const failed = (e) => {
@@ -126,7 +160,7 @@ export function bindRecorder(view, state) {
     const ready = (blob) => {
       if (request !== job) return;
       clear();
-      saved = { blob, kind, motion, request: new AbortController() };
+      saved = { blob, kind, motion, frames: frameCount, request: new AbortController() };
       const ext = blob.type === "video/mp4" ? "mp4" : "webm";
       link.href = URL.createObjectURL(blob);
       link.download = "naturust-" + kind + "." + ext;
@@ -148,22 +182,30 @@ export function bindRecorder(view, state) {
       }
       return;
     }
+    const render = async (take) => {
+      label.textContent = "Cancel export";
+      const progress = (percent) => {
+        if (request === job) timer.textContent = "Rendering " + percent + "%";
+      };
+      const { renderTake } = await import("./render-take.js");
+      return renderTake(view.engine, take, kind === "mesh", progress, request.signal);
+    };
+    if (automatic) {
+      try {
+        ready(await render(counterTake(view, state)));
+      } catch (e) {
+        failed(e);
+      }
+      return;
+    }
     let take;
     write = (time, settings, pose) => {
-      take ??= new Take(time, settings);
+      take ??= new Take(time, settings, frameCount);
       const remaining = take.capture(time, settings, view, { ...(pose ?? view.pose), segment });
       samplingAvatar = remaining > 0;
       if (remaining <= 0) {
         write = null;
-        label.textContent = "Cancel export";
-        const progress = (percent) => {
-          if (request === job) timer.textContent = "Rendering " + percent + "%";
-        };
-        import("./render-take.js")
-          .then(({ renderTake }) =>
-            renderTake(view.engine, take, kind === "mesh", progress, request.signal),
-          )
-          .then(ready, failed);
+        render(take).then(ready, failed);
       }
       return remaining;
     };
@@ -184,6 +226,9 @@ export function bindRecorder(view, state) {
     },
     get samplingAvatar() {
       return samplingAvatar;
+    },
+    get duration() {
+      return frameCount / takeFps;
     },
     capture(time, settings, pose) {
       if (!write) return;

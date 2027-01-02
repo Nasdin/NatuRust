@@ -13,7 +13,7 @@ import {
 // land on the *deformed* garment, including when the trim swings forward.
 const length = 36,
   width = 4;
-const widths = { sports: 33, top: 44, dress: 8, bra: 11, bikini: 6 };
+const widths = { sports: 33, top: 44, dress: 8, bra: 11, bikini: 6, blouse: 17 };
 const origin = new Vector3(0, 1193, 35);
 // The rear stitching sits further inboard than the top of the strap.
 // Use a family of cross-sections, so the band also clears the shoulder
@@ -152,6 +152,7 @@ export class Straps {
     geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2));
     geometry.setIndex(index);
     this.width = widths[style];
+    this.structured = style === "blouse";
     this.parent = mesh;
     this.material = new MeshStandardMaterial({
       color: tint,
@@ -242,7 +243,26 @@ export class Straps {
           const lateral = smooth(Math.min(1, near * 2.55));
           const across = e.x + (x + this.width * u - e.x) * lateral;
           const r = radiusAt(limits, across, s, c);
-          const radius = r * blend + Math.hypot(e.z, e.y - 1300) * (1 - blend);
+          const seat = Math.hypot(e.z, e.y - 1300);
+          let radius = r * blend + seat * (1 - blend);
+          // A raised binding sits well above the skin. Stretch to the
+          // first tangent on the shoulder instead of diving straight
+          // from the lip to the collarbone over the first few stitches.
+          if (this.structured && near > 0 && near < 0.33) {
+            const from = t <= 0.5 ? start : end,
+              sign = t <= 0.5 ? 1 : -1;
+            for (let l = 1; l <= 10; l++) {
+              const span = (end - start) * (near + l / 36);
+              if (span >= 1.6) break;
+              const stop = from + sign * span;
+              const reach = radiusAt(limits, across, Math.sin(stop), Math.cos(stop));
+              const part = (end - start) * near;
+              const chord =
+                (seat * reach * Math.sin(span)) /
+                (reach * Math.sin(span - part) + seat * Math.sin(part));
+              radius = Math.max(radius, chord);
+            }
+          }
           const inset = 2.5 * (1 - Math.min(1, near * length));
           const bevel = (1 - 4 * u * u) * 0.57 * blend;
           pos.setXYZ(

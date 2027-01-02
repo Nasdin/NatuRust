@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Vector3 } from "three";
-import { initialShot, labSettings, selectMotion } from "../lab-settings.js";
+import { initialShot, labSettings, selectMotion, motionNames } from "../lab-settings.js";
 import { Athlete } from "../athlete.js";
 import { Engine, defaultFit } from "../engine.js";
 import { loadFigure } from "./figure.mjs";
@@ -282,7 +282,7 @@ test("expression cues keep live, paused and recorded timing independent of the w
   const engine = lab(),
     w = engine.wasm,
     paths = new Paths(w);
-  for (let motion = 0; motion < 11; motion++) {
+  for (let motion = 0; motion < motionNames.length; motion++) {
     const dt = w.interval(motion);
     const i = Math.round(1.27 / dt);
     const live = paths.at(motion, w.warmup(motion) + i + 1, i * dt);
@@ -455,11 +455,12 @@ test("the packaged avatar and fitted cloth move together without changing the in
     ["form", 400],
     ["tape", 400],
     ["dress", 534.21],
+    ["blouse", 750],
   ]) {
     e.configure({ ...defaults, volume });
     a.fit(e.rest, volume);
     a.update(e.moved, { ...defaults, outfit }, path, phase, e.gaps);
-    assert.equal(a.skirt.visible, outfit === "dress");
+    assert.equal(a.skirt.visible, outfit === "dress" || outfit === "blouse");
     assert.ok(a.mesh.geometry.attributes.position.array.every(Number.isFinite));
     if (["tape", "form"].includes(outfit)) assert.ok(!a.garment?.mesh.visible);
     else assert.ok(a.garment.mesh.geometry.attributes.position.array.every(Number.isFinite));
@@ -468,7 +469,7 @@ test("the packaged avatar and fitted cloth move together without changing the in
   a.dispose();
 });
 
-test("all seven outfits keep the face, lashes, shadow pass and camera on the solid side", async (t) => {
+test("all outfits keep the face, lashes, shadow pass and camera on the solid side", async (t) => {
   const { scene, animations } = await loadFigure();
   const a = new Athlete(scene, animations);
   t.after(() => a.dispose());
@@ -482,7 +483,7 @@ test("all seven outfits keep the face, lashes, shadow pass and camera on the sol
   a.fit(e.rest, defaults.volume);
   const material = a.mesh.material;
   let count = 0;
-  for (const outfit of ["dress", "sports", "tape", "bra", "form", "top", "bikini"]) {
+  for (const outfit of ["dress", "sports", "tape", "bra", "form", "top", "bikini", "blouse"]) {
     const s = { ...labSettings(), outfit, scatter: 1.19, detail: 0.74 };
     a.update(e.moved, s, path, phase, e.gaps);
     assert.equal(lashes.mock.callCount(), ++count);

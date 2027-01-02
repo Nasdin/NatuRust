@@ -80,6 +80,9 @@
         <path d="M2 7q3 14 5 10c4-13 7-13 10 0q2 4 5-10M4 21h5m6 0h5" />
         <circle cx="12" cy="6" r="2" />
       </symbol>
+      <symbol id="i-pulse" viewBox="0 0 24 24">
+        <path d="M2 12c3 0 3-7 5-7s3 14 5 14 3-14 5-14 2 7 5 7" />
+      </symbol>
       <symbol id="i-dance" viewBox="0 0 24 24">
         <path d="M8 17V6l12-3v12M8 10l12-3" />
         <ellipse cx="5" cy="18" rx="3" ry="2.4" />
@@ -412,6 +415,12 @@
             ><button data-motion="9">
               <svg><use href="#i-push" /></svg>Push-up
             </button>
+            <button data-motion="11" title="2 Hz vertical motion, 52 mm peak to peak">
+              <svg><use href="#i-pulse" /></svg>Pulse
+            </button>
+            <button data-motion="12" title="Three passes over the counter in 226 video frames">
+              <svg><use href="#i-wipe" /></svg>Counter · 9.4 s
+            </button>
           </div>
           <label class="toggle"
             >Animate whole body<input type="checkbox" id="follow" /><span></span
@@ -588,6 +597,7 @@
           <label for="outfit"
             >Outfit<select id="outfit">
               <option value="dress" selected>Satin dress</option>
+              <option value="blouse">Blouse &amp; corset</option>
               <option value="bra">Bra</option>
               <option value="sports">Sports bra</option>
               <option value="bikini">Bikini</option>
@@ -645,6 +655,14 @@
         </fieldset>
 
         <div class="record-actions">
+          <label class="take-mode" id="takeOptions" for="takeMode">
+            Capture
+            <select id="takeMode">
+              <option value="short">Live · 5 s</option>
+              <option value="long">Live · 9.4 s</option>
+              <option value="cycle" hidden disabled>Full cycle · 9.4 s</option>
+            </select>
+          </label>
           <button class="primary" id="recordClip" aria-describedby="clipHelp">
             <svg><use href="#i-record" /></svg><span>Record avatar · 5 s</span>
           </button>
@@ -864,7 +882,7 @@
         refine the tissue and fabric in your browser.
       </p>
       <div class="view-buttons" role="group" aria-label="Guide video">
-        <button aria-controls="comparisonPanel" aria-pressed="true">All 11 motions</button>
+        <button aria-controls="comparisonPanel" aria-pressed="true">11-motion reel</button>
         <button aria-controls="lightingPanel" aria-pressed="false">Lighting</button>
       </div>
       <section id="comparisonPanel" hidden>
@@ -875,7 +893,7 @@
           muted
           preload="none"
           data-poster-src="./motions.jpg"
-          aria-label="All 11 motions paired with the Face camera"
+          aria-label="11 motions paired with the Face camera"
         >
           <track kind="captions" src="./motions.vtt" srclang="en" label="English" />
         </video>
@@ -971,19 +989,31 @@
         see the simulated force on each side in newtons.
         <a href="./cloth-feedback.mp4" target="_blank" rel="noopener">Watch both runs side by side ↗</a>
       </p>
+      <h3>Blouse and corset</h3>
+      <p>
+        Choose <strong>Pulse</strong> and <strong>Blouse &amp; corset</strong>. The gathers and sleeves
+        move while the corset holds the waist. Orbit the model to see the folds move around each cuff.
+        <a href="./layered-cloth.mp4" target="_blank" rel="noopener">Watch the 15 s turntable ↗</a>
+      </p>
       <h3>Save a recording</h3>
       <p>
         Choose <strong>Mesh</strong> for a wireframe or <strong>Solid</strong> for a shaded avatar. Split
-        exports the solid side. Press Play for a moving preset, then select <strong>Record</strong> and
-        keep the tab visible for five seconds. Your motion, camera and touch are recorded without
-        controls or charts. Download the video before you leave Motion Lab.
+        exports the solid side. Choose <strong>Live</strong> for 5 or 9.4 seconds. Press Play and select
+        <strong>Record</strong>. Keep this tab visible to capture motion, camera and touch. Download your
+        video before leaving Motion Lab.
+      </p>
+      <p>
+        For three passes across a kitchen island, choose <strong>Counter</strong> with whole-body motion
+        on and Glass off. <strong>Full cycle</strong> exports 226 frames at 24 fps from frame one, even
+        when paused. The camera stays where you placed it.
       </p>
       <h3>Use your motion in ComfyUI</h3>
       <p>
         After a 3D recording, select <strong>ComfyUI ZIP</strong>. Unzip the folder, copy its inputs into
         ComfyUI and open the workflow. Replace the sample portrait with your own fictional adult
         character. MiniMax H3 runs separately on a compatible GPU and interprets the motion.
-        <a href="./motion-example.zip" download>Try the Wipe ZIP</a> ·
+        <a href="./counter-example.zip" download>Counter ZIP · 9.4 s</a> ·
+        <a href="./motion-example.zip" download>Wipe ZIP · 5 s</a> ·
         <a
           href="https://github.com/Nasdin/NatuRust-Nedo/blob/main/comfyui/README.md"
           target="_blank"

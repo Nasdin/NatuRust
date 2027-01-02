@@ -19,10 +19,12 @@ pub enum Preset {
     #[cfg_attr(feature = "cli", value(name = "pushup", alias = "push-up"))]
     PushUp,
     Satin,
+    Pulse,
+    Counter,
 }
 
 impl Preset {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 13] = [
         Self::Run,
         Self::Bounce,
         Self::Dance,
@@ -34,9 +36,11 @@ impl Preset {
         Self::Jump,
         Self::PushUp,
         Self::Satin,
+        Self::Pulse,
+        Self::Counter,
     ];
 
-    /// Table actions differ in their hand path and timing. Both drive the
+    /// Table actions differ in their hand path and timing. They drive the
     /// same shoulder, elbow and contact rig from targets in world space.
     pub fn table_frame(self, index: usize) -> Option<crate::WipeFrame> {
         if index >= exercise::period(self) {
@@ -44,6 +48,7 @@ impl Preset {
         }
         match self {
             Self::Satin => Some(crate::sweep(index)),
+            Self::Counter => Some(crate::counter(index)),
             Self::Wipe => Some(crate::WipeFrame::at(index)),
             _ => None,
         }
@@ -54,6 +59,7 @@ impl Preset {
 pub struct Clip {
     pub samples: Vec<(Drive, f64)>,
     pub dt: f64,
+    calibration: bool,
     pub(crate) reaches: Vec<[crate::Reach; 2]>,
 }
 
@@ -84,7 +90,26 @@ impl Clip {
                 (2.0 / 3.0) / 111.0,
             ),
             Preset::Bounce => Self::bounce(),
+            Preset::Pulse => {
+                // 26 mm sine at two cycles per second. The drive is
+                // gravity minus analytic acceleration, with no spin.
+                let samples = (0..exercise::period(preset))
+                    .map(|i| {
+                        let y = rig_frame(preset, i).unwrap().torso[1];
+                        let mut force = AT_REST;
+                        force[1] += (2. * TAU).powi(2) * y;
+                        (force, 0.)
+                    })
+                    .collect();
+                Self {
+                    samples,
+                    dt: 1. / 120.,
+                    calibration: true,
+                    reaches: Vec::new(),
+                }
+            }
             Preset::Rest => Self {
+                calibration: false,
                 samples: vec![(AT_REST, 0.0)],
                 reaches: Vec::new(),
                 dt: 1.0 / 120.0,
@@ -118,13 +143,24 @@ impl Clip {
         self.arms(index, 24.)
     }
 
-    /// Complete cycles up to at least 3.6 s, always ending at phase zero.
+    /// Pulse is a controlled input. The fitted model already responds to
+    /// its prescribed acceleration. Remove that part from the extra body
+    /// sway, preserving any simultaneous user input and contact forces.
+    pub fn tissue_drive(&self, source: Drive, mut drive: Drive) -> Drive {
+        if self.calibration {
+            drive[1] -= source[1] - AT_REST[1];
+        }
+        drive
+    }
+
+    /// Settle for whole cycles, always ending at phase zero.
     pub fn warmup(&self) -> usize {
         let count = self.samples.len();
         if count == 0 || !self.dt.is_finite() || self.dt <= 0. {
             return 0;
         }
-        let cycles = (3.6 / self.dt / count as f64).ceil() as usize;
+        let seconds = if self.calibration { 9. } else { 3.6 };
+        let cycles = (seconds / self.dt / count as f64).ceil() as usize;
         cycles.saturating_mul(count)
     }
 
@@ -149,6 +185,7 @@ impl Clip {
             .collect();
         Self {
             samples,
+            calibration: false,
             dt,
             reaches: Vec::new(),
         }
@@ -178,6 +215,7 @@ impl Clip {
             .collect();
         Self {
             samples,
+            calibration: false,
             reaches: Vec::new(),
             dt: 1.0 / 120.0,
         }
@@ -215,6 +253,7 @@ impl Clip {
         }
         Self {
             reaches,
+            calibration: false,
             samples: drives.into_iter().zip(swings).collect(),
             dt: 1. / 120.,
         }

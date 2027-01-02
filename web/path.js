@@ -9,7 +9,7 @@ function integrate(values, dt) {
   return out.map((x) => x - offset);
 }
 
-export const tableMotion = (clip) => clip === 6 || clip === 10;
+export const tableMotion = (clip) => clip === 6 || clip === 10 || clip === 12;
 
 // Keep these scalar channels flat. The live player and the recorder can
 // then interpolate the very same shoulder, wrist, head and foot targets.
@@ -33,7 +33,7 @@ function dancePath(api, index) {
   return Object.fromEntries(danceKeys.map((key, axis) => [key, api.dance_pose(index, axis)]));
 }
 
-// The two table strokes share one retargeted skeleton. Read the base pose
+// The table motions share one retargeted skeleton. Read the base pose
 // from Rust, independent of temporary manual overrides or glass contact.
 function tablePath(api, clip, i) {
   const at = (axis) => api.table_pose(clip, i, axis);

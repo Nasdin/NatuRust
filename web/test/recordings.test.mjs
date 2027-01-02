@@ -5,7 +5,10 @@ import { strFromU8, unzipSync } from "fflate";
 import { Athlete } from "../athlete.js";
 import { motionBundle, packTake } from "../motion-bundle.js";
 import { bindRecorder } from "../recordings.js";
-import { takeFps, takeSeconds } from "../take.js";
+import { Engine } from "../engine.js";
+import { labSettings } from "../lab-settings.js";
+import { homePitch } from "../stage.js";
+import { advanceDisplay, counterTake, longFrames, Take, takeFps, takeSeconds } from "../take.js";
 
 const read = (file) => readFile(new URL("../../" + file, import.meta.url));
 const graphFile = "motion-h3.json";
@@ -134,7 +137,7 @@ test("recording locks every source and cancellation restores the current surface
     label = button.querySelector("span");
   recorder.sync();
   assert.equal(label.textContent, "Record mesh · 5 s");
-  const sources = ["photoChoose", "photoExample", "photoRemove", "defaults"];
+  const sources = ["photoChoose", "photoExample", "photoRemove", "defaults", "takeMode"];
   await button.onclick();
   assert.ok(recorder.active);
   for (const id of sources) assert.ok(element(id).disabled);
@@ -147,4 +150,134 @@ test("recording locks every source and cancellation restores the current surface
   assert.equal(recorder.busy, false);
   assert.ok(element("takeFiles").hidden);
   assert.ok(element("recordTimer").hidden);
+  const length = element("takeMode");
+  length.value = "long";
+  length.onchange();
+  assert.equal(label.textContent, "Record avatar · 9.4 s");
+  state.motion = 12;
+  state.follow = true;
+  recorder.sync();
+  assert.equal(length.value, "cycle");
+  assert.equal(label.textContent, "Export avatar · 9.4 s");
+  state.glass = {};
+  recorder.sync();
+  assert.equal(length.value, "long");
+  length.value = "short";
+  length.onchange();
+  assert.equal(label.textContent, "Record avatar · 5 s");
+});
+
+test("Counter exports an independent 226-frame cycle at five solver steps per video frame", async () => {
+  const module = await WebAssembly.compile(await read("dist/naturust-simd.wasm"));
+  const engine = new Engine(new WebAssembly.Instance(module), module);
+  const settings = labSettings({ search: "?motion=counter&outfit=blouse&light=window&view=solid" });
+  assert.equal(settings.frame, "table");
+  engine.configure(settings);
+  engine.advance(12, 31);
+  const before = engine.moved.map((v) => v.slice());
+  const view = { engine, yaw: 0, pitch: homePitch, scale: 2, zoom: 1, panX: 6, panY: 0 };
+  const take = counterTake(view, settings);
+  assert.deepEqual([take.width, take.height, take.frames.length, take.frameCount], [608, 896, 226, 226]);
+  assert.deepEqual(engine.moved, before);
+  let reversals = 0,
+    sign = 0,
+    x;
+  const first = take.at(0);
+  for (let i = 0; i < longFrames; i++) {
+    const f = take.at(i / 24);
+    assert.equal(f.view.panX, 3);
+    assert.equal(f.view.pitch, homePitch);
+    assert.ok(Math.abs(f.step.phase - i / 226) < 1e-10);
+    assert.deepEqual(f.step.path.hands[1], first.step.path.hands[1]);
+    const next = f.step.path.hands[0][0];
+    if (x !== undefined) {
+      const direction = Math.sign(next - x);
+      if (direction !== sign && sign) reversals++;
+      sign = direction;
+    }
+    x = next;
+  }
+  assert.equal(reversals, 5);
+  const live = new Take(0, settings, longFrames);
+  let steps = 0;
+  live.capture(0, settings, view, first.step);
+  advanceDisplay(
+    0,
+    10000,
+    () => steps++,
+    (t) => live.capture(t, settings, view, first.step),
+    live.duration,
+  );
+  assert.equal(steps, longFrames);
+  assert.equal(live.frames.length, longFrames);
+  assert.equal(live.capture(10000, settings, view, first.step), 0);
+  assert.throws(() => new Take(0, settings, 224), RangeError);
+});
+
+function checkLongGraph(files, filename, portrait) {
+  const workflow = JSON.parse(strFromU8(files[graphFile]));
+  const api = JSON.parse(strFromU8(files["api/motion-h3.api.json"]));
+  const nodes = new Map(workflow.nodes.map((n) => [n.id, n]));
+  assert.equal(nodes.size, 21);
+  assert.equal(workflow.links.length, 23);
+  assert.equal(Object.keys(api).length, nodes.size);
+  for (const [id, src, out, dest, slot, type] of workflow.links) {
+    const a = nodes.get(src),
+      b = nodes.get(dest),
+      input = b.inputs[slot];
+    assert.ok(a.order < b.order);
+    assert.equal(a.outputs[out].type, type);
+    assert.ok(a.outputs[out].links.includes(id));
+    assert.equal(input.type, type);
+    assert.equal(input.link, id);
+    assert.deepEqual(api[dest].inputs[input.name], [String(src), out]);
+  }
+  for (const [id, n] of nodes) assert.equal(api[id].class_type, n.type);
+  assert.equal(nodes.get(1).widgets_values[0], portrait);
+  assert.equal(nodes.get(2).widgets_values[0], filename);
+  assert.equal(api[1].inputs.image, portrait);
+  assert.equal(api[2].inputs.file, filename);
+  assert.equal(api[3].class_type, "GetVideoComponents");
+  const h3 = api[7].inputs;
+  assert.deepEqual(h3["ref_videos.ref_video_0"], ["3", 0]);
+  assert.deepEqual(nodes.get(7).widgets_values, [h3.prompt, 608, 896, 226, "match"]);
+  assert.deepEqual([h3.width, h3.height, h3.length, api[21].inputs.fps], [608, 896, 226, 24]);
+  assert.equal(api[24].class_type, "SaveLatent");
+  assert.equal(api[11].inputs.steps, 4);
+  assert.deepEqual(
+    [9, 28, 20].map((i) => api[i].inputs.strength_model),
+    [0.8, 0.45, 1],
+  );
+  assert.ok(
+    !workflow.nodes.some((n) =>
+      ["ImageFromBatch", "RepeatImageBatch", "BatchImagesNode"].includes(n.type),
+    ),
+  );
+  const weights = workflow.nodes.flatMap((n) => n.properties.models ?? []);
+  assert.equal(weights.length, 7);
+  for (const m of weights) {
+    assert.match(m.hash, /^[0-9a-f]{64}$/);
+    assert.match(m.url, /\/resolve\/[0-9a-f]{40}\//);
+    assert.ok(strFromU8(files["README.txt"]).includes(m.url));
+  }
+  return { workflow, api };
+}
+
+test("the 226-frame starter and personal ZIPs have equivalent editor and API graphs", async () => {
+  const starter = unzipSync(await read("dist/counter-example.zip"));
+  const { workflow, api } = checkLongGraph(starter, "naturust-counter.mp4", "naturust-counter.png");
+  assert.deepEqual(workflow, JSON.parse(await read("comfyui/counter-h3.json")));
+  assert.deepEqual(api, JSON.parse(await read("comfyui/counter-h3.api.json")));
+  assert.ok(
+    (await read("assets/demos/counter-guide.mp4")).equals(starter["input/naturust-counter.mp4"]),
+  );
+  assert.ok((await read("web/media/counter.png")).equals(starter["input/naturust-counter.png"]));
+  const demo = packTake(new Uint8Array([1, 2]), new Uint8Array([3]), "user.webm", "jersey", 226);
+  const personal = checkLongGraph(
+    unzipSync(new Uint8Array(await demo.arrayBuffer())),
+    "user.webm",
+    "naturust-jersey.png",
+  );
+  assert.doesNotMatch(personal.api[7].inputs.prompt, /kitchen|counter|cardigan/);
+  assert.match(api[7].inputs.prompt, /kitchen/);
 });

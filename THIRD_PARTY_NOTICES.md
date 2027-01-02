@@ -63,4 +63,10 @@ The head, limbs, skeleton, walk and run cycles derive from [Woman Base Mesh by G
 
 ## Photo examples
 
-The Jersey, Forward lean and Close-up samples are original still images of fictional adults created with OpenAI ImageGen. The Jersey GIF and MP4 show the browser simulation applied to a single portrait. The other motion examples are renders of the 3D rig.
+The Jersey, Forward lean, Counter and Close-up samples are original still images of fictional adults created with OpenAI ImageGen. The Jersey GIF and MP4 show the browser simulation applied to a single portrait. The Counter guide is a recording of our 3D rig. Its portrait was made from frame zero as a pose reference.
+
+## Layered clothing and motion transfer
+
+The [symplect3d dressed soft-body notes](https://github.com/tuzuminami/symplect3d/blob/965b58fdc5f9a11b504c71fb19c48c7b47b3b346/prompts/dressed-softbody-tips.ja.md) informed the garment study, sinusoidal input, camera treatment and checks. NatuRust implements the outfit and all garment motion locally. No symplect3d scene or model is bundled.
+
+The optional [MiniMax H3 workflows](comfyui/README.md) contain graph definitions, original inputs and model references. Users obtain the weights separately under the [MiniMax H3 license](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) and the terms of the linked adapters. No H3-generated video is distributed here.

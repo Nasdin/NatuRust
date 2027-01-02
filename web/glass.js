@@ -108,7 +108,11 @@ export class GlassPane extends Mesh {
     // visible face before accepting a grip through a back or a sleeve.
     const exact = local.intersectBox(this.bounds, new Vector3()) ?? entry;
     ray.far = exact.applyMatrix4(this.matrixWorld).distanceTo(ray.ray.origin);
-    for (const mesh of [actor.mesh, actor.garment?.mesh, actor.garment?.straps?.mesh, actor.skirt]) {
+    const surfaces = [actor.mesh, actor.skirt];
+    actor.garment?.mesh?.traverseVisible((mesh) => {
+      if (mesh.isMesh) surfaces.push(mesh);
+    });
+    for (const mesh of surfaces) {
       if (!mesh?.visible) continue;
       // Skinning moves the bounding sphere away from its bind pose.
       if (mesh.isSkinnedMesh) mesh.computeBoundingSphere();

@@ -139,8 +139,8 @@ class Limb {
       .applyQuaternion(this.parent.clone().invert());
     const angle = 0.62 * Math.atan2(swing.z, -swing.y) + 0.07;
     const flex = angle + 1.73 + 0.13 * swing.z;
-    const above = vec(0.14 * sign, -Math.cos(angle), Math.sin(angle)).normalize();
-    const below = vec(-sign * (0.27 + 0.17 * swing.z), -Math.cos(flex), Math.sin(flex)).normalize();
+    const above = vec(0.34 * sign, -Math.cos(angle), Math.sin(angle)).normalize();
+    const below = vec(-sign * (0.26 + 0.16 * swing.z), -Math.cos(flex), Math.sin(flex)).normalize();
     const joint = this.base.clone().addScaledVector(above, this.upper);
     const target = joint.clone().addScaledVector(below, this.lower);
     const hand = q().setFromUnitVectors(vec(sign * 0.21, -1, 0.16).normalize(), below);
@@ -384,7 +384,7 @@ export class Exercise {
     }
     const table = tableMotion(motion);
     const dance = motion === 2;
-    const stance = table || dance || [1, 4, 5].includes(motion);
+    const stance = table || dance || [1, 4, 5, 11].includes(motion);
     if (!stance && motion !== 8 && motion !== 9) return false;
     const inverse = q()
       .setFromEuler(new Euler(pose.pitch, pose.yaw, pose.roll, "YXZ"))

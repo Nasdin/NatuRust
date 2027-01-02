@@ -185,7 +185,11 @@ mod tests {
     #[test]
     fn every_reach_respects_the_bone_lengths_and_the_table() {
         let span = |a: Vec3, b: Vec3| (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt();
-        for preset in [crate::Preset::Satin, crate::Preset::Wipe] {
+        for preset in [
+            crate::Preset::Satin,
+            crate::Preset::Wipe,
+            crate::Preset::Counter,
+        ] {
             let clip = crate::Clip::new(preset);
             for i in 0..clip.samples.len() {
                 let pose = preset.table_frame(i).unwrap();

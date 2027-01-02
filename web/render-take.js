@@ -1,20 +1,19 @@
 import { Color, Scene, WebGLRenderer } from "three";
 import { place, Lenses } from "./stage.js";
-import { takeFps as fps, takeSeconds } from "./take.js";
+import { takeFps as fps } from "./take.js";
 import { Athlete, lightStage } from "./athlete.js";
 import { platform } from "./exercise.js";
 import { clipEncoder } from "./clip-encoder.js";
-const width = 576,
-  height = 768;
 
 class TakeRenderer {
-  constructor(lab, settings, avatar) {
+  constructor(lab, settings, avatar, width, height) {
     this.engine = lab.fork();
     this.engine.configure(settings);
     this.avatar = avatar;
     avatar.attachSolver(this.engine.wasm);
     this.avatar.fit(this.engine.rest, settings.volume);
     this.fit = [settings.volume, settings.condition].join("/");
+    this.outfit = settings.outfit;
     this.scene = new Scene();
     this.scene.background = new Color(0x243544);
     this.ground = platform();
@@ -27,6 +26,7 @@ class TakeRenderer {
   }
 
   frame(sample, mesh) {
+    const { width, height } = this.canvas;
     const {
       settings,
       step: { path, phase },
@@ -42,7 +42,8 @@ class TakeRenderer {
       this.engine.configure(settings);
       this.avatar.fit(this.engine.rest, settings.volume);
       this.fit = fit;
-    }
+    } else if (this.outfit !== settings.outfit) this.engine.setGarment(settings);
+    this.outfit = settings.outfit;
     const camera = this.lenses.for(settings, true);
     const { orientation, offset, aim } = place(
       camera,
@@ -83,9 +84,9 @@ export async function renderTake(lab, take, mesh, progress, signal) {
   let rig, encoder;
   try {
     signal.throwIfAborted();
-    rig = new TakeRenderer(lab, take.initial, avatar);
+    rig = new TakeRenderer(lab, take.initial, avatar, take.width, take.height);
     encoder = await clipEncoder(rig.canvas, fps, mesh ? 6_000_000 : 3_600_000, signal);
-    const frames = takeSeconds * fps;
+    const frames = take.frameCount;
     for (let i = 0; i < frames; i++) {
       signal.throwIfAborted();
       rig.frame(take.at(i / fps), mesh);

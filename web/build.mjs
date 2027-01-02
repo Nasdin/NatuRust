@@ -5,6 +5,7 @@ import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { examples } from "./photo-source.js";
 import { packTake } from "./motion-bundle.js";
+import { longFrames } from "./take.js";
 import { zipSync, unzipSync } from "fflate";
 import { build } from "esbuild";
 
@@ -57,10 +58,12 @@ const files = new Map([
   ["../assets/photo-take.mp4", "photo-take.mp4"],
   ["../assets/glass.mp4", "glass.mp4"],
   ["../assets/cloth-feedback.mp4", "cloth-feedback.mp4"],
+  ["../assets/layered-cloth.mp4", "layered-cloth.mp4"],
   ["../assets/wardrobe.mp4", "wardrobe.mp4"],
   ["../assets/skin.vtt", "skin.vtt"],
   ["../assets/skin.jpg", "skin.jpg"],
   ["media/athlete.glb", "athlete.glb"],
+  ["media/counter.png", "counter.png"],
   ...examples.map((name) => ["media/" + name + ".png", name + ".png"]),
   // Refresh the small picker images with cwebp -resize 256 0 -q 78 -m 6 -metadata none.
   ...examples.map((name) => ["media/" + name + "-preview.webp", name + "-preview.webp"]),
@@ -170,6 +173,14 @@ const starter = packTake(
   "table",
 );
 await writeFile(join(out, "motion-example.zip"), new Uint8Array(await starter.arrayBuffer()));
+const counter = packTake(
+  await readFile("../assets/demos/counter-guide.mp4"),
+  await readFile("media/counter.png"),
+  "naturust-counter.mp4",
+  "counter",
+  longFrames,
+);
+await writeFile(join(out, "counter-example.zip"), new Uint8Array(await counter.arrayBuffer()));
 
 // Content-derived versioning also works from a source archive without Git.
 const hash = createHash("sha256");
@@ -179,6 +190,7 @@ const published = [
   "photo-worker.js",
   "photo-heif.js",
   "replay.zip",
+  "counter-example.zip",
   "motion-example.zip",
   ...Object.keys(result.metafile.outputs).map((p) => p.split(/[\\/]/).pop()),
 ];

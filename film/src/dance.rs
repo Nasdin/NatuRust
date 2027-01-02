@@ -98,8 +98,8 @@ fn gesture(t: f64, s: f64, peace: f64, sway: f64, waist: Gesture) -> Gesture {
     let bob = hold(t, 0.03, 0.28, 0.44, 0.72);
     let flick = (TAU * (t - 0.84)).sin();
     let cheek = Gesture {
-        wrist: [s * (101. - 6. * bob), 181. + 16. * bob, 87.],
-        pole: [s * 0.12, -1., 0.12],
+        wrist: [s * (108. - 5. * bob), 181. + 16. * bob, 123.],
+        pole: [s * 0.24, -1., 0.12],
         palm: [-1.57, -s * 1.14, s * 0.085],
         turn: 0.31,
         rise: 0.13,

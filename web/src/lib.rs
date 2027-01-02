@@ -11,6 +11,7 @@ mod neckline;
 mod panel;
 mod photo;
 mod refine;
+mod sleeve;
 use naturust::{CONDITIONS, Config, Drive, Frame, Side};
 use naturust_film::{AvatarModel, Clip, Preset, Reach, Tissue, WipeFrame, rig_frame};
 use std::{cell::RefCell, ptr};
@@ -54,10 +55,12 @@ impl Pair {
         arm: f64,
         hold: [f64; 2],
         reach: Option<[Reach; 2]>,
+        clip: Option<&Clip>,
     ) -> bool {
         if !(0.0..=60.0).contains(&dt) || dt == 0. {
             return false;
         }
+        let source = drive;
         let live_load = self.interaction.drive(dt, &mut drive, hold);
         self.body.live(live_load, dt);
         for (model, output) in self.models.iter_mut().zip(&mut self.moved) {
@@ -74,8 +77,9 @@ impl Pair {
         if let Some(mut reach) = reach {
             self.glass
                 .make_room(&mut reach, dt, &self.models, &self.moved, self.arm_track());
+            let secondary = clip.map_or(drive, |clip| clip.tissue_drive(source, drive));
             self.tissue
-                .apply(dt, drive, &reach, &self.models, &mut self.moved);
+                .apply(dt, secondary, &reach, &self.models, &mut self.moved);
         }
         self.interaction
             .displace(dt, &self.models, &mut self.moved, self.tissue.plane());
@@ -169,7 +173,8 @@ pub extern "C" fn wipe_joint(index: usize, arm: usize, joint: usize, axis: usize
 /// separately to both arms, including when replaying a recorded pose.
 #[unsafe(no_mangle)]
 pub extern "C" fn table_pose(clip: usize, index: usize, axis: usize) -> f64 {
-    let Some(&preset @ (Preset::Satin | Preset::Wipe)) = Preset::ALL.get(clip) else {
+    let Some(&preset @ (Preset::Satin | Preset::Wipe | Preset::Counter)) = Preset::ALL.get(clip)
+    else {
         return f64::NAN;
     };
     if (12..=21).contains(&axis) {
@@ -190,6 +195,7 @@ pub extern "C" fn table_pose(clip: usize, index: usize, axis: usize) -> f64 {
     };
     match axis {
         0..=5 => pose.arms[axis / 3][2][axis % 3],
+        6..=8 if preset == Preset::Counter => naturust_film::counter_head(index)[axis - 6],
         6..=8 if preset == Preset::Wipe => {
             let [_, _, _, pitch, yaw, roll] = pose.torso;
             let [p, y, r] = naturust_film::sweep_head(0);
@@ -346,7 +352,7 @@ pub extern "C" fn play(clip: usize, index: usize) -> bool {
         PAIR.with_borrow_mut(|pair| {
             pair.as_mut().is_some_and(|p| {
                 p.cue = Some((clip, i));
-                p.step(c.dt, drive, arm, [0.; 2], p.arms(c, i))
+                p.step(c.dt, drive, arm, [0.; 2], p.arms(c, i), Some(c))
             })
         })
     })
@@ -424,7 +430,7 @@ pub extern "C" fn hold(dt: f64, pitch: f64, roll: f64, arm: f64) -> bool {
                 Some((clip, i)) => CLIPS.with(|clips| p.arms(&clips[clip], i)),
                 None => Some(Reach::spread(p.spread, arm)),
             };
-            p.step(dt, naturust::AT_REST, arm, [pitch, roll], reach)
+            p.step(dt, naturust::AT_REST, arm, [pitch, roll], reach, None)
         })
     })
 }
@@ -450,7 +456,7 @@ pub extern "C" fn step(
             // A held manual pose can have contact without a clip cue.
             p.cue = None;
             p.tissue = Tissue::default();
-            p.step(dt, drive, arm, [0.; 2], None)
+            p.step(dt, drive, arm, [0.; 2], None, None)
         })
     })
 }

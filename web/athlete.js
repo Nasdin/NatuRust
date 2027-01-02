@@ -317,6 +317,7 @@ export class Athlete {
     if (this.garment) {
       this.garment.grid.value = layer;
       this.garment.straps.surface(!!layer);
+      if (this.garment.corset) this.garment.corset.trim.mesh.visible = !layer;
     }
     this.skirt.grid.value = layer;
   }
@@ -360,7 +361,7 @@ export class Athlete {
     phase,
     gaps,
     panel,
-    { pressing = false, plane = 0, response, glass, turns } = {},
+    { pressing = false, plane = 0, response, swing, glass, turns } = {},
   ) {
     const { outfit, fabric, arms, motion, follow, slack = 1 } = settings;
     this.uniforms.nrDetail.value = settings.detail ?? 1;
@@ -368,7 +369,8 @@ export class Athlete {
     const positions = this.mesh.geometry.attributes.position.array;
     positions.set(this.base);
     let row;
-    if (this.body) ({ row, moved, panel } = this.body.refine(settings, phase, moved, panel, response));
+    if (this.body)
+      ({ row, moved, panel } = this.body.refine(settings, phase, moved, panel, response, swing));
     this.motion.apply(
       this.mesh.geometry.attributes.position,
       this.base,
@@ -424,7 +426,7 @@ export class Athlete {
     );
     this.uniforms.nrSkull.value.setFromMatrix4(this.headPose.extractRotation(this.headPose));
     const contact =
-      this.body || glass
+      this.body || glass || outfit === "blouse"
         ? this.armSurface.update(this.chest, follow && pose.hands ? pose : null, this.group)
         : null;
     if (glass && !this.pane) {
@@ -461,10 +463,23 @@ export class Athlete {
     this.refreshNormals();
     if (this.garment) {
       this.garment.mesh.visible = clothed;
-      if (clothed)
-        this.garment.update(this.tint, gaps, panel, slack, this.chest, this.body ? contact : null, pane);
+      if (clothed) {
+        const sleeves = this.garment.sleeves;
+        sleeves?.prepare(contact, slack);
+        const field = sleeves && this.body?.sleeves(sleeves, settings);
+        this.garment.update(
+          this.tint,
+          gaps,
+          panel,
+          slack,
+          this.chest,
+          this.body || sleeves ? contact : null,
+          pane,
+          field,
+        );
+      }
     }
-    this.skirt.visible = outfit === "dress";
+    this.skirt.visible = outfit === "dress" || outfit === "blouse";
     if (this.skirt.visible)
       this.skirt.update(
         this.garment.mesh,
@@ -472,6 +487,7 @@ export class Athlete {
         panel,
         follow && (exercise(motion) || motion === 2),
         pane,
+        this.garment.corset?.mesh.material.color,
       );
   }
 
