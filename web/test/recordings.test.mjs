@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import { strFromU8, unzipSync } from "fflate";
 import { MeshStandardMaterial, Texture } from "three";
@@ -15,6 +15,26 @@ import { homePitch } from "../stage.js";
 import { advanceDisplay, counterTake, longFrames, Take, takeFps, takeSeconds } from "../take.js";
 
 const read = (file) => readFile(new URL("../../" + file, import.meta.url));
+
+test("the Python tools load with either ZIP and stay out of the initial viewer", async () => {
+  const root = new URL("../../dist/", import.meta.url);
+  const files = await readdir(root);
+  async function importsKit(entry) {
+    assert.ok(entry);
+    const queue = new Set([entry]);
+    for (const file of queue) {
+      const code = await read("dist/" + file);
+      if (code.includes("def default_guide(")) return true;
+      // Follow static ES imports only. A dynamic import waits for a user action.
+      for (const [, name] of code.toString().matchAll(/(?:from|import)\s*["']\.\/([\w.-]+\.js)["']/g))
+        queue.add(name);
+    }
+    return false;
+  }
+  assert.equal(await importsKit("app.js"), false);
+  for (const prefix of ["motion-bundle-", "wan-bundle-"])
+    assert.equal(await importsKit(files.find((name) => name.startsWith(prefix))), true);
+});
 const graphFile = "motion-h3.json";
 const graph = JSON.parse(await read("comfyui/" + graphFile));
 

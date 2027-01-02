@@ -247,6 +247,11 @@
       stroke-width: 1.5;
       opacity: 0.85;
     }
+    .chart circle {
+      stroke: #111418;
+      stroke-width: 1.5;
+      fill: currentColor;
+    }
     input {
       position: absolute;
       inset: 0 -9px;
@@ -278,14 +283,20 @@
     }
     #turns {
       display: flex;
+      flex-wrap: wrap;
       gap: 6px;
       margin: 18px 0 8px;
     }
     #turns button {
-      flex: 1;
+      flex: 1 auto;
       font-size: 13px;
       white-space: nowrap;
-      padding: 0 4px;
+      padding: 6px 4px;
+    }
+    #turns span {
+      display: block;
+      color: var(--b);
+      font: 12px/1.5 var(--mono);
     }
     p {
       color: var(--dim);
@@ -495,14 +506,14 @@
           <path id="a" class="a" />
           <path id="b" class="b" />
           <line id="needle" y1="0" y2="120" />
+          <circle id="simPoint" class="a" r="5" />
+          <circle id="aiPoint" class="b" r="3.5" />
         </svg>
         <input type="range" id="seek" aria-label="Frame" min="0" max="225" step="1" value="0" />
       </div>
       <div class="scale"><span>0 s</span><span id="axis"></span><span>9.4 s</span></div>
       <div id="turns" role="group" aria-label="Jump to the rightmost reach of the simulated hand"></div>
-      <p>
-        Drag the graph to scrub both videos. Select a reach to pause where the simulated hand turns back.
-      </p>
+      <p id="hint">Drag to scrub both views. Step one frame at a time with the arrow buttons.</p>
     </aside>
   </main>
   <footer>
@@ -523,12 +534,13 @@
   </script>
   <script>
     const $ = (id) => document.getElementById(id);
-    const { samples, fps, frames, turns } = JSON.parse($("data").textContent);
+    const { samples, fps, frames, turns, resultTurns } = JSON.parse($("data").textContent);
     const movie = $("movie"),
       metric = $("metric"),
       seek = $("seek");
     const last = frames - 1;
     let current = 0;
+    let verticalPosition;
     if (!samples.wipe) {
       document.title = "Frame comparison · NatuRust × NeDO";
       $("title").textContent = "Side by side";
@@ -537,8 +549,6 @@
       seek.className = "timeline";
       document.querySelector(".chart").replaceWith(seek);
       for (const el of document.querySelectorAll(".metric, .legend, #turns, footer a")) el.remove();
-      document.querySelector("aside p").textContent =
-        "Drag to scrub both views. Step one frame at a time with the arrow buttons.";
       document.querySelector("footer p").textContent =
         "The two views share one video clock. Playback speed changes both together.";
     } else if (!samples.neckline) metric.options[2].remove();
@@ -557,6 +567,10 @@
       const x = (360 * current) / last;
       $("needle").setAttribute("x1", x);
       $("needle").setAttribute("x2", x);
+      $("simPoint").setAttribute("cx", x);
+      $("simPoint").setAttribute("cy", verticalPosition(a[current]));
+      $("aiPoint").setAttribute("cx", x);
+      $("aiPoint").setAttribute("cy", verticalPosition(b[current]));
       $("sim").textContent = a[current].toFixed(1) + "%";
       $("ai").textContent = b[current].toFixed(1) + "%";
       seek.setAttribute(
@@ -570,11 +584,11 @@
       const low = Math.max(0, Math.floor((Math.min(...values) - 2) / 5) * 5);
       const high = Math.min(100, Math.ceil((Math.max(...values) + 2) / 5) * 5);
       const vertical = metric.value === "neckline";
+      verticalPosition = (v) => (120 * (vertical ? v - low : high - v)) / (high - low);
       $("axis").textContent = low + "–" + high + "% " + (vertical ? "from top" : "from left");
       pair.forEach((series, n) => {
         const path = series.map((v, i) => {
-          const y = (120 * (vertical ? v - low : high - v)) / (high - low);
-          return ((360 * i) / last).toFixed(2) + "," + y.toFixed(2);
+          return ((360 * i) / last).toFixed(2) + "," + verticalPosition(v).toFixed(2);
         });
         $(n ? "b" : "a").setAttribute("d", "M" + path.join(" L"));
       });
@@ -616,10 +630,23 @@
       else return;
       event.preventDefault();
     });
+    if (samples.wipe)
+      $("hint").textContent = resultTurns
+        ? "Select a reach to pause at the simulated turn. A positive number means the AI hand turned later."
+        : "Drag to scrub both videos. The tracker couldn’t match three turns in both clips.";
     turns.forEach((index, i) => {
       const button = document.createElement("button");
       button.textContent = "Reach " + (i + 1);
       button.title = "Frame " + index;
+      if (resultTurns) {
+        const delta = resultTurns[i] - index;
+        const offset = document.createElement("span");
+        offset.textContent =
+          (delta > 0 ? "+" : "") + delta + (Math.abs(delta) === 1 ? " frame" : " frames");
+        button.title = "Rust frame " + index + " · AI frame " + resultTurns[i];
+        button.setAttribute("aria-label", button.textContent + ". " + button.title);
+        button.append(offset);
+      }
       button.onclick = () => jump(index);
       $("turns").append(button);
     });

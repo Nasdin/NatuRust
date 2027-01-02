@@ -32,7 +32,7 @@ The script never installs weights or calls a cloud service. Check the H3 license
 
 ### Refine a take
 
-**Experimental.** We verified the 27-node graph import and saved-latent handoff in ComfyUI 0.50.0. The full 992 × 1472 GPU pass still needs validation.
+The [two-pass test](#local-test) produced a 992 × 1472 video from the saved first-pass latent. You can decide whether to refine after watching the smaller clip.
 
 The first pass already produces a playable MP4. Check the three wipes, the planted hand and the neckline before spending more GPU time. If you like the take, install the [3D latent upscaler](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/7361244d1a5a44bb6d1b3e72b9b2fe3d7bba968e/latent_upscale_models/minimax_h3_latent_upscaler_3d_v1_bf16.safetensors) in `ComfyUI/models/latent_upscale_models/` and refresh the model list. The extra file is 690,592,992 bytes. Its SHA-256 starts with `4f57821f5837`.
 
@@ -53,16 +53,22 @@ The [editor graph](counter-h3-refine.json) and [API graph](counter-h3-refine.api
 
 We used the [reference post](https://x.com/onanidevil/status/2139151487062429992) and [original write-up](https://x.com/fanju_ai/status/2137035747269988580) as a shot and workflow reference. The [Rust performance](../film/src/counter.rs), portrait and set were created for Motion Lab. The native ComfyUI graph uses Ref2VA W6A8, Character Swap v1.5 at 0.80, Motion Repair V2 at 0.45 and Ref2V Turbo at 1.0, in that order. It uses `res_multistep`, the simple schedule, four steps, full denoise and seed `27182818`. We used native nodes in place of Mie-Tela. We left out the unspecified oil-removal adapter.
 
-We ran the [satin inputs](#source-files) on a 12 GB RTX 4070 Ti with 32 GB system RAM, Windows 11, [ComfyUI 0.50.0](https://github.com/Comfy-Org/ComfyUI/tree/908b255d84823bcd8449ce149bdd1ef3706a6490), Python 3.12.6 and PyTorch 2.14.1+cu130. The first pass took **73 min 7 s** and produced 226 distinct frames at 608 × 896. We split long attention into blocks of 1,024 queries with full keys and values and paused between GPU bursts for cooling. This is one machine’s runtime with those pauses.
+We ran the [satin inputs](#source-files) on a 12 GB RTX 4070 Ti with 32 GB of RAM, Windows 11, [ComfyUI 0.50.0](https://github.com/Comfy-Org/ComfyUI/tree/908b255d84823bcd8449ce149bdd1ef3706a6490), Python 3.12.6 and PyTorch 2.14.1+cu130. Both outputs decoded to **226 distinct frames at 24 fps**. The 27-node refinement graph used the first pass’s saved latent with the same portrait, guide, prompt and seed.
 
-| Measurement | Motion Lab | MiniMax H3 · first pass |
-| --- | ---: | ---: |
-| Moving palm turns right to left, by frame | 34, 111, 192 | 36, 114, 192 |
-| Moving palm travel, % of image width | 44.2 | 45.8 |
-| Planted palm travel, % of image width | 0.3 | 0.2 |
-| Bottom of the visible neckline, % from the top | 68.0–76.6 | 62.8–69.9 |
+| Measurement | Motion Lab | H3 first pass | H3 refinement |
+| --- | ---: | ---: | ---: |
+| Frame size | 608 × 896 | 608 × 896 | 992 × 1472 |
+| Time on this GPU, including cooling pauses | — | 1 h 13 min 7 s | 1 h 49 min 19 s |
+| Moving palm turns right to left, by frame | 34, 111, 192 | 36, 114, 192 | 37, 115, 192 |
+| Moving palm travel, % of image width | 44.2 | 45.8 | 46.1 |
+| Planted palm travel, % of image width | 0.3 | 0.2 | 0.0 |
+| Bottom of the visible neckline, % from the top | 68.0–76.6 | 62.8–69.9 | 62.8–69.9 |
+| Correlation with guide, horizontal palm position | — | 0.965 | 0.965 |
+| Correlation with guide, visible neckline height | — | 0.907 | 0.909 |
 
-The first two turns came **2 and 3 frames late**. The third landed on the same frame. The character looked up in the middle of the shot, the towel grazed the left edge and the bracing hand looked unusually still. The neckline sat higher than in the guide. Across the 226 frames the horizontal palm positions had a correlation of 0.965 and the visible neckline heights 0.907. These are [image measurements](#check-the-timing-of-a-new-take) from a single shot.
+The HD take preserved the three wipes and brief glance up. The first two turns arrived **3 and 4 frames late** (125 and 167 ms). The last turn matched. The towel grazed the left edge, the bracing hand looked unusually still and the neckline sat higher than in the guide. A value of 0.0 means the tracker resolved no travel at this precision. The [image measurements](#check-the-timing-of-a-new-take) compare matching frame numbers without shifting the video.
+
+**Allow memory headroom.** The two passes took 3 h 2 min 26 s in total. This run split long attention into blocks of 1,024 queries with full keys and values, and paused between GPU bursts for cooling. During refinement, desktop-wide VRAM use peaked at 11,608 MiB and available physical RAM briefly fell to 155 MiB. The standard workflow does not configure these machine-specific optimizations. Start with the first pass and close other memory-intensive applications before refining.
 
 The video model redraws the scene. It can change timing, anatomy, material response and contact. Use the [frame data](../assets/demos/counter.csv) and [measurement notes](../docs/clothing.md#follow-the-satin-cowl-through-three-wipes) to assess the simulated motion. Use the video to assess the shot.
 
@@ -80,6 +86,8 @@ python3 tools/compare_counter.py result.mp4 --satin --report review.html
 ```
 
 **Inspect the two clips together.** Open `review.html` in a browser. Drag across the graph, step one frame at a time or choose a reach. Switch between the moving hand, planted hand and neckline. The report checks all 226 timestamps, then puts the two views on the same video clock. Playback speed changes both panels together. The chart uses the original clips before scaling. The report needs FFmpeg with `libx264` and a new output filename.
+
+If the tracker finds three turns in each clip, each **Reach** button shows the timing difference for that turn. **+4 frames** means the AI hand turned about 167 ms later. Choose that reach to pause at the guide’s turn, then advance four frames to check the generated turn. The markers on the graph show the two positions at the selected time.
 
 The HTML file works offline and **contains both videos**. Keep reports made with MiniMax outputs subject to the [same sharing restrictions](#before-sharing-a-result). To compare your own Counter recording, pass `--guide my-guide.mp4` as well. Omit `--satin` for the earlier knit top. Other camera angles and colours may make these measurements unreliable.
 

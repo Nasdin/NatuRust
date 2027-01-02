@@ -3,7 +3,8 @@ import { strToU8, zipSync } from "fflate";
 import { asset } from "./assets.js";
 import { tableMotion } from "./path.js";
 
-export const localScripts = typeof __MOTION_SCRIPTS__ === "object" ? __MOTION_SCRIPTS__ : {};
+export const localScripts =
+  typeof __MOTION_SCRIPTS_JSON__ === "string" ? JSON.parse(__MOTION_SCRIPTS_JSON__) : {};
 export const json = (value) => strToU8(JSON.stringify(value, null, 2));
 export const modelInfo = (m) =>
   "  models/" + m.directory + "/" + m.name + "\n  " + m.url + "\n  SHA-256 " + m.hash;

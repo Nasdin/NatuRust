@@ -45,7 +45,7 @@ python review/compare.py "RESULT.mp4" --visual --report check.html
 
 Open `check.html` in your browser. Both views share one video clock. Step through the frames, drag the slider or slow playback to inspect cloth and contact. The file embeds both clips and works offline. The same sharing restrictions apply as for the original result.
 
-For **Counter in blue satin** at the default camera angle, replace `--visual` with `--satin` to estimate [hand and neckline motion](counter.md#check-the-timing-of-a-new-take). Use `--visual` for other poses, camera moves or outfits. Choose a fresh report filename each time.
+For **Counter in blue satin** at the default camera angle, replace `--visual` with `--satin` to estimate [hand and neckline motion](counter.md#check-the-timing-of-a-new-take). The three **Reach** buttons show how early or late the AI hand turned when both clips have three clear wipes. Use `--visual` for other poses, camera moves or outfits. Choose a fresh report filename each time.
 
 ## Wipe · 5 s
 

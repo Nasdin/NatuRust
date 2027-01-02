@@ -132,7 +132,9 @@ const localScripts = {
 };
 const result = await build({
   metafile: true,
-  define: { __MOTION_SCRIPTS__: JSON.stringify(localScripts) },
+  // An object-valued define puts the full kit in esbuild's shared runtime.
+  // A string literal stays in the module that actually opens the archive.
+  define: { __MOTION_SCRIPTS_JSON__: JSON.stringify(JSON.stringify(localScripts)) },
   entryPoints: ["app.js", "style.css"],
   outdir: out,
   minify: true,

@@ -210,22 +210,32 @@ def measured(path):
     return smooth(active), smooth(anchor)
 
 
-def save_report(output, sources, tracks, folds):
-    """One file, one video clock. Both panels always show the same frame index."""
+def report_data(tracks, folds):
+    """Find the turns before rounding. Only pair the reaches when both clips have three."""
     data = {"fps": FPS, "frames": FRAMES, "samples": {}, "turns": []}
     if tracks:
         data["turns"] = reversals(tracks["guide"][0])
+        result_turns = reversals(tracks["result"][0])
+        if len(data["turns"]) == len(result_turns) == 3:
+            data["resultTurns"] = result_turns
         for key, index in [("wipe", 0), ("anchor", 1)]:
-            data["samples"][key] = [pair[index] for pair in tracks.values()]
+            data["samples"][key] = [tracks[k][index] for k in ("guide", "result")]
     if folds:
-        data["samples"]["neckline"] = list(folds.values())
+        data["samples"]["neckline"] = [folds["guide"], folds["result"]]
     for pair in data["samples"].values():
         for i, values in enumerate(pair):
             pair[i] = [round(v, 3) for v in values]
+    return data
+
+
+def save_report(output, sources, tracks, folds):
+    """One file, one video clock. Both panels always show the same frame index."""
+    data = report_data(tracks, folds)
     with TemporaryDirectory() as tmp:
         movie = Path(tmp) / "paired.mp4"
         inputs, filters = [], []
-        for i, path in enumerate(sources.values()):
+        for i, key in enumerate(("guide", "result")):
+            path = sources[key]
             inputs += ["-threads", "2", "-i", str(path.resolve())]
             filters.append(
                 f"[{i}:v:0]settb=1/{FPS},setpts=N,"

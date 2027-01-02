@@ -21,6 +21,7 @@ from tools.compare_counter import (
     measured,
     neckline,
     neckline_height,
+    report_data,
     reversals,
     save_report,
 )
@@ -126,8 +127,15 @@ class TimingTests(unittest.TestCase):
                 ],
                 check=True,
             )
-            shifted, _ = measured(delayed)
+            shifted, other = measured(delayed)
             self.assertEqual(reversals(shifted), [t + 4 for t in turns])
+            tracks = {"result": (shifted, other), "guide": (active, anchor)}
+            data = report_data(tracks, {})
+            self.assertEqual(data["turns"], turns)
+            self.assertEqual(data["resultTurns"], [t + 4 for t in turns])
+            self.assertEqual(data["samples"]["wipe"][0], [round(v, 3) for v in active])
+            tracks["result"] = (other, other)
+            self.assertNotIn("resultTurns", report_data(tracks, {}))
             original, moved = neckline(GUIDE), neckline(delayed)
             self.assertGreater(correlation(original[:-4], moved[4:]), 0.999)
 
@@ -150,6 +158,7 @@ class TimingTests(unittest.TestCase):
 
             data = json.loads(embedded("data"))
             self.assertEqual(data["turns"], reversals(guide[0]))
+            self.assertEqual(data["resultTurns"], data["turns"])
             self.assertEqual(set(data["samples"]), {"wipe", "anchor"})
             self.assertEqual(len(data["samples"]["wipe"][0]), FRAMES)
             movie = Path(tmp) / "check.mp4"
