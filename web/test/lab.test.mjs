@@ -7,7 +7,7 @@ import { Athlete } from "../athlete.js";
 import { Engine, defaultFit } from "../engine.js";
 import { loadFigure } from "./figure.mjs";
 import { Paths } from "../stage.js";
-import { Take } from "../take.js";
+import { advanceDisplay, Take, takeFps } from "../take.js";
 import { Timeline } from "../timeline.js";
 
 const read = (name) => readFile(new URL("../../dist/" + name, import.meta.url));
@@ -314,6 +314,46 @@ test("body gestures excite the fitted readouts while squeeze displaces both side
   w.release_control(2);
   run(e, 400);
   assert.equal(w.body_offset(0), 0);
+});
+
+test("a stalled display preserves every stride in a five-second 24 fps take", () => {
+  const motion = 0;
+  const settings = { ...defaults, motion };
+  const engine = lab(settings),
+    paths = new Paths(engine.wasm);
+  const viewer = { engine, scale: 1, zoom: 1, yaw: 0, pitch: 0, panX: 0, panY: 0 };
+  const dt = engine.wasm.interval(motion);
+  const period = engine.wasm.clip_len(motion) * dt;
+  let step = 0,
+    elapsed = 0,
+    previous = 0;
+  const take = new Take(0, settings);
+  function advance(delta) {
+    elapsed += delta;
+    while (step * dt <= elapsed + 1e-9) engine.advance(motion, step++);
+  }
+  function sample(time) {
+    const pose = paths.at(motion, step, elapsed);
+    take.capture(time, settings, viewer, pose);
+  }
+  advance(0);
+  sample(0);
+  // Only five visible redraws. Several complete strides occur between them.
+  for (const time of [16, 510, 2250, 3421, 5000]) {
+    advanceDisplay(previous, time, advance, sample);
+    sample(time);
+    previous = time;
+  }
+  assert.ok(Math.abs(elapsed - 5) < 1e-9);
+  for (let i = 0; i < 5 * takeFps; i++) {
+    const time = i / takeFps;
+    const actual = take.at(time).step.phase;
+    const expected = (time / period) % 1;
+    const error = Math.abs(actual - expected);
+    assert.ok(Math.min(error, 1 - error) <= dt / period + 1e-9, "stride phase at frame " + i);
+  }
+  // Ordinary playback remains bounded after a long wait.
+  advanceDisplay(0, 5000, (delta) => assert.equal(delta, 0.25));
 });
 
 test("recorded takes snapshot the live WASM arrays, camera and wrists, even across a cycle boundary", () => {

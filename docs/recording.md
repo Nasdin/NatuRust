@@ -9,6 +9,8 @@
 
 Keep the tab visible. You can cancel from the recording button. Choose **Download MP4** or **Download WebM** before switching sources or leaving Motion Lab. Both paths run locally and produce silent clips. If recording is unavailable, use a browser with WebCodecs and H.264 or VP9 encoding on HTTPS or localhost.
 
+**Check the speed.** Keep **1×** for real time. **0.5×** records 2.5 seconds of the preset over a five-second clip. For example, the Run stride repeats every 16 video frames at full speed and every 32 at half speed. If the screen misses an update during 3D capture, the recorder samples intermediate poses from the Rust solver.
+
 ## Take a performance into ComfyUI
 
 After a 3D take choose **ComfyUI ZIP**. It contains the same 24 fps video as the direct download, a fictional adult portrait and a MiniMax H3 workflow. Select your own portrait inside ComfyUI. The ZIP uses one of the public sample images and excludes uploaded photos. The model runs separately. [Setup, prompt and timing](../comfyui/README.md) · [Example ZIP](https://nasdin.github.io/NatuRust-Nedo/motion-example.zip)

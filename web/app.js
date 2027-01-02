@@ -6,6 +6,7 @@ import { dress, initialShot, labSettings, selectMotion } from "./lab-settings.js
 import { tableMotion } from "./path.js";
 import { lightingAt, lightingDefaults } from "./lighting.js";
 import { bindRecorder } from "./recordings.js";
+import { advanceDisplay } from "./take.js";
 import { Viewer, drawPlot } from "./view.js";
 import { Timeline, appendSample } from "./timeline.js";
 import { bindPhotos } from "./photos.js";
@@ -306,6 +307,24 @@ function togglePlay() {
   updateButtons();
 }
 
+function advanceScene(delta) {
+  if (!photoStill() && (playing || engine.wasm.interacting())) {
+    const dt = engine.wasm.interval(playing ? state.motion : 3);
+    debt += delta * state.speed;
+    while (debt >= dt) {
+      advance(dt, !playing);
+      debt -= dt;
+    }
+  }
+  if (state.sweep && usesLighting()) lightTime += delta;
+}
+
+function capturePose(time) {
+  if (!recorder.active) return;
+  const pose = viewer.paths.at(state.motion, stepIndex, playbackTime);
+  recorder.capture(time, lightingAt(state, lightTime), pose);
+}
+
 function draw(time) {
   if (
     byId("lab").hidden ||
@@ -320,16 +339,7 @@ function draw(time) {
   try {
     const active = !photoStill() && (playing || engine.wasm.interacting());
     const recording = recorder.active;
-    const delta = Math.min(0.25, Math.max(0, (time - previousTime) / 1000));
-    if (active) {
-      const dt = engine.wasm.interval(playing ? state.motion : 3);
-      debt += delta * state.speed;
-      while (debt >= dt) {
-        advance(dt, !playing);
-        debt -= dt;
-      }
-    }
-    if (state.sweep && usesLighting()) lightTime += delta;
+    advanceDisplay(previousTime, time, advanceScene, recorder.samplingAvatar ? capturePose : null);
     const frame = lightingAt(state, lightTime);
     if (state.sweep && Math.round(frame.lightDirection) !== byId("lightDirection").valueAsNumber)
       showSlider("lightDirection", Math.round(frame.lightDirection));

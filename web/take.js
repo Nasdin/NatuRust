@@ -4,6 +4,23 @@ import { cameraState, physicalSettings, readBody } from "./stage.js";
 export const takeFps = 24;
 export const takeSeconds = 5;
 
+// A display can miss many frames while a tab remains visible. Advance the
+// real solver through the gap, sampling intermediate poses for the encoder.
+// Only the last pose needs a display render. Outside a recording keep the
+// normal 250 ms limit on catch-up work.
+export function advanceDisplay(previous, now, step, capture) {
+  const elapsed = Math.max(0, (now - previous) / 1000);
+  if (!capture) return step(Math.min(0.25, elapsed));
+  const seconds = Math.min(takeSeconds, elapsed);
+  const parts = Math.max(1, Math.ceil(seconds * takeFps));
+  const dt = seconds / parts;
+  for (let i = 1; i < parts; i++) {
+    step(dt);
+    capture(previous + 1000 * dt * i);
+  }
+  step(dt);
+}
+
 // A plane turning through a large angle does not follow a chord. Blend
 // its clearance from the moving surface, then rebuild the tangent offset
 // from the recorded slide just as Face::new does in the solver.
@@ -48,9 +65,9 @@ export class Take {
     this.frames = [];
   }
 
-  capture(now, settings, viewer) {
+  capture(now, settings, viewer, pose = viewer.pose) {
     const t = Math.max(0, (now - this.start) / 1000);
-    const { engine, pose } = viewer;
+    const { engine } = viewer;
     const last = this.frames.at(-1);
     if (!last || t >= takeSeconds || t - last.t >= 1 / 60 - 0.0008) {
       this.glassOffset ??= engine.wasm.glass_offset;

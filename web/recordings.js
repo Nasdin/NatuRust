@@ -21,7 +21,10 @@ export function bindRecorder(view, state) {
     byId("lab").querySelector('[data-mode="original"]'),
     byId("lab").querySelector('[data-tab="align"]'),
   ];
-  let job, write, saved;
+  let job,
+    write,
+    saved,
+    samplingAvatar = false;
   function sync() {
     if (job) return;
     const mesh = state.mode === "mesh";
@@ -46,6 +49,7 @@ export function bindRecorder(view, state) {
     if (!job) return;
     job.abort();
     job = write = null;
+    samplingAvatar = false;
     files.hidden = !saved;
     timer.hidden = true;
     delete record.dataset.busy;
@@ -144,9 +148,10 @@ export function bindRecorder(view, state) {
       return;
     }
     let take;
-    write = (time, settings) => {
+    write = (time, settings, pose) => {
       take ??= new Take(time, settings);
-      const remaining = take.capture(time, settings, view);
+      const remaining = take.capture(time, settings, view, pose);
+      samplingAvatar = remaining > 0;
       if (remaining <= 0) {
         write = null;
         label.textContent = "Cancel export";
@@ -173,9 +178,12 @@ export function bindRecorder(view, state) {
     get active() {
       return !!write;
     },
-    capture(time, settings) {
+    get samplingAvatar() {
+      return samplingAvatar;
+    },
+    capture(time, settings, pose) {
       if (!write) return;
-      const remaining = write(time, settings);
+      const remaining = write(time, settings, pose);
       timer.textContent = remaining > 0 ? "● REC  " + remaining.toFixed(1) + " s" : "Finishing…";
     },
   };
