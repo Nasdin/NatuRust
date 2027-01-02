@@ -94,6 +94,9 @@ export class Take {
     if (i === 0) return this.frames[0];
     const a = this.frames[i - 1],
       b = this.frames[i];
+    // A deliberate seek starts a new shot. Never interpolate through the
+    // skipped time or mistake a reverse scrub for the end of a loop.
+    if (a.step.segment !== b.step.segment) return a;
     if (
       [
         "motion",
@@ -121,6 +124,11 @@ export class Take {
     const path = record(p, q);
     if (p.hands) path.hands = p.hands.map((v, i) => numbers(v, q.hands[i]));
     const w = b.step.phase < a.step.phase ? 1 : 0;
+    // Dance ends one revolution from its first sample. Treat both sides
+    // of the seam as the same heading when a video frame straddles it.
+    if (w && p.spin !== undefined) {
+      for (const k of ["spin", "yaw", "headYaw"]) path[k] = blend(p[k], q[k] - 2 * Math.PI);
+    }
     const moved = a.moved.map((side, i) => numbers(side, b.moved[i]));
     return {
       t,

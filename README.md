@@ -109,6 +109,8 @@ Your photo stays in the tab. The first fit downloads about 17 MB of detector fil
 
 [**55-second reel**](https://nasdin.github.io/NatuRust-Nedo/motions.mp4) · [Captions](assets/motions.vtt) · [Camera setup](docs/recording.md#compare-two-cameras)
 
+Try [**Dance**](https://nasdin.github.io/NatuRust-Nedo/?motion=dance&view=solid#lab) or [watch the 14-second loop](https://nasdin.github.io/NatuRust-Nedo/dance-loop.mp4). Two peace signs lead into a full turn, then the hips and shoulders swing in opposite directions. Switch to [Full body](https://nasdin.github.io/NatuRust-Nedo/?motion=dance&view=solid&frame=full#lab) to see the pivot. Dance shares Satin’s **750 mL per side** default and keeps your fit when you switch motions.
+
 Switch between [Satin](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&view=solid#lab) and [Wipe](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&view=solid#lab) in Close-up. Both start at the same table with the same lens, fitted body and shoulder rig. Watch how a wider reach changes the folds. Your fit, outfit and fabric settings stay with you across all 11 motions.
 
 Follow the towel in [Table view](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&outfit=top&frame=table&view=solid&fabric=lagoon&orbit=-6#lab), catch both feet off the ground in [Run](https://nasdin.github.io/NatuRust-Nedo/?motion=run&outfit=sports&frame=full&view=solid&fabric=ruby&orbit=57#lab), then [run in satin](https://nasdin.github.io/NatuRust-Nedo/?motion=run&outfit=dress&view=split#lab) to see the hem swing over the knees.

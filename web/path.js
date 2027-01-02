@@ -11,6 +11,28 @@ function integrate(values, dt) {
 
 export const tableMotion = (clip) => clip === 6 || clip === 10;
 
+// Keep these scalar channels flat. The live player and the recorder can
+// then interpolate the very same shoulder, wrist, head and foot targets.
+const danceKeys = [
+  "spin",
+  "headPitch",
+  "headYaw",
+  "headRoll",
+  "hipYaw",
+  "hipRoll",
+  "pivot",
+  "trail",
+  ...["left", "right"].flatMap((side) =>
+    ["Turn", "Rise", "X", "Y", "Z", "WristX", "WristY", "WristZ", "Pitch", "Yaw", "Bank"].map(
+      (axis) => side + axis,
+    ),
+  ),
+];
+
+function dancePath(api, index) {
+  return Object.fromEntries(danceKeys.map((key, axis) => [key, api.dance_pose(index, axis)]));
+}
+
 // The two table strokes share one retargeted skeleton. Read the base pose
 // from Rust, independent of temporary manual overrides or glass contact.
 function tablePath(api, clip, i) {
@@ -39,7 +61,7 @@ function tablePath(api, clip, i) {
 export function rigPath(api, clip) {
   const n = api.clip_len(clip),
     dt = api.interval(clip);
-  if (clip >= 4) {
+  if (clip === 2 || clip >= 4) {
     return Array.from({ length: n }, (_, i) => ({
       x: api.pose(clip, i, 0) * 1000,
       y: api.pose(clip, i, 1) * 1000,
@@ -50,6 +72,7 @@ export function rigPath(api, clip) {
       arm: api.channel(clip, i, 9),
       lift: api.pose(clip, i, 6) * 1000,
       squat: api.pose(clip, i, 7),
+      ...(clip === 2 && dancePath(api, i)),
       ...(tableMotion(clip) && tablePath(api, clip, i)),
     }));
   }
@@ -57,8 +80,8 @@ export function rigPath(api, clip) {
   const positions = [0, 1, 2].map((k) => integrate(integrate(column(k), dt), dt).map((x) => -1000 * x));
   const rotations = [3, 4, 5].map((k) => integrate(column(k), dt));
   const arms = column(9);
-  // The camera follows the lateral travel of the dancing rig. Only the
-  // display path is stabilized. Local surface displacements are untouched.
+  // Only the display path is stabilized. Local surface displacements
+  // are untouched.
   const follow = Math.min(1, 38 / Math.max(1, ...positions[0].map(Math.abs)));
   return Array.from({ length: n }, (_, i) => ({
     x: positions[0][i] * follow,

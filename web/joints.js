@@ -20,7 +20,9 @@ export function jointShape(mesh) {
     // Distances use the local mesh units (metres).
     for (const [name, limit] of [
       ["Arm", 0.015],
-      ["ForeArm", 0.019],
+      // High elbow flexion with a turned palm needs nearly the same
+      // allowance as a bent knee to preserve the outside of the joint.
+      ["ForeArm", 0.023],
       ["Hand", 0.009],
       ["Leg", 0.024],
     ]) {

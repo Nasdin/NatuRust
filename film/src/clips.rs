@@ -84,7 +84,6 @@ impl Clip {
                 (2.0 / 3.0) / 111.0,
             ),
             Preset::Bounce => Self::bounce(),
-            Preset::Dance => Self::dance(),
             Preset::Rest => Self {
                 samples: vec![(AT_REST, 0.0)],
                 reaches: Vec::new(),
@@ -134,7 +133,7 @@ impl Clip {
     }
 
     fn from_csv(text: &str, dt: f64) -> Self {
-        // These two fixed numeric files are checked by the validation examples.
+        // This fixed numeric file is checked by the validation examples.
         let samples = text
             .lines()
             .skip(1)
@@ -184,19 +183,6 @@ impl Clip {
         }
     }
 
-    fn dance() -> Self {
-        let mut clip = Self::from_csv(include_str!("../../validation/dance.csv"), 0.74 / 123.0);
-        // The source ends mid-motion. Ease back to rest before replaying it.
-        let &(d, arm) = clip.samples.last().expect("nonempty embedded dance clip");
-        for i in 1..=40 {
-            let t = i as f64 / 40.0;
-            let q = t * t * (3.0 - 2.0 * t);
-            let drive = std::array::from_fn(|j| d[j] + q * (AT_REST[j] - d[j]));
-            clip.samples.push((drive, arm * (1.0 - q)));
-        }
-        clip
-    }
-
     fn gesture(preset: Preset) -> Self {
         let frames = exercise::period(preset);
         let mut positions = Vec::with_capacity(frames);
@@ -207,6 +193,8 @@ impl Clip {
             let key = rig_frame(preset, frame).expect("complete rigged clip");
             if let Some(pose) = preset.table_frame(frame) {
                 reaches.push(std::array::from_fn(|i| crate::Reach::solve(&pose, i)));
+            } else if preset == Preset::Dance {
+                reaches.push(crate::dance_frame(frame).unwrap().arms);
             }
             swings.push(key.swing);
             let [x, y, z, pitch, yaw, roll] = key.torso;

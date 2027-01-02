@@ -161,12 +161,28 @@ class Limb {
       .multiply(this.parent.clone().invert());
     const base = this.base.clone().sub(this.pivot).applyQuaternion(protract).add(this.pivot);
     const joint = vec(pose[key + "X"], pose[key + "Y"], pose[key + "Z"]);
-    this.rotate(base, joint, target, hand, this.parent.clone().multiply(protract.invert()));
+    this.rotate(
+      base,
+      joint,
+      target,
+      hand,
+      this.parent.clone().multiply(protract.invert()),
+      pose.spin !== undefined,
+    );
   }
 
-  rotate(base, joint, target, hand, parent) {
+  rotate(base, joint, target, hand, parent, freeHand = false) {
     const a = q().setFromUnitVectors(this.first, unit(base, joint));
     const b = q().setFromUnitVectors(this.second, unit(joint, target));
+    if (freeHand) {
+      // Share axial rotation with the forearm. Taking the full change of
+      // palm orientation at the wrist would collapse its skinned section.
+      const axis = unit(joint, target);
+      const delta = hand.clone().multiply(b.clone().invert());
+      const axial = delta.x * axis.x + delta.y * axis.y + delta.z * axis.z;
+      const twist = 2 * Math.atan2(axial * Math.sign(delta.w), Math.abs(delta.w));
+      b.premultiply(q().setFromAxisAngle(axis, 0.58 * twist));
+    }
     this.root.quaternion.copy(parent).multiply(a).multiply(this.a);
     this.mid.quaternion.copy(this.a).invert().multiply(a.invert()).multiply(b).multiply(this.b);
     this.tip.quaternion.copy(this.b).invert().multiply(b.invert()).multiply(hand).multiply(this.c);
@@ -232,6 +248,28 @@ class Lumbar {
     }
     return { position, rotation };
   }
+}
+
+function danceStep({ sign, leg, sole }, pose, pelvis, inverse, local) {
+  // Transfer weight to the right forefoot, lift the free leg, then step
+  // back out. Both feet return to the regular stance between turns.
+  const { spin, pivot, trail } = pose;
+  const right = sign < 0;
+  const shift = right ? pivot : trail;
+  const pitch = shift * (right ? 0.3 : 0.47);
+  const lift = right ? 4 * 32 * pivot * (1 - pivot) : 86 * trail;
+  const offset = right ? -sole.pivotDepth() : -178;
+  const foot = vec(
+    leg.end.x * (1 - (right ? pivot : 0.13 * trail)),
+    rootY + sole.ankleHeight(pitch) + lift,
+    (leg.end.z + 40 + 52) * (1 - shift) + offset * shift,
+  );
+  const turn = q().setFromAxisAngle(vec(0, 1, 0), spin);
+  foot.applyQuaternion(turn).z -= 52;
+  const ankle = inverse.clone().multiply(turn);
+  const pole = vec(0.1 * sign, 0, 1).applyQuaternion(ankle);
+  if (shift === 0) sole.support(leg, pelvis, local(foot), pole, inverse);
+  else leg.plant(local(foot), pole, ankle.multiply(q().setFromAxisAngle(vec(1, 0, 0), pitch)), pelvis);
 }
 
 export class Exercise {
@@ -345,15 +383,21 @@ export class Exercise {
       return true;
     }
     const table = tableMotion(motion);
-    const stance = table || [1, 2, 4, 5].includes(motion);
+    const dance = motion === 2;
+    const stance = table || dance || [1, 4, 5].includes(motion);
     if (!stance && motion !== 8 && motion !== 9) return false;
     const inverse = q()
       .setFromEuler(new Euler(pose.pitch, pose.yaw, pose.roll, "YXZ"))
       .invert();
     const local = (v) => v.sub(vec(pose.x, pose.y, pose.z)).applyQuaternion(inverse);
-    const pelvis = stance ? this.lumbar.place(inverse) : null;
+    const lower = dance
+      ? inverse
+          .clone()
+          .multiply(q().setFromEuler(new Euler(0, pose.spin + pose.hipYaw, pose.hipRoll, "YXZ")))
+      : inverse;
+    const pelvis = stance ? this.lumbar.place(lower) : null;
     if (stance) this.bend = this.lumbar;
-    if (table) {
+    if (table || dance) {
       // Split the world-space target between the cervical joints. Looking
       // at the working hand must not twist the whole neck from one point.
       const gaze = q().setFromEuler(new Euler(pose.headPitch, pose.headYaw, pose.headRoll, "YXZ"));
@@ -374,7 +418,18 @@ export class Exercise {
       const lookDown = -0.36 * pose.pitch;
       this.head.quaternion.copy(this.headRest).multiply(q().setFromAxisAngle(vec(1, 0, 0), lookDown));
     }
-    for (const { sign, arm, leg, sole } of this.sides) {
+    for (const side of this.sides) {
+      const { sign, arm, leg, sole } = side;
+      if (dance) {
+        danceStep(side, pose, pelvis, inverse, local);
+        const key = sign > 0 ? "left" : "right";
+        const wrist = vec(pose[key + "WristX"], pose[key + "WristY"], pose[key + "WristZ"]);
+        const palm = q().setFromEuler(
+          new Euler(pose[key + "Pitch"], pose[key + "Yaw"], pose[key + "Bank"], "ZYX"),
+        );
+        arm.reach(pose, sign, wrist, palm.multiply(palmDown(sign)));
+        continue;
+      }
       if (motion !== 9) {
         const step = table ? 84 : stance ? 40 : 0;
         const foot = local(leg.end.clone().add(vec(0, pose.lift || 0, step)));
@@ -396,7 +451,7 @@ export class Exercise {
         arm.aim(wrist, pole, inverse.clone().multiply(palm));
       }
     }
-    return motion === 9 || table;
+    return motion === 9 || table || dance;
   }
 }
 

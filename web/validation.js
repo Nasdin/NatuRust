@@ -97,7 +97,7 @@ export async function attachValidation(lab) {
     $("refRMSE").textContent = data.rmse.toFixed(3) + " mm";
     $("refMethod").textContent =
       record.key === "dance"
-        ? "Dance · " +
+        ? "NatuPy dance · " +
           data.times.length +
           " frames after excluding the first 0.12 s. The case label records whether this fit was used during development."
         : "Run · " +

@@ -20,22 +20,40 @@ fn controls(preset: Preset, t: f64) -> [f64; 5] {
         }
         _ => {}
     }
-    let effort = match preset {
-        Preset::Run | Preset::PushUp | Preset::Jump => 1.,
-        Preset::Dance | Preset::Bounce => 0.61,
-        Preset::Walk => 0.3,
-        _ => 0.09,
-    };
     // Use continuous clip seconds. Recycling the gait phase would force a
-    // blink on every stride. Closing is faster than opening.
+    // blink on every stride. The full dance has its own expression cycle.
+    let dance = preset == Preset::Dance;
+    let t = if dance {
+        t % (naturust_film::DANCE_FRAMES as f64 / 120.)
+    } else {
+        t
+    };
     let blink = |at: f64| {
-        let u = t % 13.7 - at;
+        let u = (if dance { t } else { t % 13.7 }) - at;
         smooth((u + 0.092) / 0.083) * (1. - smooth((u - 0.016) / 0.135))
     };
     let lid = blink(1.27)
         .max(blink(4.36))
         .max(blink(8.82))
         .max(blink(11.87));
+    if dance {
+        let wave = (TAU * t * 3. / 14.).cos();
+        let lead = smooth((t - 2.62) / 0.44) - smooth((t - 3.43) / 0.75);
+        let grin = smooth((t - 0.33) / 0.55) - smooth((t - 12.95) / 1.05);
+        return [
+            lid,
+            0.12 + 0.11 * wave,
+            0.42 + 0.31 * grin,
+            0.035,
+            -0.18 * lead,
+        ];
+    }
+    let effort = match preset {
+        Preset::Run | Preset::PushUp | Preset::Jump => 1.,
+        Preset::Bounce => 0.61,
+        Preset::Walk => 0.3,
+        _ => 0.09,
+    };
     let breath = 0.5 - 0.5 * (TAU * t / (4.1 - 1.82 * effort)).cos();
     let down = match preset {
         Preset::Wipe => 1.,

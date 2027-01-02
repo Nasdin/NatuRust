@@ -17,6 +17,8 @@ After a 3D take choose **ComfyUI ZIP**. It contains the same 24 fps video as the
 
 ## Compare two cameras
 
+At [0:25 in the reel](https://nasdin.github.io/NatuRust-Nedo/motions.mp4#t=25), Dance shows the first five seconds of a 14-second loop. Open [Dance in Portrait](https://nasdin.github.io/NatuRust-Nedo/?motion=dance&view=solid#lab) at **1×** for the whole sequence. Pause at 3.50 s and switch to **Full body** to see the supporting foot during the turn. To record the quicker sways, start a take near 7 s.
+
 The [11-motion reel](https://nasdin.github.io/NatuRust-Nedo/motions.mp4) pairs two views of each motion. At 0:40 the Wipe chapter shows the same reach from [Table view](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&outfit=top&frame=table&view=solid&fabric=lagoon#lab) and the [Face camera](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&outfit=top&frame=face&view=solid&fabric=lagoon#lab). Pause the live view and switch cameras to inspect a single instant.
 
 ## Reproduce the cloth comparison

@@ -21,6 +21,29 @@ test("the browser module has no imports and requires the adult confirmation", ()
   assert.equal(api.play(11, 0), 0);
 });
 
+test("Dance exposes the turn, two hand signs and landing on the same WebAssembly clock", () => {
+  const api = new WebAssembly.Instance(module).exports;
+  const path = rigPath(api, 2);
+  const n = path.length;
+  assert.equal(n * api.interval(2), 14);
+  assert.ok(Number.isNaN(api.dance_pose(n, 0)));
+  assert.ok(Number.isNaN(api.dance_pose(0, 30)));
+  assert.equal(api.dance_peace(NaN), 0);
+  assert.equal(api.dance_peace(1 / 14), 1);
+  assert.equal(api.dance_peace(1 + 1 / 14), 1);
+  assert.equal(api.dance_peace(2 / 14), 0);
+  for (const left of [false, true]) {
+    assert.ok(api.hand_cue(2, 0, left) < -0.9);
+    assert.ok(api.hand_cue(2, 2.3 / 14, left) > -0.2);
+  }
+  const back = path[n / 4];
+  assert.ok(Math.abs(back.spin + Math.PI) < 1e-8);
+  assert.equal(back.trail, 1);
+  assert.equal(path[5 * 120].trail, 0);
+  assert.ok(back.leftX > back.leftWristX && back.rightX < back.rightWristX);
+  assert.ok(path.every((p) => Object.values(p).every(Number.isFinite)));
+});
+
 test("WebAssembly reproduces all 16,416 upstream golden coordinates", () => {
   const engine = new Engine(new WebAssembly.Instance(module));
   let maxError = 0,
@@ -88,7 +111,7 @@ test("the recording rig follows the current clip and never changes the lab's sta
   const before = lab.moved.map((d) => d.slice());
   const rig = lab.fork();
   rig.configure({ ...defaults, volume: 743.54 });
-  for (const [clip, count] of [111, 48, 390, 1, 600, 600, 600, 120, 240, 300, 14 * 120].entries()) {
+  for (const [clip, count] of [111, 48, 14 * 120, 1, 600, 600, 600, 120, 240, 300, 14 * 120].entries()) {
     const path = rigPath(rig.wasm, clip);
     assert.equal(path.length, count);
     if (clip === 4) assert.ok(path[220].pitch > 0.35 && path[220].z > 120);
@@ -171,6 +194,14 @@ test("the deployed glass, cloth and wardrobe clips each play for five seconds", 
     assert.ok(Math.abs(video.fps - 30) < 0.001);
     assert.ok(Math.abs(video.duration - 5) < 0.001);
   }
+});
+
+test("the public Dance preview covers one complete loop at normal speed", async () => {
+  const video = await videoInfo(await readFile(new URL("../dist/dance-loop.mp4", import.meta.url)));
+  const api = new WebAssembly.Instance(module).exports;
+  const duration = api.interval(2) * api.clip_len(2);
+  assert.deepEqual([video.width, video.height, video.frames, video.fps], [1080, 1350, 420, 30]);
+  assert.ok(Math.abs(video.duration - duration) < 0.001);
 });
 
 test("the mesh reference is a 5-second portrait MP4 with 120 frames", async () => {
@@ -263,6 +294,7 @@ test("the public build only ships the lab, replay and local recording tools", as
   assert.doesNotMatch(page, /type="password"|type="file"[^>]*video/);
   assert.deepEqual(files.filter((name) => name.endsWith(".mp4")).sort(), [
     "cloth-feedback.mp4",
+    "dance-loop.mp4",
     "glass.mp4",
     "motions.mp4",
     "photo-take.mp4",

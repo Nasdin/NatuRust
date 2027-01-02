@@ -122,7 +122,9 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
           : counter
             ? [835, 1195]
             : portrait
-              ? [618, 965]
+              ? motion === 2
+                ? [1080, 1260]
+                : [618, 965]
               : closeup
                 ? [404, 728]
                 : [560, 502];
@@ -184,7 +186,9 @@ export function place(camera, ground, w, h, state, view, body, path, actor, poin
     : counter
       ? -2
       : portrait
-        ? 110
+        ? motion === 2
+          ? -52
+          : 110
         : closeup
           ? wiping
             ? 31

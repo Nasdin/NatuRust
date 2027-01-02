@@ -1,4 +1,4 @@
-import { glassDefaults } from "./lab-settings.js";
+import { defaultFrame, glassDefaults } from "./lab-settings.js";
 
 const clamp = (v, limit) => Math.max(-limit, Math.min(limit, v));
 const $ = (id) => document.getElementById(id);
@@ -14,7 +14,9 @@ export function bindGlass(view, state, update, play) {
     loop = $("glassLoop");
   const angle = $("glassAngle"),
     depth = $("glassDepth");
-  let held, previousFrame;
+  let held;
+  let previousFrame =
+    state.autoFrame && state.glass && state.frame === "contact" ? defaultFrame(state.motion) : null;
 
   function display(slider, output, value, unit) {
     const n = Math.round(value);
@@ -74,7 +76,8 @@ export function bindGlass(view, state, update, play) {
         view.home();
       }
     } else if (state.frame === "contact" && previousFrame) {
-      state.frame = previousFrame;
+      // A different motion may have been selected while Contact tracked the torso.
+      state.frame = state.autoFrame ? defaultFrame(state.motion) : previousFrame;
       view.home();
     }
     apply(state.glass ? null : glassDefaults);

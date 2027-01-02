@@ -30,6 +30,19 @@ export class Sole {
     }
   }
 
+  // Rotate about the ball of the supporting foot, rather than swivelling
+  // the feet about the chest. The derivative of height with respect to
+  // pitch is the forward offset of the lowest point from the ankle.
+  pivotDepth() {
+    return (this.height[31] - this.height[29]) / (2 * angleStep);
+  }
+
+  ankleHeight(pitch) {
+    const i = pitch / angleStep;
+    const lo = Math.floor(i);
+    return this.height[lo] + (this.height[lo + 1] - this.height[lo]) * (i - lo);
+  }
+
   // Sole pitch cannot be obtained from the thorax acceleration alone.
   // Use the least heel rise that leaves a small bend in the knee. The
   // changes are confined to the leg, preserving the original chest drive.

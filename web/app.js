@@ -176,6 +176,7 @@ function updateButtons() {
       : "Travel shows how far each point moves from the fitted pose before the skeleton rotates.";
   for (const name of ["point", "axis"]) byId(name).value = state[name];
   const table = tableMotion(state.motion) && state.follow;
+  byId("arms").disabled = state.follow && (table || [0, 2, 7, 9].includes(state.motion));
   const slider = byId("motionTime");
   const label = document.querySelector(`[data-motion="${state.motion}"]`).textContent.trim();
   byId("motionLabel").textContent = label;
@@ -253,6 +254,7 @@ function advance(dt, hold = false) {
 }
 
 function restart(index = 0) {
+  recorder?.cut();
   previousView = null;
   viewer.cancelHands();
   releasePad?.();
@@ -582,7 +584,7 @@ function bindLab() {
       button.onclick = () => {
         const value = button.dataset[name];
         const next = typeof state[name] === "number" ? Number(value) : value;
-        if (state[name] === next) return;
+        if (state[name] === next && !(name === "motion" && !state.follow)) return;
         const pointsChanged = name === "mode" && (next === "points" || state.mode === "points");
         if (name === "tool" || name === "mode") viewer.cancelHands();
         if (name !== "motion") state[name] = next;
@@ -606,18 +608,29 @@ function bindLab() {
     }
   }
   for (const name of sliders) {
+    if (name === "volume") continue;
     byId(name).oninput = (e) => {
       const v = Number(e.target.value);
       if (name === "lightDirection") state.sweep = false;
-      state[name] = name === "volume" ? animationVolumes[v] : v;
-      if (name === "volume") configure(true);
-      else if (name === "arms") engine.armPose(state);
+      state[name] = v;
+      if (name === "arms") engine.armPose(state);
       else if (name === "slack") engine.setDrape(v);
       else if (name === "damping" || name === "softness") engine.tune(state);
       else if (["lean", "tilt"].includes(name)) engine.pose(state);
       updateButtons();
     };
   }
+  // A new fit replays a complete warm-up plus the current position. Show
+  // the size during a drag, then do that work once at the selected size.
+  const volume = byId("volume");
+  volume.oninput = () => showSlider("volume", animationVolumes[volume.valueAsNumber]);
+  volume.onchange = () => {
+    const next = animationVolumes[volume.valueAsNumber];
+    if (next === state.volume) return;
+    state.volume = next;
+    configure(true);
+    updateButtons();
+  };
   // A paused player has no next physics tick. Recompute once on commit
   // so a long warm-up never runs on every pixel of a slider drag.
   byId("slack").onchange = () => {

@@ -37,7 +37,22 @@ function section(body, x) {
     if (y > 1228 && y < 1412 && nrBind.getX(i) * Math.sign(x) > 29 && nrBind.getW(i) > 0.28)
       candidates.push(i);
   }
-  return Uint32Array.from(candidates);
+  // Some collar triangles span five sections. Sampling only their corners
+  // leaves holes in the wrap as the dancer pulls the elbows back. Include
+  // points along long edges, evaluated on the posed shoulder each frame.
+  const selected = new Set(candidates);
+  const { index } = body.geometry;
+  const edges = [];
+  for (let k = 0; k < index.count; k += 3) {
+    for (let j = 0; j < 3; j++) {
+      const a = index.getX(k + j),
+        b = index.getX(k + ((j + 1) % 3));
+      if (a >= b || !selected.has(a) || !selected.has(b)) continue;
+      const steps = Math.ceil(Math.abs(nrBind.getX(a) - nrBind.getX(b)) / (2 * pitch));
+      if (steps > 1) edges.push([a, b, steps]);
+    }
+  }
+  return { candidates: Uint32Array.from(candidates), edges };
 }
 
 // A contact in the lower chest should not hold the whole ribbon above
@@ -47,9 +62,8 @@ function wrap(ribbon, body, local) {
   const { limits, candidates, x } = ribbon;
   const size = sin.length;
   limits.fill(0);
-  for (const j of candidates) {
-    const p = local(body, j);
-    if (p.y < 1235 || p.x * x < 0) continue;
+  function include(p) {
+    if (p.y < 1235 || p.x * x < 0) return;
     const cx = Math.abs(p.x) / pitch;
     const lo = Math.max(0, Math.ceil(cx - 2.5));
     const hi = Math.min(sections - 1, Math.floor(cx + 2.5));
@@ -65,6 +79,14 @@ function wrap(ribbon, body, local) {
         if (q > limits[offset + k]) limits[offset + k] = q;
       }
     }
+  }
+  for (const j of candidates) include(local(body, j));
+  const start = new Vector3(),
+    sample = new Vector3();
+  for (const [a, b, steps] of ribbon.edges) {
+    start.copy(local(body, a));
+    const end = local(body, b);
+    for (let j = 1; j < steps; j++) include(sample.lerpVectors(start, end, j / steps));
   }
 }
 
@@ -106,7 +128,7 @@ export class Straps {
         back,
         base,
         x,
-        candidates: section(body, x),
+        ...section(body, x),
         limits: new Float32Array(directions.length * sections),
       });
       for (let i = 0; i <= length; i++) {

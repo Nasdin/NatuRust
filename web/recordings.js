@@ -24,6 +24,7 @@ export function bindRecorder(view, state) {
   let job,
     write,
     saved,
+    segment = 0,
     samplingAvatar = false;
   function sync() {
     if (job) return;
@@ -150,7 +151,7 @@ export function bindRecorder(view, state) {
     let take;
     write = (time, settings, pose) => {
       take ??= new Take(time, settings);
-      const remaining = take.capture(time, settings, view, pose);
+      const remaining = take.capture(time, settings, view, { ...(pose ?? view.pose), segment });
       samplingAvatar = remaining > 0;
       if (remaining <= 0) {
         write = null;
@@ -171,6 +172,9 @@ export function bindRecorder(view, state) {
   return {
     stop,
     clear,
+    cut() {
+      if (write) segment++;
+    },
     sync,
     get busy() {
       return !!job;

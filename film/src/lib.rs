@@ -6,6 +6,7 @@
 
 mod avatar;
 mod clips;
+mod dance;
 pub mod elastic;
 mod exercise;
 mod flesh;
@@ -21,6 +22,7 @@ mod wipe;
 
 pub use avatar::{AvatarModel, DEFAULT_VOLUME_ML};
 pub use clips::{Clip, Preset, gesture_pose};
+pub use dance::{DANCE_FRAMES, DanceFrame, dance_frame};
 pub use exercise::{RigFrame, rig_frame};
 use mesh::Garment;
 pub use mesh::PhotoMesh;

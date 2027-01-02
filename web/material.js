@@ -17,7 +17,9 @@ const surface = `
   varying vec4 nrZonesV;
   varying float nrTravel;
   varying vec4 nrSoft;
-  varying vec4 nrBlocked;
+  // A thin triangle can cover an MSAA sample but miss the pixel centre.
+  // Interpolate visibility at a covered point on the surface.
+  centroid varying vec4 nrBlocked;
   varying vec2 nrCut;
   varying vec4 nrBody;
   varying vec3 nrSurface;

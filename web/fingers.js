@@ -42,7 +42,7 @@ function fit(mesh, uniforms, api, sign) {
   new Float64Array(api.memory.buffer, addr, coords.length).set(coords);
   new Uint32Array(api.memory.buffer, tri, faces.length).set(faces);
   if (!api.hand_fit()) throw new Error("Invalid hand surface");
-  const result = new Float64Array(api.memory.buffer, addr, 2 * coords.length);
+  const result = new Float64Array(api.memory.buffer, addr, 4 * coords.length);
   const inverse = rotation.invert();
   function delta(start) {
     const out = new Float32Array(slots.length * 3);
@@ -64,6 +64,8 @@ function fit(mesh, uniforms, api, sign) {
     slots: Uint32Array.from(slots, (k) => 3 * k),
     support: delta(0),
     curl: delta(coords.length),
+    peace: delta(coords.length * 2),
+    fist: delta(coords.length * 3),
   };
 }
 
@@ -71,17 +73,18 @@ export function fingers(mesh, uniforms, api) {
   const hands = [fit(mesh, uniforms, api, -1), fit(mesh, uniforms, api, 1)];
   return (positions, motion, phase) => {
     uniforms.nrPalmLoad.value = 0;
-    for (const { left, slots, support, curl } of hands) {
+    const v = motion === 2 ? api.dance_peace(phase) : 0;
+    for (const { left, slots, support, curl, peace, fist } of hands) {
       const weight = api.hand_cue(motion, phase, left);
       if (!weight) continue;
       if (weight > 0) uniforms.nrPalmLoad.value = weight;
-      const offsets = weight > 0 ? support : curl;
-      const amount = Math.abs(weight);
+      const offsets = weight > 0 ? support : motion === 2 ? fist : curl;
+      const amount = Math.abs(weight) * (1 - v);
       for (let k = 0; k < slots.length; k++) {
         const i = slots[k];
-        positions[i] += offsets[k * 3] * amount;
-        positions[i + 1] += offsets[k * 3 + 1] * amount;
-        positions[i + 2] += offsets[k * 3 + 2] * amount;
+        positions[i] += offsets[k * 3] * amount + peace[k * 3] * v;
+        positions[i + 1] += offsets[k * 3 + 1] * amount + peace[k * 3 + 1] * v;
+        positions[i + 2] += offsets[k * 3 + 2] * amount + peace[k * 3 + 2] * v;
       }
     }
   };

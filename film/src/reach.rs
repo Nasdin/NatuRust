@@ -97,8 +97,7 @@ impl Reach {
         })
     }
 
-    pub(super) fn solve(pose: &WipeFrame, side: usize) -> Self {
-        let wrist = local_wrist(pose, side);
+    fn socket(side: usize, turn: f64, rise: f64) -> (Vec3, f64, f64) {
         // Clavicle pivot, offset to humeral head, upper and lower segment
         // lengths. These measurements are from the included rig.
         let (sign, x, y, z, dx, dz, upper, lower) = if side == 0 {
@@ -110,13 +109,6 @@ impl Reach {
                 -1., -29.347, 118.165, -62.092, -137.740, -32.477, 236.997, 232.2292,
             )
         };
-        let lateral = sign * wrist[0];
-        let turn =
-            0.295 + (wrist[2] - 305.) * 0.00155 - ((lateral - 120.) * 0.0013).clamp(-0.12, 0.09);
-        // The sternum stays anchored as the scapula glides forward. Let
-        // the shoulder rise with the reach and settle with a closer hand
-        // instead of keeping the whole upper chest in a shrug.
-        let rise = 0.195 + ((wrist[2] - 305.) * 0.00125).clamp(-0.07, 0.155);
         let (s, c) = turn.sin_cos();
         let (v, h) = rise.sin_cos();
         let shoulder = [
@@ -124,6 +116,42 @@ impl Reach {
             y + sign * dx * v,
             z + dx * sign * s * h + dz * c,
         ];
+        (shoulder, upper, lower)
+    }
+
+    /// A free wrist target and a preferred elbow direction, in thorax space.
+    /// Keep the reach inside the two bone lengths even on the shorter arm.
+    pub(super) fn aim(side: usize, turn: f64, rise: f64, target: Vec3, pole: Vec3) -> Self {
+        use crate::elastic::{dot, sub};
+        let (shoulder, upper, lower) = Self::socket(side, turn, rise);
+        let delta = sub(target, shoulder);
+        let span = dot(delta, delta).sqrt();
+        let axis = delta.map(|v| v / span);
+        let distance = span.clamp((upper - lower).abs() + 1., upper + lower - 1.);
+        let along = (distance * distance + upper * upper - lower * lower) / (2. * distance);
+        let radius = (upper * upper - along * along).sqrt();
+        let normal = sub(pole, axis.map(|x| x * dot(pole, axis)));
+        let scale = radius / dot(normal, normal).sqrt();
+        Self {
+            turn,
+            rise,
+            shoulder,
+            elbow: from_fn(|i| shoulder[i] + along * axis[i] + scale * normal[i]),
+            wrist: from_fn(|i| shoulder[i] + distance * axis[i]),
+        }
+    }
+
+    pub(super) fn solve(pose: &WipeFrame, side: usize) -> Self {
+        let wrist = local_wrist(pose, side);
+        let sign = 1. - 2. * side as f64;
+        let lateral = sign * wrist[0];
+        let turn =
+            0.295 + (wrist[2] - 305.) * 0.00155 - ((lateral - 120.) * 0.0013).clamp(-0.12, 0.09);
+        // The sternum stays anchored as the scapula glides forward. Let
+        // the shoulder rise with the reach and settle with a closer hand
+        // instead of keeping the whole upper chest in a shrug.
+        let rise = 0.195 + ((wrist[2] - 305.) * 0.00125).clamp(-0.07, 0.155);
+        let (shoulder, upper, lower) = Self::socket(side, turn, rise);
         // Intersection of the two bone-length spheres. Select the lower
         // point of that circle, limiting the medial swing around the ribs.
         let offset: Vec3 = from_fn(|k| wrist[k] - shoulder[k]);

@@ -79,6 +79,19 @@ test("switching actions preserves the chosen character, material and manual fram
   assert.equal(table.frame, "beauty");
 });
 
+test("Dance keeps the Satin fit and makes room for the hands on desktop and mobile", () => {
+  for (const compact of [true, false]) {
+    const start = labSettings({}, compact);
+    const linked = labSettings({ hash: "#lab", search: "?motion=dance" }, compact);
+    assert.equal(linked.volume, 750);
+    assert.deepEqual(linked, { ...start, motion: 2, frame: "portrait" });
+    selectMotion(start, 2);
+    assert.deepEqual(start, linked);
+    selectMotion(start, 10);
+    assert.deepEqual(start, labSettings({}, compact));
+  }
+});
+
 test("a linked shot opens at the chosen orbit and only uses available swatches", () => {
   const palette = [{ title: "Ruby", dataset: { fabric: "#962348" } }];
   const search = "?orbit=-90&fabric=ruby";
@@ -197,7 +210,7 @@ test("forward and reverse scrubs preserve exact tissue, arm, cloth and plot stat
     gaps: engine.gaps.slice(),
     contact: engine.contact,
   });
-  for (const motion of [10, 0, 6, 3]) {
+  for (const motion of [10, 0, 2, 6, 3]) {
     settings.motion = motion;
     const count = w.clip_len(motion),
       dt = w.interval(motion);
@@ -387,6 +400,30 @@ test("recorded takes snapshot the live WASM arrays, camera and wrists, even acro
   assert.equal(take.at(2).settings.motion, 6);
   assert.equal(take.at(6).settings.motion, 8);
   assert.equal(take.initial.volume, 750);
+});
+
+test("a recorded Dance wraps without reversing the turn and cuts cleanly on a seek", () => {
+  const settings = labSettings({ search: "?motion=dance" });
+  const engine = lab(settings),
+    paths = new Paths(engine.wasm);
+  const viewer = { engine, scale: 1, yaw: 0, pitch: 0, panX: 0, panY: 0, zoom: 1 };
+  const take = new Take(0, settings);
+  const n = engine.wasm.clip_len(2);
+  for (const [time, step, segment] of [
+    [0, n, 0],
+    [25, n + 2, 0],
+    [50, 961, 1],
+    [75, 841, 2],
+  ]) {
+    take.capture(time, settings, viewer, { ...paths.at(2, step), segment });
+  }
+  const mid = take.at(0.0125).step;
+  const first = paths.at(2, 1).path;
+  for (const key of ["yaw", "spin", "headYaw"])
+    assert.ok(Math.abs(mid.path[key] + 2 * Math.PI - first[key]) < 0.001);
+  assert.ok(Math.min(mid.phase, 1 - mid.phase) < 1e-9);
+  assert.equal(take.at(0.0625).step.phase, 960 / n);
+  assert.equal(take.at(0.075).step.phase, 840 / n);
 });
 
 test("the packaged avatar and fitted cloth move together without changing the input geometry", async () => {

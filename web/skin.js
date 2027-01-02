@@ -305,7 +305,9 @@ export const skinLight = `
     vec3 color=pigment;
     vec3 surface=vec3(0.);
     float up=dot(broadNormal,viewMatrix[1].xyz)*.5+.5;
-    vec3 access=exp(-nrBlocked.w*vec3(.93,1.14,1.21));
+    // Occlusion can only attenuate the sky. Negative extrapolation on a
+    // subpixel edge would otherwise amplify it exponentially before bloom.
+    vec3 access=exp(-max(0.,nrBlocked.w)*vec3(.93,1.14,1.21));
     vec3 ambient=mix(nrFloor,nrCeiling,up)*access;
     vec3 light=color*ambient;
     vec3 keyFilter=vec3(1.);

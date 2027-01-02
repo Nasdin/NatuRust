@@ -1,5 +1,5 @@
-//! The avatar has one joint per hand. Fit a supported and a curled
-//! surface once, then blend their displacements in the moving hand frame.
+//! The avatar has one joint per hand. Fit the gesture surfaces once,
+//! then blend their displacements in the moving hand frame.
 //! Coordinates are millimetres in a palm-down chart, thumb at negative x.
 use naturust::Vec3;
 use naturust_film::{
@@ -71,6 +71,99 @@ fn shape([x, y, z]: Vec3, support: bool) -> Vec3 {
     ]
 }
 
+// Thumb and forefinger overlap in top view. Two oblique planes separate
+// the pads on both measured hands. Blend across the web at the knuckles.
+fn thumb([x, y, z]: Vec3) -> f64 {
+    let width = 16. - 14.4 * smooth((z - 82.) / 43.);
+    1. - smooth(0.5 + (x + 0.55 * (y - 30.) + 26.7) / (2. * width))
+}
+
+// A fist folds the fingers onto the palm. The thumb crosses the curled
+// index, without inheriting the knuckle flexion of the four other digits.
+fn fist([x, y, z]: Vec3) -> Vec3 {
+    let outer = smooth((x - 10.) / 36.);
+    let thumb = thumb([x, y, z]);
+    let across = smooth((z - 51.) / 102.) * thumb;
+    let tip = flex(
+        [y, z],
+        [29. - 5. * outer, 168. - 21. * outer],
+        0.38 * smooth((z - 153. + 24. * outer - 0.62 * (y - 25.)) / 28.),
+    );
+    let middle = flex(
+        tip,
+        [43. - 10. * outer, 145. - 19. * outer],
+        0.79 * smooth((z - 131. + 19. * outer - 0.33 * (y - 40.)) / 29.),
+    );
+    let [h, l] = flex(
+        middle,
+        [43. - 8. * outer, 106. - 12. * outer],
+        0.79 * smooth((z - 82. + 10. * outer) / 46.),
+    );
+    [
+        x + 36. * across,
+        y + (h - y) * (1. - thumb) - 38. * across,
+        z + (l - z) * (1. - thumb) - 45. * across,
+    ]
+}
+
+// The outer three fingers form one closed surface on this model. Taper
+// that ridge into one raised digit, keeping the lower knuckles wide. Both
+// extended digits are unfolded from the curled bind pose along their arc.
+fn victory([x, y, z]: Vec3) -> Vec3 {
+    let thumb = thumb([x, y, z]);
+    let cross = thumb * smooth((z - 65.) / 83.);
+    let index = x + 0.07 * (y - 35.) - 0.081 * (z - 150.) < 0.22;
+    let bend = -0.82 * smooth((z - 124. - 0.35 * (y - 40.)) / 39.);
+    let [h, length] = flex([y, z], [43., 141.], bend);
+    let u = (length - 117.).max(0.);
+    let reach = (1. - thumb) * smooth(u / 38.);
+    let dx = if index {
+        x + 12. - 0.10 * (length - 148.)
+    } else {
+        0.42 * (x - 27.)
+    };
+    let dy = if index {
+        h - 46. - 0.10 * (length - 145.)
+    } else {
+        0.53 * (h - 39. - 0.18 * (length - 145.))
+    };
+    let cap = (length - if index { 186. } else { 189. }).max(0.);
+    let r = dx.hypot(dy).hypot(cap).max(1.);
+    let scale = 1. + smooth((u - 18.) / 25.) * ((9.7 - 0.024 * u) / r - 1.);
+    let axis = if index {
+        -12. - 0.39 * u
+    } else {
+        14. + 0.34 * u
+    };
+    [
+        x + (axis + scale * dx - x) * reach + cross * 42.,
+        y + (43. + scale * dy - y) * reach - 25. * cross,
+        z + (length - z - 0.055 * u + (scale - 1.) * cap) * reach - 40. * cross,
+    ]
+}
+
+// Round the shared outer ridge after the area constraints. Each welded
+// vertex sees exactly the same neighbours on both sides of a UV split.
+fn round_digits(points: &mut [Vec3], facets: &[([usize; 3], f64)]) {
+    let mut sums = vec![([0.; 3], 0.); points.len()];
+    for _ in 0..8 {
+        sums.fill(([0.; 3], 0.));
+        for &([a, b, c], _) in facets {
+            for (i, j) in [(a, b), (b, c), (c, a)] {
+                add(&mut sums[i].0, points[j], 1.);
+                sums[i].1 += 1.;
+            }
+        }
+        for (v, &(sum, count)) in points.iter_mut().zip(&sums) {
+            if count > 0. {
+                let delta = sub(sum.map(|s| s / count), *v);
+                let weight = 0.48 * smooth((v[2] - 104.) / 54.);
+                add(v, delta, weight);
+            }
+        }
+    }
+}
+
 fn area([a, b, c]: [Vec3; 3]) -> (Vec3, f64) {
     let n = cross(sub(b, a), sub(c, a));
     (n, dot(n, n).sqrt())
@@ -111,8 +204,10 @@ struct Hand {
 
 impl Hand {
     fn fit(&mut self) -> bool {
-        let n = self.points.len() / 2;
-        let (rest, closed) = self.points.split_at_mut(n);
+        let n = self.points.len() / 4;
+        let (rest, extra) = self.points.split_at_mut(n);
+        let (closed, extra) = extra.split_at_mut(n);
+        let (peace, tight) = extra.split_at_mut(n);
         if n == 0 || self.triangles.is_empty() || !rest.iter().flatten().all(|v| v.abs() <= 500.) {
             return false;
         }
@@ -127,12 +222,22 @@ impl Hand {
                 facets.push((ids, size));
             }
         }
-        for (a, b) in rest.iter_mut().zip(closed.iter_mut()) {
+        for (((a, b), v), grip) in rest
+            .iter_mut()
+            .zip(closed.iter_mut())
+            .zip(peace.iter_mut())
+            .zip(tight.iter_mut())
+        {
+            *grip = fist(*a);
+            *v = victory(*a);
             *b = shape(*a, false);
             *a = shape(*a, true);
         }
         limit(rest, &facets);
         limit(closed, &facets);
+        limit(peace, &facets);
+        round_digits(peace, &facets);
+        limit(tight, &facets);
         true
     }
 }
@@ -141,7 +246,7 @@ thread_local! {
     static HAND: RefCell<Hand> = RefCell::default();
 }
 
-/// Input xyz triples followed by space for the second target. Assemble one
+/// Input xyz triples followed by space for three more targets. Assemble one
 /// side at a time. Acquire host views only after both allocations.
 #[unsafe(no_mangle)]
 pub extern "C" fn hand_points(count: usize) -> *mut f64 {
@@ -149,7 +254,7 @@ pub extern "C" fn hand_points(count: usize) -> *mut f64 {
         return std::ptr::null_mut();
     }
     HAND.with_borrow_mut(|h| {
-        h.points.resize(2 * count, [0.; 3]);
+        h.points.resize(4 * count, [0.; 3]);
         h.points.as_mut_ptr().cast()
     })
 }
@@ -170,6 +275,20 @@ pub extern "C" fn hand_fit() -> bool {
     HAND.with_borrow_mut(Hand::fit)
 }
 
+fn dance_at(phase: f64) -> &'static naturust_film::DanceFrame {
+    let n = naturust_film::DANCE_FRAMES;
+    let index = (phase.rem_euclid(1.) * n as f64).round() as usize % n;
+    naturust_film::dance_frame(index).unwrap()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn dance_peace(phase: f64) -> f64 {
+    if !phase.is_finite() {
+        return 0.;
+    }
+    dance_at(phase).peace
+}
+
 /// Positive is supported on a surface. Negative closes the relaxed hand.
 #[unsafe(no_mangle)]
 pub extern "C" fn hand_cue(motion: usize, phase: f64, left: bool) -> f64 {
@@ -182,7 +301,8 @@ pub extern "C" fn hand_cue(motion: usize, phase: f64, left: bool) -> f64 {
         Some(Preset::Run) => -0.76 - 0.14 * swing,
         Some(Preset::Walk) => -0.18 - 0.08 * swing,
         Some(Preset::Jump) => -0.39 + 0.28 * (TAU * phase.fract()).cos(),
-        Some(Preset::Bounce | Preset::Dance) => -0.26 - 0.18 * swing,
+        Some(Preset::Bounce) => -0.26 - 0.18 * swing,
+        Some(Preset::Dance) => -dance_at(phase).curl,
         Some(Preset::Lean | Preset::Turn) => -0.12 - 0.08 * swing,
         Some(Preset::Rest) | None => 0.,
     }
@@ -205,13 +325,15 @@ mod tests {
             ],
             triangles: vec![[0, 1, 3]],
         };
+        hand.points.resize(12, [0.; 3]);
         let before = hand.points.clone();
         assert!(!hand.fit());
         assert_eq!(before, hand.points);
         hand.triangles[0][2] = 2;
         assert!(hand.fit());
         assert!(hand.points.iter().flatten().all(|x| x.is_finite()));
-        assert_ne!(&hand.points[..3], &hand.points[3..]);
+        assert_ne!(&hand.points[..3], &hand.points[3..6]);
+        assert_ne!(&hand.points[3..6], &hand.points[6..9]);
         hand.points[0][1] = f64::NAN;
         assert!(!hand.fit());
         assert!(hand_points(8193).is_null());

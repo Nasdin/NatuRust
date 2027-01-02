@@ -6,6 +6,7 @@ use std::f64::consts::TAU;
 
 pub fn period(clip: Preset) -> usize {
     match clip {
+        Preset::Dance => crate::DANCE_FRAMES,
         Preset::Walk => 120,
         Preset::Jump => 240,
         Preset::PushUp => 300,
@@ -67,6 +68,7 @@ pub fn rig_frame(clip: Preset, frame: usize) -> Option<RigFrame> {
     }
     let phase = TAU * frame as f64 / length as f64;
     Some(match clip {
+        Preset::Dance => crate::dance_frame(frame)?.rig,
         Preset::Walk => {
             let arm = 16. * phase.cos();
             RigFrame {

@@ -23,13 +23,15 @@ export const motionNames = [
   "satin",
 ];
 
+export const defaultFrame = (motion) =>
+  exercise(motion) ? "full" : motion === 2 ? "portrait" : "beauty";
+
 // A clip selects a performance, never a new fit, support or outfit.
 // Follow a manual camera choice unless the prop it frames is absent.
 export function selectMotion(state, motion) {
   state.motion = motion;
   if (state.frame === "table" && !tableMotion(motion)) state.autoFrame = true;
-  if (state.autoFrame && !(state.glass && state.frame === "contact"))
-    state.frame = exercise(motion) ? "full" : "beauty";
+  if (state.autoFrame && !(state.glass && state.frame === "contact")) state.frame = defaultFrame(motion);
 }
 export function dress(state, outfit) {
   state.outfit = outfit;

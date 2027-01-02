@@ -466,7 +466,13 @@ export class Athlete {
     }
     this.skirt.visible = outfit === "dress";
     if (this.skirt.visible)
-      this.skirt.update(this.garment.mesh, this.exercise.bend, panel, follow && exercise(motion), pane);
+      this.skirt.update(
+        this.garment.mesh,
+        this.exercise.bend,
+        panel,
+        follow && (exercise(motion) || motion === 2),
+        pane,
+      );
   }
 
   placeArms(swing, arms) {

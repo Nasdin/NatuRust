@@ -52,6 +52,7 @@ const files = new Map([
   ["../assets/motions.mp4", "motions.mp4"],
   ["../assets/motions.vtt", "motions.vtt"],
   ["../assets/motions.jpg", "motions.jpg"],
+  ["../assets/dance-loop.mp4", "dance-loop.mp4"],
   ["../assets/skin.mp4", "skin.mp4"],
   ["../assets/photo-take.mp4", "photo-take.mp4"],
   ["../assets/glass.mp4", "glass.mp4"],

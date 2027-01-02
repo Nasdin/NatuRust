@@ -226,6 +226,68 @@ test("the face camera keeps the posed skull in shot and matches the recorded cam
   shoot(10, 0, viewer, 850, 430, "beauty");
 });
 
+test("the Dance rig stays continuous through both forearm twists and the turn seam", async (t) => {
+  const { actor, engine } = await rig(t);
+  const paths = new Paths(engine.wasm);
+  const { bones } = actor.mesh.skeleton;
+  const previous = bones.map((bone) => bone.quaternion.clone());
+  const n = engine.wasm.clip_len(2);
+  // A change of twist branch can flip an elbow while leaving the wrist
+  // target and bone lengths unchanged. Include the last-to-first step.
+  for (let i = 0; i <= n; i++) {
+    const { phase, path } = paths.at(2, i + 1);
+    actor.exercise.apply(2, phase, path);
+    for (const [k, bone] of bones.entries()) {
+      if (i) {
+        const angle = previous[k].angleTo(bone.quaternion);
+        assert.ok(angle < 0.1, `${bone.name} jumped ${angle} radians at sample ${i}`);
+      }
+      previous[k].copy(bone.quaternion);
+    }
+  }
+});
+
+test("the default Dance camera keeps the posed hands in frame through the sweep and turn", async (t) => {
+  const { actor, engine, draw } = await rig(t);
+  const settings = labSettings({ search: "?motion=dance" });
+  const paths = new Paths(engine.wasm);
+  const camera = new Lenses().for(settings, actor);
+  const view = { panX: 0, panY: 0, yaw: 0, pitch: 0, zoom: 1 };
+  const { mesh } = actor;
+  const { nrBind } = mesh.geometry.attributes;
+  const hands = [];
+  for (let i = 0; i < nrBind.count; i++) {
+    if (Math.abs(nrBind.getX(i)) > 350 && nrBind.getY(i) < 946) hands.push(i);
+  }
+  assert.ok(hands.length > 100);
+  const p = new Vector3();
+  // The limiting aspect ratio exercises both the horizontal and vertical
+  // crop. Wider windows and portrait exports each gain space on one axis.
+  for (const i of [0, 120, 216, 240, 255, 270, 285, 300, 335, 420, 495, 744, 797, 979, 1365, 1635]) {
+    const { path } = paths.at(2, i + 1);
+    const { orientation, offset } = place(
+      camera,
+      null,
+      1080,
+      1260,
+      settings,
+      view,
+      [0, 0, 0],
+      path,
+      actor,
+    );
+    actor.group.quaternion.copy(orientation);
+    actor.group.position.copy(offset);
+    draw(2, i);
+    let extent = 0;
+    for (const j of hands) {
+      mesh.getVertexPosition(j, p).applyMatrix4(mesh.matrixWorld).project(camera);
+      extent = Math.max(extent, Math.abs(p.x), Math.abs(p.y));
+    }
+    assert.ok(extent < 0.98, `Hand reached ${extent} at sample ${i}`);
+  }
+});
+
 test("the posed soles and fingertip pads meet their moving support surfaces", async (t) => {
   const { engine, actor, settings, draw } = await rig(t);
   const paths = new Paths(engine.wasm),
@@ -265,7 +327,7 @@ test("the posed soles and fingertip pads meet their moving support surfaces", as
   };
   for (let motion = 0; motion < 11; motion++) {
     const n = engine.wasm.clip_len(motion),
-      every = process.env.NATURUST_SWEEP ? 1 : Math.ceil(n / 10);
+      every = process.env.NATURUST_SWEEP || motion === 2 ? 1 : Math.ceil(n / 10);
     const state = { ...settings, frame: "full", motion };
     for (let k = 0; k < n; k += every) {
       const { path, phase } = paths.at(motion, k + 1);
@@ -298,6 +360,13 @@ test("the posed soles and fingertip pads meet their moving support surfaces", as
         if (low > 15) air++;
         assert.ok(low > -0.1, `Run below floor by ${-low} mm`);
       } else {
+        if (motion === 2) {
+          // The right foot steps in and out, the left lifts through the
+          // turn. At least one sole must always support the dancer.
+          assert.ok(Math.abs(low) < 0.6, `Dance lost contact at ${k}, soles ${h}`);
+          h[0] -= 128 * path.pivot * (1 - path.pivot);
+          h[1] -= 86 * path.trail;
+        }
         const residual = motion === 7 ? Math.abs(low) : maxAbs(h);
         peak = Math.max(residual, peak);
         assert.ok(residual < (motion === 9 ? 1.6 : 0.6), `Sole gap ${residual} mm at ${motion}/${k}`);
@@ -463,7 +532,7 @@ test("body impulses, gravity changes and relaxation survive recording and interp
 
 // A localized collapse can hide behind accurate marker positions. Track
 // the same triangles in mm², including the transition from chest to arm.
-test("the shoulder mesh limits extreme area changes through Satin, Wipe and Run", async (t) => {
+test("the shoulder mesh limits extreme area changes through Satin, Wipe, Run and Dance", async (t) => {
   const { engine, actor, draw } = await rig(t);
   const mesh = actor.mesh,
     { attributes, index } = mesh.geometry;
@@ -493,7 +562,7 @@ test("the shoulder mesh limits extreme area changes through Satin, Wipe and Run"
   assert.ok(faces.length > 10000);
   const u = new Vector3(),
     v = new Vector3();
-  for (const motion of [10, 6, 0]) {
+  for (const motion of [10, 6, 0, 2]) {
     const stride = motion === 0 ? 1 : 5;
     const steps = engine.wasm.clip_len(motion),
       dt = engine.wasm.interval(motion);
@@ -521,7 +590,7 @@ test("the shoulder mesh limits extreme area changes through Satin, Wipe and Run"
       sum += outliers;
       count++;
     }
-    if (process.env.NATURUST_SWEEP) assert.equal(count, motion === 10 ? 336 : motion === 6 ? 120 : 111);
+    if (process.env.NATURUST_SWEEP) assert.equal(count, Math.ceil(steps / stride));
     const mean = sum / count;
     t.diagnostic(
       `Motion ${motion}, ${count} frames × ${faces.length} triangles, mean ${mean.toFixed(2)} and peak ${worst} outside 0.3–3× rest area`,

@@ -100,7 +100,7 @@ test("the 36 fits and four 750 mL blends stay registered to the moving surface",
       }
       // Keep the same triangles and barycentric coordinates throughout.
       // Searching for a new nearest surface at every frame would hide sliding.
-      for (const motion of [3, 0, 6]) {
+      for (const motion of [3, 0, 6, 2]) {
         engine.wasm.reset();
         const count = motion === 3 ? 1 : Math.floor(0.64 * engine.wasm.clip_len(motion)) + 1;
         for (let i = 0; i < count; i++) engine.advance(motion, i);
@@ -125,7 +125,7 @@ test("the 36 fits and four 750 mL blends stay registered to the moving surface",
     }
   avatar.dispose();
   assert.equal(n, 40 * 38);
-  assert.equal(movedCount, 3 * n);
+  assert.equal(movedCount, 4 * n);
   console.log(
     "Rest mean/max and posed RMS/max in mm",
     [restSum / n, restMax, Math.sqrt(squared / movedCount), poseMax].map((x) => x.toFixed(4)),
@@ -184,6 +184,10 @@ test("posed shoulder, elbow, wrist and knee surfaces retain their joint radii", 
     [10, 165],
     [0, 10],
     [9, 11],
+    [2, 0],
+    [2, 135],
+    [2, 420],
+    [2, 746],
   ]) {
     engine.wasm.reset();
     for (let j = 0; j < frame; j++) engine.advance(motion, j);
@@ -311,7 +315,7 @@ function checkSkirt(avatar, exercise = false) {
   assert.ok(count > (exercise ? 3000 : 5000));
 }
 
-test("the joined dress covers the hips during a stride, jump and push-up", async () => {
+test("the joined dress covers the hips during a stride, jump, dance and push-up", async () => {
   const a = await actor(engine.wasm);
   const fit = {
     ...settings,
@@ -325,12 +329,12 @@ test("the joined dress covers the hips during a stride, jump and push-up", async
   };
   engine.configure(fit);
   a.fit(engine.rest, fit.volume);
-  for (const motion of [0, 7, 8, 9]) {
+  for (const motion of [0, 7, 8, 9, 2]) {
     const steps = engine.wasm.clip_len(motion);
     engine.wasm.reset();
     for (let n = 0; n < 2 * steps; n++) {
       engine.advance(motion, n);
-      if (n < steps || (n - steps) % Math.ceil(steps / 10)) continue;
+      if (n < steps || (n - steps) % (motion === 2 ? 30 : Math.ceil(steps / 10))) continue;
       const { path, phase } = paths.at(motion, n + 1);
       a.update(engine.moved, { ...fit, motion }, path, phase, engine.gaps, engine.panel, engine.contact);
       a.group.updateMatrixWorld(true);
@@ -527,7 +531,14 @@ test("the five strap cuts follow the posed shoulders between their seams", async
     engine.wasm.reset();
     for (let j = 0; j < pre; j++) engine.advance(motion, j);
     let tick = 0;
-    const phases = process.env.NATURUST_SWEEP && n > 1 ? [0.03, 0.19, 0.34, 0.48, 0.71, 0.92] : [0.27];
+    const phases =
+      !process.env.NATURUST_SWEEP || n <= 1
+        ? [0.27]
+        : motion === 2
+          ? Array.from({ length: 56 }, (_, i) => i / 56)
+              .concat(0.27)
+              .sort((a, b) => a - b)
+          : [0.03, 0.19, 0.34, 0.48, 0.71, 0.92];
     for (const f of phases) {
       const k = Math.floor(f * n);
       for (; tick <= k; tick++) engine.advance(motion, tick);

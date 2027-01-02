@@ -127,6 +127,34 @@ pub extern "C" fn pose(clip: usize, index: usize, axis: usize) -> f64 {
     }
 }
 
+/// Dance has free hands in thorax space (mm), unlike the world-space
+/// table contacts. The same sampled arms drive collision and skinning.
+#[unsafe(no_mangle)]
+pub extern "C" fn dance_pose(index: usize, axis: usize) -> f64 {
+    let Some(pose) = naturust_film::dance_frame(index) else {
+        return f64::NAN;
+    };
+    match axis {
+        0 => pose.spin,
+        1..=3 => pose.head[axis - 1],
+        4..=5 => pose.hips[axis - 4],
+        6 => pose.pivot,
+        7 => pose.trail,
+        8..=29 => {
+            let side = (axis - 8) / 11;
+            let arm = pose.arms[side];
+            match (axis - 8) % 11 {
+                0 => arm.turn,
+                1 => arm.rise,
+                k @ 2..=4 => arm.elbow[k - 2],
+                k @ 5..=7 => arm.wrist[k - 5],
+                k => pose.palms[side][k - 8],
+            }
+        }
+        _ => f64::NAN,
+    }
+}
+
 /// Shoulder, elbow and wrist coordinates in world metres.
 #[unsafe(no_mangle)]
 pub extern "C" fn wipe_joint(index: usize, arm: usize, joint: usize, axis: usize) -> f64 {
