@@ -1,21 +1,43 @@
 """Regression checks for the fixed-camera Counter timing estimate."""
 
+from base64 import b64decode
 import csv
+import json
 from pathlib import Path
+import re
 from shutil import which
 from statistics import correlation
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from tools.compare_counter import (
     FRAMES,
     GUIDE,
+    check_clock,
     measured,
     neckline,
     neckline_height,
     reversals,
+    save_report,
 )
+
+
+class ClockTests(unittest.TestCase):
+    def test_rejects_irregular_or_missing_times_even_when_average_is_24_fps(self):
+        frames = [
+            {"best_effort_timestamp_time": round(5 + i / 24, 3)} for i in range(FRAMES)
+        ]
+        info = {"streams": [{"avg_frame_rate": "24/1"}], "frames": frames}
+        with patch(
+            "tools.compare_counter.read", side_effect=lambda _: json.dumps(info)
+        ):
+            check_clock(GUIDE)
+            for frame in [{}, {"best_effort_timestamp_time": 6.9}]:
+                frames[48] = frame
+                with self.assertRaisesRegex(ValueError, "evenly spaced"):
+                    check_clock(GUIDE)
 
 
 class NecklineTests(unittest.TestCase):
@@ -81,6 +103,46 @@ class TimingTests(unittest.TestCase):
             self.assertEqual(reversals(shifted), [t + 4 for t in turns])
             original, moved = neckline(GUIDE), neckline(delayed)
             self.assertGreater(correlation(original[:-4], moved[4:]), 0.999)
+
+    def test_standalone_report_embeds_both_panels_and_only_the_requested_tracks(self):
+        with TemporaryDirectory() as tmp:
+            target = Path(tmp) / "check.html"
+            guide = measured(GUIDE)
+            sources = {"guide": GUIDE, "result": GUIDE}
+            tracks = {label: guide for label in sources}
+            save_report(target, sources, tracks, {})
+            html = target.read_text(encoding="utf8")
+            self.assertNotIn(str(GUIDE.parent), html)
+            self.assertNotIn("{{", html)
+            self.assertIn("AI-generated video", html)
+
+            def embedded(name):
+                return re.search(rf'<script id="{name}"[^>]*>([^<]+)</script>', html)[
+                    1
+                ].strip()
+
+            data = json.loads(embedded("data"))
+            self.assertEqual(data["turns"], reversals(guide[0]))
+            self.assertEqual(set(data["samples"]), {"wipe", "anchor"})
+            self.assertEqual(len(data["samples"]["wipe"][0]), FRAMES)
+            movie = Path(tmp) / "check.mp4"
+            movie.write_bytes(b64decode(embedded("mp4"), validate=True))
+            check_clock(movie)
+            size = subprocess.check_output(
+                [
+                    "ffprobe",
+                    "-v",
+                    "error",
+                    "-select_streams",
+                    "v:0",
+                    "-show_entries",
+                    "stream=width,height",
+                    "-of",
+                    "csv=p=0",
+                    str(movie),
+                ]
+            )
+            self.assertEqual(size.strip(), b"960,704")
 
     def test_wrong_duration_fails(self):
         with self.assertRaisesRegex(ValueError, "226-frame"):

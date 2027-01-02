@@ -1,12 +1,15 @@
 """Compare palm and optional neckline motion in two fixed-camera Counter clips."""
 
 import argparse
+from base64 import b64encode
 import csv
 import json
+from math import isfinite
 from pathlib import Path
 from statistics import correlation, mean
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 GUIDE = Path(__file__).resolve().parents[1] / "assets/demos/counter-guide.mp4"
 W, H = 320, 32
@@ -14,12 +17,12 @@ FPS = 24
 FRAMES = 226
 
 
-def decode(path, plane, size):
-    """Decode one fixed region per frame. Reject short, extended or retimed takes."""
+def read(cmd):
+    return subprocess.run(cmd, check=True, capture_output=True).stdout
 
-    def read(cmd):
-        return subprocess.run(cmd, check=True, capture_output=True).stdout
 
+def check_clock(path):
+    """An average of 24 fps can hide dropped frames and uneven timestamps."""
     info = json.loads(
         read(
             [
@@ -27,7 +30,11 @@ def decode(path, plane, size):
                 "-v",
                 "error",
                 "-show_entries",
-                "stream=avg_frame_rate",
+                "stream=avg_frame_rate:frame=best_effort_timestamp_time",
+                "-threads",
+                "2",
+                "-read_intervals",
+                f"%+#{FRAMES + 4}",
                 "-select_streams",
                 "v:0",
                 "-of",
@@ -41,6 +48,21 @@ def decode(path, plane, size):
     num, den = map(int, info["streams"][0]["avg_frame_rate"].split("/"))
     if not den or num != den * FPS:
         raise ValueError("Expected 24 fps")
+    stamps = info.get("frames", [])
+    if len(stamps) != FRAMES:
+        raise ValueError("Expected the 226-frame standalone clip")
+    # Allow millisecond rounding in WebM. A constant start offset is fine.
+    times = [float(frame.get("best_effort_timestamp_time", "nan")) for frame in stamps]
+    if any(
+        not isfinite(t) or abs(t - times[0] - i / FPS) > 0.0011
+        for i, t in enumerate(times)
+    ):
+        raise ValueError("Expected evenly spaced 24 fps frames")
+
+
+def decode(path, plane, size):
+    """Decode one fixed region per frame. Reject short, extended or retimed takes."""
+    check_clock(path)
     frames = read(
         [
             "ffmpeg",
@@ -165,6 +187,76 @@ def measured(path):
     return smooth(active), smooth(anchor)
 
 
+def save_report(output, sources, tracks, folds):
+    """One file, one video clock. Both panels always show the same frame index."""
+    data = {"fps": FPS, "samples": {}, "turns": reversals(tracks["guide"][0])}
+    for key, index in [("wipe", 0), ("anchor", 1)]:
+        data["samples"][key] = [pair[index] for pair in tracks.values()]
+    if folds:
+        data["samples"]["neckline"] = list(folds.values())
+    for pair in data["samples"].values():
+        for i, values in enumerate(pair):
+            pair[i] = [round(v, 3) for v in values]
+    with TemporaryDirectory() as tmp:
+        movie = Path(tmp) / "paired.mp4"
+        inputs, filters = [], []
+        for i, path in enumerate(sources.values()):
+            inputs += ["-threads", "2", "-i", str(path.resolve())]
+            filters.append(
+                f"[{i}:v:0]settb=1/{FPS},setpts=N,"
+                "scale=480:704:force_original_aspect_ratio=decrease:force_divisible_by=2:"
+                "out_range=tv:out_color_matrix=bt709,"
+                f"pad=480:704:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p[v{i}]"
+            )
+        filters.append("[v0][v1]hstack=shortest=1[out]")
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-nostdin",
+                "-xerror",
+                *inputs,
+                "-filter_complex_threads",
+                "2",
+                "-filter_complex",
+                ";".join(filters),
+                "-map",
+                "[out]",
+                "-map_metadata",
+                "-1",
+                "-an",
+                "-c:v",
+                "libx264",
+                "-colorspace",
+                "bt709",
+                "-color_trc",
+                "bt709",
+                "-color_primaries",
+                "bt709",
+                "-threads",
+                "2",
+                "-crf",
+                "17",
+                "-g",
+                "12",
+                "-movflags",
+                "+faststart",
+                str(movie),
+            ],
+            check=True,
+        )
+        check_clock(movie)
+        video = b64encode(movie.read_bytes()).decode("ascii")
+    template = (
+        Path(__file__).with_name("counter-report.html").read_text(encoding="utf8")
+    )
+    icon = b64encode((GUIDE.parents[1] / "icon.svg").read_bytes()).decode("ascii")
+    html = template.replace("{{DATA}}", json.dumps(data, separators=(",", ":")))
+    with output.open("x", encoding="utf8") as page:
+        page.write(html.replace("{{ICON}}", icon).replace("{{MOVIE}}", video))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
@@ -183,12 +275,22 @@ def main():
         action="store_true",
         help="also follow the blue neckline in this shot",
     )
+    p.add_argument(
+        "--report", type=Path, help="save a standalone, frame-synced HTML comparison"
+    )
     args = p.parse_args()
+    if args.report:
+        if not args.result or args.report.suffix.lower() != ".html":
+            p.error("--report needs a result clip and a new .html filename")
+        if args.report.exists():
+            p.error(f"{args.report} already exists. Choose a new report filename.")
     sources = {"guide": args.guide}
     if args.result:
         sources["result"] = args.result
     tracks = {k: measured(path) for k, path in sources.items()}
     folds = {k: neckline(path) for k, path in sources.items()} if args.satin else {}
+    if args.report:
+        save_report(args.report, sources, tracks, folds)
     if args.csv:
         writer = csv.writer(sys.stdout, lineterminator="\n")
         labels = [f"{k}_{side}_x_pct" for k in tracks for side in ("wipe", "anchor")]

@@ -71,7 +71,12 @@ From the repository root, use Python 3.10 or newer with FFmpeg and FFprobe. Give
 python3 tools/compare_counter.py result.mp4
 python3 tools/compare_counter.py result.mp4 --satin
 python3 tools/compare_counter.py result.mp4 --satin --csv > tracks.csv
+python3 tools/compare_counter.py result.mp4 --satin --report review.html
 ```
+
+**Inspect the two clips together.** Open `review.html` in a browser. Drag across the graph, step one frame at a time or choose a reach. Switch between the moving hand, planted hand and neckline. The report checks all 226 timestamps, then puts the two views on the same video clock. Playback speed changes both panels together. The chart uses the original clips before scaling. The report needs FFmpeg with `libx264` and a new output filename.
+
+The HTML file works offline and **contains both videos**. Keep reports made with MiniMax outputs subject to the [same sharing restrictions](#before-sharing-a-result). To compare your own Counter recording, pass `--guide my-guide.mp4` as well. Omit `--satin` for the earlier knit top. Other camera angles and colours may make these measurements unreliable.
 
 The [comparison script](../tools/compare_counter.py) estimates both palms from their colour in a narrow band across the worktop. It measures horizontal position as a fraction of the frame width and smooths it over five frames. On the original guide the moving palm turns at frames 34, 111 and 192. The [3D towel point](../assets/demos/counter.csv) turns at 35, 112 and 192. A positive frame difference means the generated palm arrives later. Each frame is about 42 ms.
 

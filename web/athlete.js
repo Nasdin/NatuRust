@@ -7,7 +7,6 @@ import {
   Uint16BufferAttribute,
   Group,
   HemisphereLight,
-  LoadingManager,
   PCFShadowMap,
   Quaternion,
   Vector3,
@@ -136,18 +135,50 @@ export function lightStage(scene, renderer, ground, actor) {
   };
 }
 
+function disposeFigure(group) {
+  group.traverse((obj) => {
+    obj.geometry?.dispose();
+    const m = obj.material;
+    if (m) {
+      for (const attr of Object.values(m)) {
+        if (!attr?.isTexture) continue;
+        attr.dispose();
+        attr.image?.close?.();
+      }
+      m.dispose();
+    }
+    obj.skeleton?.dispose();
+  });
+}
+
+// The viewer and each recording mutate their own skeleton and mesh. Share
+// only the bytes of the self-contained GLB after a successful first load.
+let figureBytes;
+
 export class Athlete {
   static async load(api, signal) {
     signal?.throwIfAborted();
-    const manager = new LoadingManager();
-    const cancel = () => manager.abort();
-    signal?.addEventListener("abort", cancel, { once: true });
-    try {
-      const { scene, animations } = await new GLTFLoader(manager).loadAsync(asset("./athlete.glb"));
+    let bytes = figureBytes;
+    if (!bytes) {
+      const response = await fetch(asset("./athlete.glb"), { signal });
+      if (!response.ok) throw new Error(`Couldn’t load the figure (HTTP ${response.status}).`);
+      bytes = await response.arrayBuffer();
       signal?.throwIfAborted();
-      return new Athlete(scene, animations, api);
-    } finally {
-      signal?.removeEventListener("abort", cancel);
+    }
+    // Aborting GLTFLoader mid-decode leaves its embedded JPEG URL alive
+    // and silently drops the skin texture. Let the local decode finish.
+    const { scene, animations } = await new GLTFLoader().parseAsync(bytes, "");
+    try {
+      signal?.throwIfAborted();
+      if (!scene.getObjectByProperty("isSkinnedMesh", true)?.material.map) {
+        throw new Error("Couldn’t decode the figure texture. Reload to try again.");
+      }
+      const figure = new Athlete(scene, animations, api);
+      figureBytes = bytes;
+      return figure;
+    } catch (error) {
+      disposeFigure(scene);
+      throw error;
     }
   }
 
@@ -343,15 +374,7 @@ export class Athlete {
     this.uniforms.nrSlopes.value.dispose();
     this.garment?.dispose();
     this.group.removeFromParent();
-    this.group.traverse((obj) => {
-      obj.geometry?.dispose();
-      const m = obj.material;
-      if (m) {
-        for (const attr of Object.values(m)) if (attr?.isTexture) attr.dispose();
-        m.dispose();
-      }
-      obj.skeleton?.dispose();
-    });
+    disposeFigure(this.group);
   }
 
   update(

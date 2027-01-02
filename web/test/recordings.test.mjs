@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { strFromU8, unzipSync } from "fflate";
+import { MeshStandardMaterial, Texture } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { Athlete } from "../athlete.js";
 import { motionBundle, packTake } from "../motion-bundle.js";
 import { packWan, wanBundle } from "../wan-bundle.js";
@@ -115,6 +117,61 @@ test("personal ZIPs wire the exact WebM or MP4 to Load Video without changing th
   await assert.rejects(wanBundle(null, new Blob(), 12, aborted), { name: "AbortError" });
   await assert.rejects(outlineClip(null, new Blob(), aborted), { name: "AbortError" });
   await assert.rejects(Athlete.load(undefined, aborted), { name: "AbortError" });
+});
+
+test("cancelling a take during texture decode leaves the viewer and retry independent", async (t) => {
+  const previous = globalThis.document;
+  globalThis.document = { querySelector: () => ({ src: "https://example.org/app.js?v=test" }) };
+  t.after(() => {
+    if (previous) globalThis.document = previous;
+    else delete globalThis.document;
+  });
+  const glb = await read("web/media/athlete.glb");
+  const fetchFigure = t.mock.method(globalThis, "fetch", async (url, { signal }) => {
+    assert.equal(url, "./athlete.glb?v=test");
+    signal?.throwIfAborted();
+    return new Response(glb);
+  });
+  // Parse the shipped rig with a stand-in for the browser-only JPEG decoder.
+  const parse = GLTFLoader.prototype.parseAsync;
+  const closed = [];
+  let decode;
+  t.mock.method(GLTFLoader.prototype, "parseAsync", function (bytes, path) {
+    const onDecode = decode;
+    this.register(() => ({
+      name: "test:bitmap",
+      loadMaterial: async () => {
+        const map = new Texture({ close: () => closed.push(map) });
+        return new MeshStandardMaterial({ map: onDecode ? onDecode(map) : map });
+      },
+    }));
+    return parse.call(this, bytes, path);
+  });
+  decode = () => null;
+  await assert.rejects(Athlete.load(), /figure texture/);
+  decode = null;
+  const viewer = await Athlete.load();
+  const controller = new AbortController();
+  let cancelled;
+  decode = (map) => {
+    cancelled = map;
+    controller.abort();
+    return map;
+  };
+  await assert.rejects(Athlete.load(undefined, controller.signal), { name: "AbortError" });
+  assert.deepEqual(closed, [cancelled]);
+  decode = null;
+  const retry = await Athlete.load();
+  assert.equal(fetchFigure.mock.callCount(), 2, "only the failed and successful initial loads fetch");
+  assert.notEqual(retry.mesh.skeleton, viewer.mesh.skeleton);
+  assert.notEqual(
+    retry.mesh.geometry.attributes.position.array,
+    viewer.mesh.geometry.attributes.position.array,
+  );
+  retry.dispose();
+  assert.deepEqual(closed, [cancelled, retry.mesh.material.map]);
+  viewer.dispose();
+  assert.equal(closed.at(-1), viewer.mesh.material.map);
 });
 
 test("recording locks every source and cancellation restores the current surface", async (t) => {
