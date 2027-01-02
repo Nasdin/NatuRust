@@ -5,4 +5,3 @@
 /web/node_modules/
 __pycache__/
 *.py[cod]
-/comfyui/naturust/naturust.wasm

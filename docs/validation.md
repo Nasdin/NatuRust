@@ -16,8 +16,8 @@ The browser runs the WebAssembly solver with unit softness and damping, using [t
 | Command line | 9 volumes × 4 support conditions × 2 sides × 3 clips | All 216 CSV files identical to the Python CLI, including headers, times and six-decimal millimetre outputs |
 | Finite element replay | Original validation inputs and finite element data | Rebuild all 52 rows of [results.csv](../validation/results.csv) |
 | Tuning | Changes to stiffness and damping on the supplied motions | Rebuild all 288 rows of [tuning.csv](../validation/tuning.csv) |
-| Film | Known translations, a stationary texture, changed support and seek order | Recover motion, preserve the background, reject malformed frames and reproduce the same output after seeking |
-| Browser | Compiled WebAssembly, bundled clips, provider contracts, UI and API graphs | Read assets on a clean build, test exports and verify ZIP contents and wiring |
+| Native video filter | Known translations, a stationary texture, changed support and seek order | Recover motion, preserve the background, reject malformed frames and reproduce the same output after seeking |
+| Browser | Compiled WebAssembly, workspace links, motion studies and the replay archive | Check the two tabs, local recording controls, archive contents, asset versions and compiled exports |
 | Interaction | Independent hand constraints, a tap shorter than one display frame, gravity and drape | Keep contacts local, bound compression, preserve a released point’s return to rest and rotate gravity with the pose |
 | Avatar | Skin weights, palm and foot vertices, wrist targets and repeated timestamps | Keep palms and toes on their surfaces, clear the floor on jump and return to the same animation sample |
 | Surface registration | (36 fits + 4 interpolations) × 38 anchors, followed through the skeleton | Distance below 0.30 mm at rest and 1.50 mm for the sampled standing, running and wiping poses |
@@ -93,8 +93,6 @@ cargo run --release --locked --example validate -- --check
 cargo run --release --locked --example tuning -- --check
 npm ci --ignore-scripts --prefix web
 npm run format:check --prefix web
-node tools/workflows.mjs
-git diff --exit-code -- comfyui/workflows
 npm run build --prefix web
 npm test --prefix web
 ```

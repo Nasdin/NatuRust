@@ -5,7 +5,7 @@ import * as photo from "../photo-source.js";
 const example = new Blob([await readFile(new URL("../media/jersey.png", import.meta.url))], {
   type: "image/png",
 });
-const jpeg = new Blob([await readFile(new URL("../../assets/walkthrough.jpg", import.meta.url))], {
+const jpeg = new Blob([await readFile(new URL("../../assets/motions.jpg", import.meta.url))], {
   type: "image/jpeg",
 });
 

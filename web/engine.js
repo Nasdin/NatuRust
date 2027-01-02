@@ -27,7 +27,7 @@ export const volumes = [100, 200, 300, 400, 534.21, 635.07, 743.54, 859.93, 984.
 // The solver tables stay discrete. The avatar adds one interpolated preset.
 export const animationVolumes = [...volumes, 750].sort((a, b) => a - b);
 export const conditions = ["none", "bra", "sports", "bikini"];
-// Reset, deep links and generated ComfyUI workflows start with the same fit.
+// Reset, deep links and local recordings start with the same fit.
 // Keep native calibration and parity tests at their original unit gains.
 export const defaultFit = Object.freeze({
   volume: 750,
@@ -61,7 +61,7 @@ export class Engine {
     follow,
   }) {
     const index = conditions.indexOf(condition);
-    // Both the 3D figure and projected garment use the adult rig.
+    // Both the 3D figure and photo mesh use the adult rig.
     if (!this.wasm.configure(volume, index, softness, damping, 1)) {
       throw new RangeError("Unsupported model or tuning");
     }

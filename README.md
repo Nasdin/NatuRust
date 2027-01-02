@@ -6,23 +6,22 @@
 </p>
 
 <p align="center">
-  <a href="https://nasdin.github.io/NatuRust-Nedo/?view=split&amp;motion=satin&amp;volume=750#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/avatar-still.webp"><img src="assets/demos/avatar.webp" width="32%" alt="3D avatar — move between the satin mesh and the dressed character in Motion Lab"></picture></a>
-  <a href="https://nasdin.github.io/NatuRust-Nedo/?photo=jersey#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/photo-still.webp"><img src="assets/demos/photo.webp" width="32%" alt="One photo — try the fitted mesh on a jersey portrait"></picture></a>
-  <a href="https://nasdin.github.io/NatuRust-Nedo/?shot=silk&amp;view=split#film"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/film-still.webp"><img src="assets/demos/film.webp" width="32%" alt="AI film — open the LTX-Video close-up with a tracked satin overlay"></picture></a>
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?view=split&amp;motion=satin&amp;volume=750#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/avatar-still.webp"><img src="assets/demos/avatar.webp" width="46%" alt="3D avatar — move between the satin mesh and the dressed character in Motion Lab"></picture></a>
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?photo=jersey#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/photo-still.webp"><img src="assets/demos/photo.webp" width="46%" alt="One photo — try the fitted mesh on a jersey portrait"></picture></a>
 </p>
 
 <p align="center">
   <a href="https://nasdin.github.io/NatuRust-Nedo/?view=split&amp;motion=satin&amp;volume=750#lab"><strong>Motion Lab</strong></a> ·
   <a href="https://nasdin.github.io/NatuRust-Nedo/?glass=loop&amp;motion=rest&amp;outfit=top&amp;frame=contact&amp;view=solid#lab"><strong>Glass</strong></a> ·
-  <a href="https://nasdin.github.io/NatuRust-Nedo/?photo=jersey#lab"><strong>One photo</strong></a> ·
-  <a href="https://nasdin.github.io/NatuRust-Nedo/?shot=silk&amp;view=split#film"><strong>Live Film</strong></a>
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?photo=jersey#lab"><strong>One photo</strong></a>
 </p>
 
-Pick a scene. The same Rust solver drives all three in your browser, with no install, account or API key.
+Move the 3D avatar or fit the mesh to a single photo. The Rust solver runs in your browser. Your photos and recordings stay on your device.
 
 <p align="center">
-  <a href="https://nasdin.github.io/NatuRust-Nedo/walkthrough.mp4" title="Watch the 78-second tour">Video tour</a> ·
-  <a href="https://nasdin.github.io/NatuRust-Nedo/naturust-comfyui.zip" title="Download the ComfyUI kit">ComfyUI kit</a> ·
+  <a href="https://nasdin.github.io/NatuRust-Nedo/motions.mp4">Watch all 11 motions</a> ·
+  <a href="#record-a-clip">Record a clip</a> ·
+  <a href="comfyui/README.md">ComfyUI export</a> ·
   <a href="#check-the-motion-against-the-source">Physics</a> ·
   <a href="#try-the-native-port">Rust</a>
 </p>
@@ -89,7 +88,7 @@ The graph under the video shows how far each simulated **N3** point shifted betw
 
 Motion Lab opens on **Satin** under **Sunset** lighting. The 14-second reach has 336 frames at 24 fps, with 120 solver steps per second. The final four seconds of the [visual reference](https://x.com/YishenBuilds/status/2138623095468589199) play at half speed. The lab plays the whole motion at normal speed.
 
-Motion Lab, Live Film and the ComfyUI node start at **750 mL per side**, **Support → None**, **Softness 1.50** and **Damping 1.00**. **Reset** restores the lab defaults.
+Motion Lab starts at **750 mL per side**, **Support → None**, **Softness 1.50** and **Damping 1.00**. **Reset** restores the lab defaults.
 
 </details>
 
@@ -108,81 +107,43 @@ Your photo stays in the tab. The first fit downloads about 17 MB of detector fil
 
 ## One avatar, 11 motions
 
-[**55-second reel**](https://nasdin.github.io/NatuRust-Nedo/motions.mp4) · [Captions](assets/motions.vtt) · [Camera setup](docs/film.md#compare-two-cameras)
+[**55-second reel**](https://nasdin.github.io/NatuRust-Nedo/motions.mp4) · [Captions](assets/motions.vtt) · [Camera setup](docs/recording.md#compare-two-cameras)
 
 Switch between [Satin](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&view=solid#lab) and [Wipe](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&view=solid#lab) in Close-up. Both start at the same table with the same lens, fitted body and shoulder rig. Watch how a wider reach changes the folds. Your fit, outfit and fabric settings stay with you across all 11 motions.
 
 Follow the towel in [Table view](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&outfit=top&frame=table&view=solid&fabric=lagoon&orbit=-6#lab), catch both feet off the ground in [Run](https://nasdin.github.io/NatuRust-Nedo/?motion=run&outfit=sports&frame=full&view=solid&fabric=ruby&orbit=57#lab), then [run in satin](https://nasdin.github.io/NatuRust-Nedo/?motion=run&outfit=dress&view=split#lab) to see the hem swing over the knees.
 
 <details>
-<summary><strong>Explore the lighting, jump to a chapter or download the films</strong></summary>
+<summary><strong>Explore the lighting and download the motion studies</strong></summary>
 
 Pause the [walk](https://nasdin.github.io/NatuRust-Nedo/?motion=walk&outfit=top&frame=face&view=solid&fabric=lagoon&tab=light&light=window&sweep=1&lightDirection=-69&elevation=22#lab) with **Sweep light** on. Lower **Subsurface scattering** and watch the cheek. Turn **Skin detail** down to see how the highlights change.
 
 **GIFs** · [Moving light](assets/skin.gif) · [Table wipe](assets/wipe.gif) · [Running stride](assets/stride.gif)
 
-| Film | Jump straight to a scene | Download |
+| Study | Jump straight to a scene | Download |
 | --- | --- | --- |
-| [Walkthrough](https://nasdin.github.io/NatuRust-Nedo/walkthrough.mp4) | [Motion map](https://nasdin.github.io/NatuRust-Nedo/walkthrough.mp4#t=8.417) · [Record](https://nasdin.github.io/NatuRust-Nedo/walkthrough.mp4#t=35.167) · [MiniMax inputs](https://nasdin.github.io/NatuRust-Nedo/walkthrough.mp4#t=50.75) · [Validation](https://nasdin.github.io/NatuRust-Nedo/walkthrough.mp4#t=65.708) | [MP4](assets/walkthrough.mp4) · [Captions](assets/walkthrough.vtt) |
 | [11 motions](https://nasdin.github.io/NatuRust-Nedo/motions.mp4) | [Push-up](https://nasdin.github.io/NatuRust-Nedo/motions.mp4#t=15) · [Bounce](https://nasdin.github.io/NatuRust-Nedo/motions.mp4#t=20) · [Dance](https://nasdin.github.io/NatuRust-Nedo/motions.mp4#t=25) · [Satin](https://nasdin.github.io/NatuRust-Nedo/motions.mp4#t=50) | [MP4](assets/motions.mp4) · [Captions](assets/motions.vtt) |
 | [Lighting study](https://nasdin.github.io/NatuRust-Nedo/skin.mp4) | [Three lights](https://nasdin.github.io/NatuRust-Nedo/skin.mp4#t=0) · [Skin detail](https://nasdin.github.io/NatuRust-Nedo/skin.mp4#t=5) · [Moving fabric](https://nasdin.github.io/NatuRust-Nedo/skin.mp4#t=10) | [MP4](assets/skin.mp4) · [Captions](assets/skin.vtt) |
 
-[Recreate the nine lighting shots](docs/film.md#compare-lighting) or open **Guide** in Motion Lab for the chapter controls.
+[Recreate the nine lighting shots](docs/recording.md#compare-lighting) or open **Guide** in Motion Lab for the chapter controls.
 
 </details>
 
-## Change the motion in a film
+## Record a clip
 
-[Open the satin close-up](https://nasdin.github.io/NatuRust-Nedo/?shot=silk&motion=bounce&view=split#film). Switch **Motion source** between **Bounce** and **Rest**. The face and camera follow the same footage. Watch the centre of the neckline to see what the simulation adds. **Track this film** drives the mesh from the movement of the upper torso.
+1. Open [Wipe in Mesh view](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&view=mesh&frame=table&outfit=top&fabric=lagoon#lab) and choose your camera.
+2. If paused, press **Play**. Select **Record mesh · 5 s**. Keep the tab visible while you move the camera, drag the avatar or press the glass.
+3. Save the **MP4** or **WebM**. The 3D clip is 576 × 768 at 24 fps, with no controls. Choose **Solid** to record a shaded avatar. Split exports the solid side.
 
-<p align="center">
-  <a href="https://nasdin.github.io/NatuRust-Nedo/?shot=table&amp;view=split#film"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/poses-still.webp"><img src="assets/poses.gif" width="680" alt="Three LTX-Video scenes with simulated motion. A table wipe, a forward lean and a terrace turn."></picture></a>
-</p>
+**Use your own character.** Select **ComfyUI ZIP** after recording. Unzip it, copy the two inputs to `ComfyUI/input/`, then open `motion-h3.json` and replace the sample portrait in **Load Image**. MiniMax H3 uses your recorded motion as a video reference on your own GPU. Pose and timing can vary in the generated result.
 
-<p align="center">
-  <a href="https://nasdin.github.io/NatuRust-Nedo/?shot=table&amp;view=split#film">Table wipe</a> ·
-  <a href="https://nasdin.github.io/NatuRust-Nedo/?shot=ruby&amp;view=split#film">Forward lean</a> ·
-  <a href="https://nasdin.github.io/NatuRust-Nedo/?shot=terrace&amp;view=split#film">Terrace turn</a>
-</p>
+[**Try the Wipe ZIP**](https://nasdin.github.io/NatuRust-Nedo/motion-example.zip) · [Mesh MP4](assets/demos/naturust-mesh.mp4) · [ComfyUI setup and prompts](comfyui/README.md)
 
-We made these four scenes with LTX-Video and fictional adults. The [close-up grid](assets/silk.gif) follows visible satin by colour. [Get the prompts and seeds](docs/prompts.md) or compare with a [rendered 3D control clip](https://nasdin.github.io/NatuRust-Nedo/?shot=bounce&view=split#film).
-
-**[Try your own clip](docs/film.md#apply-it-to-a-clip).** Mark the garment, select **Track locally** and export a silent MP4 or point history as CSV. Use one continuous shot. Cuts or obscured shoulders can throw off the tracker.
-
-## Record a 3D guide for a video model
-
-Capture your pose, lighting, camera moves and gestures without the interface. The recording includes the glass even if you add it halfway through a shot.
-
-1. **Perform the shot.** In Motion Lab, return to **3D avatar** if a photo is open. Choose **Record 5 s for MiniMax** and move the model with the tab visible.
-2. **Watch the take.** [Video Studio](https://nasdin.github.io/NatuRust-Nedo/#studio) opens your recording. Choose **Render 5 s guide locally**, then **Download** under the preview for a 576 × 768 MP4 at 30 fps.
-3. **Pair it with a portrait.** Choose a portrait and select **Build kit with this pose**. Unzip the project, follow the [ComfyUI setup](comfyui/README.md) and open workflow **03**. [Bring the result back to Live Film](docs/film.md#apply-it-to-a-clip).
-
-**Start without model weights.** [Download the starter kit](https://nasdin.github.io/NatuRust-Nedo/naturust-comfyui.zip) and run [workflow 01](comfyui/README.md#run-the-included-example) on the supplied clip. For generation, **02** uses LTX-Video and **04** creates a new portrait with H3 Image. Those models download separately.
-
-### MiniMax H3 on your GPU
-
-<p align="center">
-  <a href="comfyui/README.md#fixed-h3-examples"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/minimax-setup-still.webp"><img src="assets/minimax-setup.gif" width="520" alt="ComfyUI workflow 03d showing its two inputs, a fictional portrait and the recorded 3D motion guide"></picture></a>
-</p>
-
-**The two H3 inputs.** The portrait guides appearance and the 3D clip guides motion. We keep H3 results local under the [H3 licence](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE).
-
-Workflow **03** uses `input/motion-24.mp4` from the custom kit. The browser renders five seconds of motion at 192 × 256 and 24 fps. It holds the final pose for four extra frames to reach the 124 frames H3 expects in this workflow.
-
-[Reproduce the GPU runs](comfyui/README.md#fixed-h3-examples) · [03b · Lean](assets/lean-guide-24.mp4) · [03c · Table](assets/table-guide-24.mp4) · [03d · Close-up](assets/silk-guide-24.mp4)
-
-<details>
-<summary><strong>Hardware, timing and optional cloud generation</strong></summary>
-
-The original close-up took 94.6 seconds on an RTX 4070 Ti with 12 GB of VRAM at 576 × 864 and four Turbo steps. That test used the [original wipe guide](https://github.com/Nasdin/NatuRust-Nedo/blob/213c807a13aca255dba3aa597996f1c170c7f6b2/assets/silk-guide-24.mp4). The kit now includes fresh recordings.
-
-**MiniMax Cloud** is optional and paid. Submitting sends the selected portrait, guide and scene direction to MiniMax using your own API key. The browser clears the key field when you leave Video Studio.
-
-</details>
+Photo mode uses **Record view · 5 s** to capture the visible canvas, including the mesh if you select it. [Recording tips and camera comparisons](docs/recording.md)
 
 ## Check the motion against the source
 
-[NatuPy](https://github.com/mino-minomushi/NatuPy) predicts movement at 19 points per side from chest motion. NatuRust brings that solver to the command line, WebAssembly and ComfyUI. The 3D rig runs the trained [NeDO](https://github.com/zhojyu/nedo) optimizer on [14 body controls, 38 chest landmarks and 105 fabric nodes](docs/deformation.md#what-comes-from-nedo). The rig and contact model are specific to this project.
+[NatuPy](https://github.com/mino-minomushi/NatuPy) predicts movement at 19 points per side from chest motion. NatuRust brings that solver to the command line and WebAssembly. The 3D rig runs the trained [NeDO](https://github.com/zhojyu/nedo) optimizer on [14 body controls, 38 chest landmarks and 105 fabric nodes](docs/deformation.md#what-comes-from-nedo). The rig and contact model are specific to this project.
 
 **Does the port match Python?** Rust and NatuPy produced 216 byte-identical CSVs across 42,048 frames. Both native Rust and WebAssembly matched 16,416 reference coordinates within 0.000001 mm.
 
@@ -261,7 +222,7 @@ npm test --prefix web
 python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 ```
 
-Open [localhost](http://127.0.0.1:8080/). Use WebGL 2 for the full avatar and photo view. Video export uses WebCodecs with H.264 support. The photo recorder can also use VP9 in WebM. To host it elsewhere, serve the contents of `dist/` over HTTPS. No application server is needed.
+Open [localhost](http://127.0.0.1:8080/). Use WebGL 2 for the full avatar and photo view. Recording uses WebCodecs with H.264 for MP4 or VP9 for WebM. To host it elsewhere, serve the contents of `dist/` over HTTPS. No application server is needed.
 
 ## Scope and credit
 

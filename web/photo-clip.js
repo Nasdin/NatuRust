@@ -1,10 +1,9 @@
+import { clipEncoder } from "./clip-encoder.js";
+import { takeFps as fps, takeSeconds as duration } from "./take.js";
+
 // Capture only the WebGL drawing in the current view. No screen or camera
 // permission, toolbar, filenames or cloud provider enter this recording.
-const fps = 24,
-  duration = 5;
 export async function localClip(source, signal, ready, failed) {
-  const { Output, BufferTarget, Mp4OutputFormat, WebMOutputFormat, CanvasSource, canEncodeVideo } =
-    await import("mediabunny");
   const scale = Math.min(1, 1600 / source.width, 1080 / source.height);
   const canvas = document.createElement("canvas");
   const width = (canvas.width = 2 * Math.round((source.width * scale) / 2));
@@ -12,26 +11,7 @@ export async function localClip(source, signal, ready, failed) {
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx || !width || !height)
     throw new Error("Couldn’t open the recording canvas. Close other videos and retry.");
-  const bitrate = 5_000_000;
-  const mp4 = await canEncodeVideo("avc", { width, height, bitrate });
-  if (!mp4 && !(await canEncodeVideo("vp9", { width, height, bitrate })))
-    throw new Error("Recording needs an H.264 or VP9 encoder. Try a recent browser.");
-  signal.throwIfAborted();
-  const out = new Output({
-    target: new BufferTarget(),
-    format: mp4 ? new Mp4OutputFormat({ fastStart: "in-memory" }) : new WebMOutputFormat(),
-  });
-  const track = new CanvasSource(canvas, { codec: mp4 ? "avc" : "vp9", bitrate, keyFrameInterval: 1 });
-  out.addVideoTrack(track, { frameRate: fps });
-  await out.start();
-  const cancel = () => {
-    if (out.state === "started") out.cancel().catch(() => {});
-  };
-  if (signal.aborted) {
-    cancel();
-    signal.throwIfAborted();
-  }
-  signal.addEventListener("abort", cancel, { once: true });
+  const encoder = await clipEncoder(canvas, fps, 5_000_000, signal);
   let first,
     busy = false,
     index = 0;
@@ -47,17 +27,12 @@ export async function localClip(source, signal, ready, failed) {
       ctx.drawImage(source, (width - w) / 2, (height - h) / 2, w, h);
       // Submit in order. Under load repeat a frame instead of shortening time.
       while (index < count) {
-        signal.throwIfAborted();
-        await track.add(index / fps, 1 / fps);
+        await encoder.add(index);
         index++;
       }
-      if (index === duration * fps) {
-        await out.finalize();
-        if (!signal.aborted)
-          ready(new Blob([out.target.buffer], { type: mp4 ? "video/mp4" : "video/webm" }));
-      }
+      if (index === duration * fps) ready(await encoder.finish());
     } catch {
-      cancel();
+      encoder.cancel();
       if (!signal.aborted) failed(new Error("Recording failed. Close other videos and try again."));
     } finally {
       busy = false;

@@ -3,7 +3,8 @@ import { execFileSync } from "node:child_process";
 import { copyFile, mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { clips } from "./shots.js";
+import { examples } from "./photo-source.js";
+import { packTake } from "./motion-bundle.js";
 import { zipSync, unzipSync } from "fflate";
 import { build } from "esbuild";
 
@@ -24,16 +25,18 @@ const wasmBuild = [
 ];
 const out = resolve("../dist");
 await mkdir(out, { recursive: true });
-// Keep repeat builds deployable without accumulating stale lazy-loaded chunks.
-for (const file of await readdir(out)) {
-  if (
-    ["aria.png", "aria-base.mp4", "aria-motion.mp4", "aria-track.csv"].includes(file) ||
-    /^[a-z0-9-]+-[A-Z0-9]{8}\.js$/.test(file)
-  )
-    await unlink(join(out, file));
-}
+// A cached build directory can still hold old downloads. Limit cleanup
+// to generated chunks and the precise names previously shipped by this build.
+const obsolete = [
+  /^[a-z0-9-]+-[A-Z0-9]{8}\.js$/,
+  /^(?:aria|ruby|terrace)\.png$/,
+  /^(?:aria|ruby|terrace|silk|table)-(?:base\.mp4|motion\.mp4|track\.csv)$/,
+  /^(?:bounce(?:-mesh)?\.mp4|bounce\.csv|walkthrough\.(?:mp4|jpg|vtt)|naturust-comfyui\.zip)$/,
+];
+for (const name of await readdir(out))
+  if (obsolete.some((pattern) => pattern.test(name))) await unlink(join(out, name));
 const wasm = join(target_directory, "wasm32-unknown-unknown/release/naturust_web.wasm");
-// Select one file at runtime. ComfyUI always gets the portable binary.
+// Select the SIMD or portable binary at runtime.
 const vectorModule = "naturust-simd.wasm";
 cargo(
   ...wasmBuild,
@@ -46,7 +49,6 @@ const files = new Map([
   [wasm, "naturust.wasm"],
   ["index.html", "index.html"],
   ["../assets/icon.svg", "icon.svg"],
-  ["../assets/walkthrough.mp4", "walkthrough.mp4"],
   ["../assets/motions.mp4", "motions.mp4"],
   ["../assets/motions.vtt", "motions.vtt"],
   ["../assets/motions.jpg", "motions.jpg"],
@@ -57,21 +59,15 @@ const files = new Map([
   ["../assets/wardrobe.mp4", "wardrobe.mp4"],
   ["../assets/skin.vtt", "skin.vtt"],
   ["../assets/skin.jpg", "skin.jpg"],
-  ["../assets/walkthrough.vtt", "walkthrough.vtt"],
-  ["../assets/walkthrough.jpg", "walkthrough.jpg"],
   ["media/athlete.glb", "athlete.glb"],
-  ["media/jersey.png", "jersey.png"],
+  ...examples.map((name) => ["media/" + name + ".png", name + ".png"]),
   ["media/pose-lite.task", "pose-lite.task"],
   ...["vision_wasm_internal.js", "vision_wasm_internal.wasm"].map((name) => [
     "node_modules/@mediapipe/tasks-vision/wasm/" + name,
     name,
   ]),
-  ["media/table.png", "table.png"],
-  ["media/silk.png", "silk.png"],
   ["../LICENSE", "LICENSE.txt"],
   ["../film/data/NeDO-LICENSE.txt", "NeDO-LICENSE.txt"],
-  ["media/ruby.png", "ruby.png"],
-  ["media/terrace.png", "terrace.png"],
   ["../THIRD_PARTY_NOTICES.md", "NOTICE.txt"],
   ["node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2", "manrope.woff2"],
   [
@@ -79,9 +75,6 @@ const files = new Map([
     "plex-mono.woff2",
   ],
 ]);
-for (const { src, track, result } of Object.values(clips)) {
-  for (const path of [src, track, result]) files.set("media/" + path.slice(2), path.slice(2));
-}
 const modelHash = createHash("sha256")
   .update(await readFile("media/pose-lite.task"))
   .digest("hex");
@@ -128,56 +121,6 @@ const result = await build({
   legalComments: "inline",
 });
 
-// An allowlist keeps local models, user media and credentials out of the download.
-const kit = {};
-async function include(path, source) {
-  const data = await readFile(source);
-  kit[path] = [data, { mtime: new Date(2000, 0, 1), level: /\.(png|mp4)$/.test(path) ? 0 : 6 }];
-}
-await include("README.md", "../comfyui/README.md");
-await include("check_kit.py", "../comfyui/check_kit.py");
-await include("LICENSE", "../LICENSE");
-await include("NeDO-LICENSE.txt", "../film/data/NeDO-LICENSE.txt");
-await include("THIRD_PARTY_NOTICES.md", "../THIRD_PARTY_NOTICES.md");
-await include("custom_nodes/naturust/naturust.wasm", wasm);
-for (const name of ["__init__.py", "requirements.txt"]) {
-  await include("custom_nodes/naturust/" + name, "../comfyui/naturust/" + name);
-}
-for (const name of [
-  "01-apply-to-video",
-  "02-portrait-to-video",
-  "02b-ltx-table",
-  "02c-ltx-silk",
-  "03-minimax-h3-reference",
-  "03b-minimax-h3-ruby",
-  "03c-minimax-h3-table",
-  "03d-minimax-h3-silk",
-  "04-minimax-h3-portrait",
-]) {
-  for (const subdir of ["", "api/"]) {
-    const path = "workflows/" + subdir + name + ".json";
-    await include(path, "../comfyui/" + path);
-  }
-}
-for (const name of [
-  "silk.png",
-  "ruby.png",
-  "terrace.png",
-  "table.png",
-  "bounce.mp4",
-  "table-base.mp4",
-  "silk-base.mp4",
-  "ruby-base.mp4",
-  "terrace-base.mp4",
-]) {
-  await include("input/" + name, "media/" + name);
-}
-for (const name of ["silk", "lean", "table"]) {
-  const file = name + "-guide-24.mp4";
-  await include("input/" + file, "../assets/" + file);
-}
-await writeFile(join(out, "naturust-comfyui.zip"), zipSync(kit));
-
 // Lazy validation archive. Ship the drives, the finite element trajectories
 // and their study labels. The website computes every model value and score.
 const ref = (name) => readFile("../validation/" + name);
@@ -209,14 +152,24 @@ for (const { volume, condition, key } of cases)
   }
 await writeFile(join(out, "replay.zip"), zipSync(replayFiles, { mtime: new Date(2000, 0, 1) }));
 
+// Exercise the same packaging path as a personal export. This sample uses
+// a real, unmodified Motion Lab download and no generated video.
+const starter = packTake(
+  await readFile("../assets/demos/naturust-mesh.mp4"),
+  await readFile("media/table.png"),
+  "naturust-mesh.mp4",
+  "table",
+);
+await writeFile(join(out, "motion-example.zip"), new Uint8Array(await starter.arrayBuffer()));
+
 // Content-derived versioning also works from a source archive without Git.
 const hash = createHash("sha256");
 const published = [
   ...files.values(),
   vectorModule,
   "photo-worker.js",
-  "naturust-comfyui.zip",
   "replay.zip",
+  "motion-example.zip",
   ...Object.keys(result.metafile.outputs).map((p) => p.split(/[\\/]/).pop()),
 ];
 for (const name of published.sort()) {

@@ -54,8 +54,6 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npm run format:check
-          node ../tools/workflows.mjs
-          git diff --exit-code -- ../comfyui/workflows
           npm run build
           npm test
       - name: Upload verified static files

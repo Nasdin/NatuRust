@@ -10,7 +10,6 @@ import { Athlete } from "../athlete.js";
 import { loadFigure } from "./figure.mjs";
 import { Lenses, Paths, physicalSettings, place } from "../stage.js";
 import { Take } from "../take.js";
-import { glassDirection, videoRequest } from "../minimax.js";
 
 const bytes = await readFile(new URL("../../dist/naturust.wasm", import.meta.url));
 const module = await WebAssembly.compile(bytes);
@@ -578,21 +577,6 @@ test("swinging arms make room before the wrist reaches the sheet", () => {
       last = turns;
     }
   }
-});
-
-test("generation instructions include glass even when added halfway through a recording", () => {
-  const clear = { contact: { glass: null } };
-  const withPane = { contact: { glass: null } };
-  const take = { frames: [clear, withPane, clear] };
-  assert.equal(glassDirection({ take }), "");
-  withPane.contact.glass = new Float64Array(10);
-  const shot = videoRequest("data:image/png;base64,YQ==", "data:video/mp4;base64,YQ==", "", {
-    motion: 3,
-    take,
-  });
-  assert.match(shot.content[0].text, /glass pane/);
-  assert.match(glassDirection({ glass: glassDefaults }), /rebound/);
-  assert.equal(glassDirection({}), "");
 });
 
 test("full travel scales with the fitted depth and leaves room to redistribute volume", async (t) => {

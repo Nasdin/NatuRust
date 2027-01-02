@@ -1,5 +1,9 @@
 import { cameraState, physicalSettings, readBody } from "./stage.js";
 
+// MiniMax H3 reads reference frames at 24 Hz regardless of container metadata.
+export const takeFps = 24;
+export const takeSeconds = 5;
+
 // A plane turning through a large angle does not follow a chord. Blend
 // its clearance from the moving surface, then rebuild the tangent offset
 // from the recorded slide just as Face::new does in the solver.
@@ -48,7 +52,7 @@ export class Take {
     const t = Math.max(0, (now - this.start) / 1000);
     const { engine, pose } = viewer;
     const last = this.frames.at(-1);
-    if (!last || t >= 5 || t - last.t >= 1 / 60 - 0.0008) {
+    if (!last || t >= takeSeconds || t - last.t >= 1 / 60 - 0.0008) {
       this.glassOffset ??= engine.wasm.glass_offset;
       this.frames.push({
         t: last ? t : 0,
@@ -63,7 +67,7 @@ export class Take {
         moved: engine.moved.map((side) => side.slice()),
       });
     }
-    return Math.max(0, 5 - t);
+    return Math.max(0, takeSeconds - t);
   }
 
   at(t) {

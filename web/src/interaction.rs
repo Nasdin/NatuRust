@@ -1,6 +1,6 @@
 //! Optional Motion Lab controls. Body acceleration enters the original solver.
 //! Local contact is a separate, bounded animation layer on the 38 readouts.
-//! It never changes the fitted parameters or the core, film or guide APIs.
+//! It never changes the fitted parameters or the core simulation API.
 use super::{PAIR, Pair};
 use naturust::{Drive, Frame, GRAVITY, Vec3};
 use naturust_film::AvatarModel;

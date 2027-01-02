@@ -92,7 +92,7 @@ export function bind(x, y, z, rest) {
   return result;
 }
 
-// Both the lab mannequin and the fitted film garment use the same mapping.
+// Use the same mapping for the mannequin and fitted garment.
 // Values from the solver are in metres, mesh coordinates in millimetres.
 export function deform(geometry, base, bindings, moved) {
   const position = geometry.attributes.position;

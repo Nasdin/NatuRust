@@ -5,11 +5,9 @@ import { study } from "./pattern.js";
 import { dress, initialShot, labSettings, selectMotion } from "./lab-settings.js";
 import { tableMotion } from "./path.js";
 import { lightingAt, lightingDefaults } from "./lighting.js";
-import { Take } from "./take.js";
+import { bindRecorder } from "./recordings.js";
 import { Viewer, drawPlot } from "./view.js";
 import { Timeline, appendSample } from "./timeline.js";
-import { attachStudio } from "./studio.js";
-import { attachFilm } from "./film.js";
 import { bindPhotos } from "./photos.js";
 import { bindGlass } from "./glass-controls.js";
 
@@ -18,7 +16,7 @@ const compact = matchMedia("(max-width: 640px)");
 const state = labSettings(location, compact.matches);
 const history = [];
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-let engine, timeline, viewer, studio, film, validation, validationLoad;
+let engine, timeline, viewer, recorder, validation, validationLoad;
 async function openValidation() {
   if (validation) {
     validation.show();
@@ -50,7 +48,7 @@ let stepIndex = 0,
   playbackTime = 0,
   debt = 0,
   previousTime = 0;
-let previousView, releasePad, take, photos;
+let previousView, releasePad, photos;
 const photoStill = () => viewer.photo && (state.tab === "align" || state.mode === "original");
 const groups = [
   "motion",
@@ -112,6 +110,7 @@ function showGraph() {
 }
 
 function report(error) {
+  recorder?.stop();
   const message = byId("problem");
   message.textContent = error.message || String(error);
   message.hidden = false;
@@ -223,11 +222,13 @@ function updateButtons() {
   byId("iterations").disabled = !state.nedo || pointsOnly || state.mode === "points";
   byId("iterations").value = state.iterations;
   byId("nedo").disabled = pointsOnly || state.mode === "points";
-  byId("captureTake").disabled =
-    !take && (viewer.mode === "points" || state.mode === "points" || !viewer.athlete);
+  byId("recordClip").disabled = viewer.photo
+    ? photoStill()
+    : viewer.mode === "points" || state.mode === "points" || !viewer.athlete;
   showGraph();
   byId("markers").disabled = state.mode === "points";
   photos?.sync();
+  recorder?.sync();
   viewer.glass?.sync();
   const running = playing && !photoStill();
   byId("play")
@@ -310,7 +311,7 @@ function draw(time) {
     byId("lab").hidden ||
     document.hidden ||
     byId("photoDialog").open ||
-    (byId("guide").open && !take && !photos.clips.active)
+    (byId("guide").open && !recorder.active)
   ) {
     previousTime = time;
     requestAnimationFrame(draw);
@@ -318,7 +319,7 @@ function draw(time) {
   }
   try {
     const active = !photoStill() && (playing || engine.wasm.interacting());
-    const recording = take || photos.clips.active;
+    const recording = recorder.active;
     const delta = Math.min(0.25, Math.max(0, (time - previousTime) / 1000));
     if (active) {
       const dt = engine.wasm.interval(playing ? state.motion : 3);
@@ -358,18 +359,8 @@ function draw(time) {
     previousView = signature;
     viewer.draw(frame, history, stepIndex, playbackTime);
     if (state.glass?.loop) viewer.glass.readout();
-    photos.clips.capture(time);
+    recorder.capture(time, frame);
     showTime();
-    if (take && viewer.athlete) {
-      const remaining = take.capture(time, frame, viewer);
-      byId("recordTimer").textContent = "● REC  " + remaining.toFixed(1) + " s";
-      if (remaining <= 0) {
-        const finished = take;
-        stopTake();
-        studio.setTake(finished);
-        location.hash = "studio";
-      }
-    }
     drawPlot(byId("chart"), history, state.point, state.axis, state.graph);
     const t = Math.round(playbackTime * 100);
     const pad = (x) => String(x).padStart(2, "0");
@@ -413,13 +404,6 @@ function exportCsv() {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-function stopTake() {
-  take = null;
-  byId("recordTimer").hidden = true;
-  if (viewer) updateButtons();
-  delete byId("captureTake").dataset.busy;
-  byId("captureTake").querySelector("span").textContent = "Record 5 s for MiniMax";
-}
 function setMotion(motion) {
   const previous = state.frame;
   if (viewer.photo) state.motion = motion;
@@ -504,12 +488,13 @@ function bindLab() {
     updateButtons();
     Object.assign(viewer, previous.camera);
   }
+  recorder = bindRecorder(viewer, state);
   photos = bindPhotos(viewer, state, {
+    recorder,
     activate(next) {
       viewer.cancelHands();
       const before = snapshot(),
         previous = viewer.photo;
-      if (take) stopTake();
       try {
         viewer.photo = next;
         photoDefaults(next.manual);
@@ -555,19 +540,6 @@ function bindLab() {
     byId(id).onclick = () => engine.wasm.impulse(index);
   byId("zoomIn").onclick = () => zoomAt(viewer, 1.18);
   byId("zoomOut").onclick = () => zoomAt(viewer, 1 / 1.18);
-  byId("captureTake").onclick = async () => {
-    if (take) {
-      stopTake();
-      return;
-    }
-    if (viewer.photo || !viewer.athlete) return;
-    if (byId("lab").hidden || take) return;
-    take = new Take(performance.now(), lightingAt(state, lightTime));
-    byId("recordTimer").hidden = false;
-    byId("captureTake").dataset.busy = "true";
-    byId("captureTake").querySelector("span").textContent = "Cancel recording";
-    byId("stage").scrollIntoView({ block: "nearest" });
-  };
   for (const key of ["frame", "graph", "outfit"])
     byId(key).onchange = (e) => {
       if (key === "outfit") {
@@ -605,7 +577,7 @@ function bindLab() {
         if (name === "tool" || name === "mode") viewer.cancelHands();
         if (name !== "motion") state[name] = next;
         if (name === "tab" && next === "align" && state.mode === "original") state.mode = "solid";
-        if (take && state.mode === "points") stopTake();
+        if (!viewer.photo && state.mode === "points") recorder.stop();
         if (pointsChanged && state.glass) {
           restart(Math.max(0, stepIndex - 1) % engine.wasm.clip_len(state.motion));
         }
@@ -702,28 +674,29 @@ function bindLab() {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       releasePad();
-      photos.clips.stop();
-      stopTake();
+      // Hidden tabs stop drawing new poses. A captured take can still finish encoding.
+      if (recorder.active) recorder.stop();
     }
     previousTime = performance.now();
   });
 }
 
-// History entries whose query strings differ (e.g. photo vs film) can
+// History entries whose query strings differ (e.g. photo vs replay) can
 // restore with popstate alone. Regular hash navigation may fire both.
 let routedHash;
 function route() {
+  const pages = {
+    lab: "Motion Lab",
+    validation: "Validation",
+  };
+  // Old bookmarks may include an obsolete page and its own query parameters.
+  if (location.hash && !Object.hasOwn(pages, location.hash.slice(1)))
+    window.history.replaceState(window.history.state, "", location.pathname + "#lab");
   if (routedHash === location.hash) return;
   routedHash = location.hash;
   if (document.body.classList.contains("expanded")) expandViewer(false);
   previousView = null;
-  const pages = {
-    lab: "Motion Lab",
-    film: "Live Film",
-    studio: "Video Studio",
-    validation: "Validation",
-  };
-  const id = Object.hasOwn(pages, location.hash.slice(1)) ? location.hash.slice(1) : "lab";
+  const id = location.hash.slice(1) || "lab";
   for (const name of Object.keys(pages)) {
     byId(name).hidden = id !== name;
     if (id === name) byId(name + "Tab").setAttribute("aria-current", "page");
@@ -740,14 +713,10 @@ function route() {
     photos.remove();
     viewer.cancelHands();
     releasePad();
-    stopTake();
+    recorder.clear();
   }
-  if (id === "studio") studio.show(state);
-  else studio.hide();
   if (id === "validation") openValidation();
   else validation?.hide();
-  if (id === "film") film.show();
-  else film.hide();
   window.scrollTo(0, 0);
 }
 
@@ -774,28 +743,7 @@ async function start() {
   configure();
   bindLab();
   updateButtons();
-  studio = attachStudio(engine, (motion) => {
-    if (state.motion !== motion) {
-      setMotion(motion);
-      updateButtons();
-    }
-    studio.show(state);
-  });
-  film = attachFilm(engine, state, (changes) => {
-    Object.assign(state, changes);
-    if ("condition" in changes || "volume" in changes) configure();
-    else engine.tune(state);
-    updateButtons();
-  });
-  byId("tryLabMotion").onclick = () => film.usePreset();
-  byId("tryStudioMotion").onclick = () => film.usePreset(studio.sample());
-  if (
-    viewer.mode === "points" ||
-    state.mode === "points" ||
-    location.hash === "#film" ||
-    location.hash === "#validation" ||
-    location.hash === "#studio"
-  )
+  if (viewer.mode === "points" || state.mode === "points" || location.hash === "#validation")
     byId("loader").hidden = true;
   viewer.onReady = updateButtons;
   window.addEventListener("popstate", route);

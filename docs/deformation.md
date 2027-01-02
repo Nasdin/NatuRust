@@ -14,7 +14,7 @@ The graph and CSV sample the Rust motion controls and trim before display correc
 
 ## Press a glass pane
 
-[Move the pane](https://nasdin.github.io/NatuRust-Nedo/?glass=1&motion=rest&outfit=top&frame=contact&view=split#lab) · [Play the five-second loop](https://nasdin.github.io/NatuRust-Nedo/?glass=loop&motion=rest&outfit=top&frame=contact&view=solid#lab) · [Watch the exported guide](https://nasdin.github.io/NatuRust-Nedo/glass.mp4)
+[Move the pane](https://nasdin.github.io/NatuRust-Nedo/?glass=1&motion=rest&outfit=top&frame=contact&view=split#lab) · [Play the five-second loop](https://nasdin.github.io/NatuRust-Nedo/?glass=loop&motion=rest&outfit=top&frame=contact&view=solid#lab) · [Watch the recording](https://nasdin.github.io/NatuRust-Nedo/glass.mp4)
 
 1. Choose **Glass** in Solid, Mesh or Split. In **Touch**, hold the pane to press and drag to slide. Let go to return to the selected depth. A two-finger pinch cancels the grab and zooms the camera.
 2. Use **Press** for steady contact. Set **Angle** anywhere from −90° to +90° and drag the background to orbit. When the pane is edge-on, drag across its thickness to vary pressure. Focus the viewer and use Shift + arrows to slide it in 10 mm steps.
@@ -54,7 +54,7 @@ Switching **NeDO** off skips learned refinement. Gravity, arm contact, the mecha
 
 ## Cloth feedback
 
-[Try the force plot](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&outfit=dress&view=solid&frame=beauty&tab=fit&slack=0.08&graph=force&light=sunset#lab) · [Compare the guides](film.md#reproduce-the-cloth-comparison) · [Read the samples](../assets/demos/cloth-feedback.csv)
+[Try the force plot](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&outfit=dress&view=solid&frame=beauty&tab=fit&slack=0.08&graph=force&light=sunset#lab) · [Compare the recordings](recording.md#reproduce-the-cloth-comparison) · [Read the samples](../assets/demos/cloth-feedback.csv)
 
 Pick **Satin**, set **Fabric drape** to 8% and keep **Support** at None. Pause at 2.50 seconds. In **Fit**, toggle **Cloth feedback** and watch **Cloth force**. Off lets the cloth follow the moving body. On also transfers the reaction to the tissue. The player recomputes the selected sample when you change this switch.
 
@@ -62,7 +62,7 @@ Pick **Satin**, set **Fabric drape** to 8% and keep **Support** at None. Pause a
 
 **Reaction.** The [panel](../web/src/panel.rs) relaxes its free nodes three times per simulation tick. At zero drape it is fixed. The solver sums the opposite contact forces once per side and applies their impulse to the [bulk response](../film/src/tissue.rs) for the next tick. The effective mass uses 1 kg/L of fitted volume. During learned refinement each triangle receives its share of the normal reaction through the same weights. With feedback off the panel stays on its one-way mechanical path and the learned solve excludes sheet forces. Mannequin and Tape apply no garment load. **Support** independently selects a NatuPy fit.
 
-**Readout.** The live plot and CSV columns `cloth_left_N` and `cloth_right_N` show the magnitude of each resultant in newtons before display refinement. The side-by-side video instead plots the distance in millimetres between corresponding N3 points in two runs, computed in the same thorax frame at each guide timestamp. The maximum left-side distance over 150 frames was 11.923 mm. After [building the web app](#reproduce-the-checks), run the following from the repository root to regenerate the plotted data.
+**Readout.** The live plot and CSV columns `cloth_left_N` and `cloth_right_N` show the magnitude of each resultant in newtons before display refinement. The side-by-side video instead plots the distance in millimetres between corresponding N3 points in two runs, computed in the same thorax frame at each frame time. The maximum left-side distance over 150 frames was 11.923 mm. After [building the web app](#reproduce-the-checks), run the following from the repository root to regenerate the plotted data.
 
 ```sh
 node tools/cloth-feedback.mjs > /tmp/cloth-feedback.csv

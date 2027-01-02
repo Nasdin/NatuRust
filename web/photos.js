@@ -20,99 +20,12 @@ function display(fit, strength) {
   }
 }
 
-function recordings(view) {
-  const record = $("recordPhoto"),
-    link = $("downloadPhoto"),
-    error = $("recordPhotoError"),
-    timer = $("recordTimer");
-  let job, write;
-  // A new source, a still or an alignment pass would suspend capture.
-  // Leave live views, gestures and motions available for the take.
-  const locked = [
-    $("photoChoose"),
-    $("defaults"),
-    $("lab").querySelector('[data-mode="original"]'),
-    $("lab").querySelector('[data-tab="align"]'),
-  ];
-  function lock(busy) {
-    for (const button of locked) button.disabled = busy;
-  }
-  function stop() {
-    if (!job) return;
-    job.abort();
-    job = write = null;
-    timer.hidden = true;
-    delete record.dataset.busy;
-    record.querySelector("span").textContent = "Record view · 5 s";
-    lock(false);
-  }
-  function clear() {
-    stop();
-    if (link.hasAttribute("href")) URL.revokeObjectURL(link.href);
-    link.removeAttribute("href");
-    link.hidden = error.hidden = true;
-    error.textContent = "";
-  }
-  record.onclick = async () => {
-    if (job) return stop();
-    if (!view.photo) return;
-    clear();
-    lock(true);
-    const request = (job = new AbortController());
-    record.dataset.busy = "";
-    record.querySelector("span").textContent = "Cancel recording";
-    timer.hidden = false;
-    error.hidden = true;
-    timer.textContent = "Preparing…";
-    const failed = (e) => {
-      if (request !== job) return;
-      stop();
-      error.hidden = false;
-      error.textContent = e.message;
-    };
-    const ready = (blob) => {
-      if (request !== job) return;
-      clear();
-      const ext = blob.type === "video/mp4" ? "mp4" : "webm";
-      link.href = URL.createObjectURL(blob);
-      link.download = "naturust-photo." + ext;
-      link.lastChild.textContent = "Download " + ext.toUpperCase();
-      link.hidden = false;
-      link.focus({ preventScroll: true });
-    };
-    try {
-      const { localClip } = await import("./photo-clip.js");
-      if (request !== job) return;
-      const capture = await localClip(view.canvas, request.signal, ready, failed);
-      if (request === job) write = capture;
-    } catch (e) {
-      failed(e);
-    }
-  };
-  return {
-    stop,
-    clear,
-    get busy() {
-      return !!job;
-    },
-    get active() {
-      return !!write;
-    },
-    capture(time) {
-      if (!write) return;
-      const remaining = write(time);
-      timer.textContent = remaining > 0 ? "● REC  " + remaining.toFixed(1) + " s" : "Finishing…";
-    },
-  };
-}
-
-export function bindPhotos(view, state, { activate, restore, update }) {
+export function bindPhotos(view, state, { recorder, activate, restore, update }) {
   const lab = $("lab"),
     canvas = view.canvas;
   const sceneLabel = canvas.getAttribute("aria-label");
   const mode = lab.querySelector('[data-mode="solid"]'),
     orbit = lab.querySelector('[data-tool="orbit"]');
-  const clips = recordings(view);
   function linkExample(name) {
     const url = new URL(location.href);
     if (name) url.searchParams.set("photo", name);
@@ -140,7 +53,7 @@ export function bindPhotos(view, state, { activate, restore, update }) {
       throw error;
     }
     previous?.dispose();
-    clips.clear();
+    recorder.clear();
     lab.dataset.photo = "";
     $("loader").hidden = true;
     $("photoChoose").querySelector("span").textContent = "Replace photo";
@@ -159,7 +72,7 @@ export function bindPhotos(view, state, { activate, restore, update }) {
   function remove() {
     portrait.close();
     if (!view.photo) return;
-    clips.clear();
+    recorder.clear();
     view.photo.dispose();
     view.photo = null;
     delete lab.dataset.photo;
@@ -217,11 +130,11 @@ export function bindPhotos(view, state, { activate, restore, update }) {
     const photo = view.photo;
     const editing = !!photo && state.tab === "align";
     const still = !!photo && state.mode === "original";
-    for (const id of ["shake", "squeeze", "play", "restart", "recordPhoto", "shakePad"])
+    for (const id of ["shake", "squeeze", "play", "restart", "shakePad"])
       $(id).disabled = editing || still;
     for (const b of lab.querySelectorAll("[data-tool]")) b.disabled = editing || still;
     for (const b of lab.querySelectorAll("[data-mode]"))
-      b.disabled = editing || (b.dataset.mode === "original" && clips.busy);
+      b.disabled = editing || (b.dataset.mode === "original" && recorder.busy);
     if (!photo) return;
     if (photo.editing !== editing) {
       view.home();
@@ -229,11 +142,11 @@ export function bindPhotos(view, state, { activate, restore, update }) {
       showFit();
       view.revision++;
     }
-    if (editing || still) clips.stop();
+    if (editing || still) recorder.stop();
     $("photoFrame").value = editing ? "full" : photo.frame;
     $("photoFrame").disabled = editing;
     $("motionTime").disabled ||= editing || still;
-    $("graph").disabled = $("captureTake").disabled = true;
+    $("graph").disabled = true;
     canvas.setAttribute(
       "aria-label",
       editing
@@ -244,7 +157,6 @@ export function bindPhotos(view, state, { activate, restore, update }) {
     );
   }
   return {
-    clips,
     remove,
     reset,
     sync,

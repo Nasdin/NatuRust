@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Vector3 } from "three";
-import { unzipSync, strFromU8 } from "fflate";
 import { initialShot, labSettings, selectMotion } from "../lab-settings.js";
 import { Athlete } from "../athlete.js";
 import { Engine, defaultFit } from "../engine.js";
@@ -10,8 +9,6 @@ import { loadFigure } from "./figure.mjs";
 import { Paths } from "../stage.js";
 import { Take } from "../take.js";
 import { Timeline } from "../timeline.js";
-import { customizeKit } from "../kit.js";
-import { directions, references } from "../shots.js";
 
 const read = (name) => readFile(new URL("../../dist/" + name, import.meta.url));
 const module = await WebAssembly.compile(await read("naturust.wasm"));
@@ -110,44 +107,21 @@ test("point and drape views follow WASM memory growth without moving the rig", (
   assert.notDeepEqual(engine.moved, frame);
 });
 
-test("the initial fit matches in both viewers, recordings and all starter nodes", async () => {
+test("the initial lab fit carries into local recordings", async () => {
   assert.deepEqual(defaultFit, { volume: 750, condition: "none", softness: 1.5, damping: 1 });
   const html = (await read("index.html")).toString();
-  for (const id of ["volume", "filmVolume"]) {
-    assert.match(html, new RegExp(`id="${id}"[^>]*max="9"[^>]*value="7"`));
-    assert.ok(html.includes(`id="${id}Out" for="${id}">750 mL`));
-  }
-  assert.match(html, /id="studioMotion">[^]*?<option value="10" selected>Satin<\/option>/);
-  assert.doesNotMatch(html.match(/id="filmDrive">[^]*?<\/select>/)[0], /value="10" selected/);
-  for (const id of ["softness", "filmSoftness"]) {
-    assert.match(html, new RegExp(`id="${id}"[^>]*value="1\\.5"`));
-  }
-  for (const group of ["condition", "support"]) {
-    const active = [
-      ...html.matchAll(new RegExp(`data-${group}="([^"]+)"[^>]*aria-pressed="true"`, "g")),
-    ];
-    assert.deepEqual(
-      active.map((m) => m[1]),
-      ["none"],
-    );
-  }
-  const take = new Take(0, defaults);
-  assert.equal(take.initial.softness, 1.5);
-  assert.equal(take.initial.condition, "none");
-  const zip = unzipSync(await read("naturust-comfyui.zip"));
-  const parse = (path) => JSON.parse(strFromU8(zip[path]));
-  let count = 0;
-  for (const path of Object.keys(zip).filter((p) => /^workflows\/0[12]/.test(p))) {
-    const { nodes } = parse(path);
-    const node = nodes.find((n) => n.type === "NatuRustFilm");
-    const { volume_ml, support, softness, damping } = parse(
-      path.replace("workflows/", "workflows/api/"),
-    )[node.id].inputs;
-    assert.deepEqual([volume_ml, support, softness, damping], ["750", "none", 1.5, 1]);
-    assert.deepEqual(node.widgets_values.slice(2, 6), [volume_ml, support, softness, damping]);
-    count++;
-  }
-  assert.equal(count, 4);
+  assert.match(html, /id="volume"[^>]*max="9"[^>]*value="7"/);
+  assert.match(html, /id="volumeOut" for="volume">750 mL/);
+  assert.match(html, /id="softness"[^>]*value="1\.5"/);
+  const active = Array.from(
+    html.matchAll(/data-condition="([^"]+)"[^>]*aria-pressed="true"/g),
+    ([, v]) => v,
+  );
+  assert.deepEqual(active, ["none"]);
+  const take = new Take(0, labSettings());
+  for (const [key, value] of Object.entries(defaultFit)) assert.equal(take.initial[key], value);
+  assert.equal(take.initial.lightRig, "sunset");
+  assert.equal(take.initial.outfit, "dress");
 });
 
 test("a pointer tap between frames has a local effect and releases cleanly", () => {
@@ -524,59 +498,6 @@ test("push-up palms and toes stay planted, jump clears the deck, and running is 
     assert.ok(start.distanceTo(foot()) < 1e-4);
   }
   a.dispose();
-});
-
-test("close-up kits preserve the tested first frame, model seed and mask for live recordings", async () => {
-  const zip = await read("naturust-comfyui.zip");
-  for (const take of [null, {}]) {
-    const kit = unzipSync(
-      customizeKit(zip, new Uint8Array([1, 2, 3]), {
-        ...defaults,
-        look: "silk",
-        take,
-        feedback: !take,
-        iterations: take ? 15 : 5,
-        lightRig: "softbox",
-        lightDirection: 25,
-        scatter: 0.55,
-        sweep: true,
-        lens: false,
-        exposure: 0.35,
-      }),
-    );
-    const shot = strFromU8(kit["SHOT.md"]);
-    assert.match(shot, /Softbox light at 25° and 29° elevation with a five-second sweep/);
-    assert.match(
-      shot,
-      take
-        ? /Satin dress · 100% drape · cloth feedback off · NeDO × 15/
-        : /Satin dress · 100% drape · cloth feedback on · NeDO × 5/,
-    );
-    assert.equal(shot.includes("during the recording"), Boolean(take));
-    assert.match(shot, /scattering 55%, surface detail 100%, exposure 0.35 EV, camera finish off/);
-    const api = (name) => JSON.parse(strFromU8(kit["workflows/api/" + name + ".json"]));
-    const h3 = api("03-minimax-h3-reference");
-    const ltx = api("02-portrait-to-video");
-    const inputs = (t) => Object.values(ltx).find((n) => n.class_type === t).inputs;
-    assert.deepEqual([h3[7].inputs.width, h3[7].inputs.height, h3[7].inputs.length], [576, 864, 124]);
-    assert.equal(h3[1].inputs.image, "silk.png");
-    assert.equal(h3[2].inputs.file, "motion-24.mp4");
-    assert.equal(h3[17].inputs.frame_idx, 0);
-    assert.equal(h3[13].inputs.noise_seed, references.silk.seed);
-    if (take) assert.match(h3[7].inputs.prompt, /exact timing/);
-    else assert.equal(h3[7].inputs.prompt, references.silk.prompt);
-    assert.deepEqual(
-      [
-        inputs("MaskComposite").x,
-        inputs("MaskComposite").y,
-        ltx[16].inputs.width,
-        ltx[16].inputs.height,
-      ],
-      directions.silk.mask,
-    );
-    assert.equal(inputs("SamplerCustom").noise_seed, 873);
-    assert.equal(inputs("CLIPTextEncode").text, directions.silk.prompt);
-  }
 });
 
 test("a paused reach retains gravity in the visible pose during a gesture", () => {

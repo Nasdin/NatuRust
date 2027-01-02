@@ -1,4 +1,4 @@
-//! Shared animation sources for Motion Lab, Live Film, native video and ComfyUI.
+//! Shared animation sources for Motion Lab and the native video filter.
 use super::{MotionSource, exercise, rig_frame};
 use naturust::{AT_REST, Drive, arm_swing, drive_from_poses};
 use std::f64::consts::TAU;

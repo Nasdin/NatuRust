@@ -2,9 +2,11 @@
 // Compare the solver samples exported to CSV, before display refinement.
 import { readFile } from "node:fs/promises";
 import { Engine, points } from "../web/engine.js";
-import { fps, seconds } from "../web/guide.js";
 import { labSettings } from "../web/lab-settings.js";
 
+// This published comparison samples 150 frames, independent of the lab recorder.
+const fps = 30,
+  seconds = 5;
 const module = await WebAssembly.compile(
   await readFile(new URL("../dist/naturust.wasm", import.meta.url)),
 );
@@ -25,7 +27,7 @@ for (const e of [off, on]) {
 console.log("frame,t_s,cloth_left_N,cloth_right_N,shift_left_N3_mm,shift_right_N3_mm");
 for (let i = 0, step = 0; i < fps * seconds; i++) {
   const t = i / fps;
-  // Match FilmRig.sample, including its first step at t = 0.
+  // Match the paired reference recordings, including the first step at t = 0.
   for (; step <= Math.floor(t / dt); step++) {
     off.advance(motion, step);
     on.advance(motion, step);

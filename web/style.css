@@ -144,11 +144,7 @@ nav,
 h2,
 .ends,
 .toggle,
-footer,
-.studio-heading,
-.film-head,
-.film-foot,
-.key-wrap {
+footer {
   display: flex;
   align-items: center;
 }
@@ -231,8 +227,6 @@ main {
 .settings,
 .viewer,
 .chart,
-.film-panel,
-.director,
 dialog {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -667,8 +661,7 @@ select {
 }
 legend,
 .range-group label,
-.toggle,
-.director label {
+.toggle {
   font-weight: 650;
   font-size: 13px;
   letter-spacing: -0.1px;
@@ -711,8 +704,7 @@ legend {
   width: 18px;
   height: 18px;
 }
-.range-group label,
-.director label {
+.range-group label {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -832,12 +824,6 @@ input[type="range"]:active::-webkit-slider-thumb {
   background: #22272e;
   border: 1px solid #3c424b;
 }
-.go-studio {
-  margin-top: auto;
-}
-.go-studio svg:last-child {
-  margin-left: auto;
-}
 footer {
   justify-content: space-between;
   gap: 15px;
@@ -858,8 +844,7 @@ footer i {
 footer a {
   gap: 4px;
 }
-.alert,
-#status {
+.alert {
   background: #30211a;
   color: #ffc4a8;
   border: 1px solid #955333;
@@ -868,172 +853,14 @@ footer a {
   margin-top: 16px;
   overflow-wrap: anywhere;
 }
-#film,
-#studio {
-  max-width: 1150px;
-  margin-top: 30px;
-}
-.studio-heading,
-.film-foot {
-  justify-content: space-between;
-  gap: 15px;
-}
-.studio-heading h1 {
-  font-weight: 750;
-  font-size: 28px;
-  letter-spacing: -1.25px;
-}
-.studio-heading p,
-.director p,
 dialog p {
   font-size: 14px;
   color: var(--soft);
   line-height: 1.6;
 }
-.studio-layout {
-  margin-top: 22px;
-  display: grid;
-  align-items: start;
-  gap: var(--gap);
-  grid-template-columns: minmax(0, 1.3fr) minmax(350px, 1fr);
-}
-.film-panel {
-  overflow: hidden;
-  position: sticky;
-  top: 12px;
-}
-.film-head {
-  justify-content: center;
-  padding: 13px;
-}
-#previewStage {
-  height: clamp(370px, 64vh, 830px);
-  display: grid;
-  place-items: center;
-  position: relative;
-  background: #0a0b0e;
-  overflow: hidden;
-}
-#previewStage img,
-#previewStage video,
-#guideHolder {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-  position: absolute;
-  inset: 0;
-}
-#guideHolder {
-  display: grid;
-  place-items: center;
-}
-#guideHolder:empty::before {
-  content: "Preparing motion guide…";
-  color: var(--soft);
-}
-#guideHolder canvas {
-  height: 100%;
-  width: 100%;
-  object-fit: contain;
-  position: absolute;
-  inset: 0;
-}
-#guideProgress {
-  position: absolute;
-  bottom: 18px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 9px 14px;
-  border-radius: 20px;
-  background: #0d0f12ed;
-  border: 1px solid #ffffff29;
-  color: var(--text);
-  font: 500 11px var(--mono);
-  pointer-events: none;
-}
-#guideProgress progress {
-  width: clamp(42px, 15vw, 112px);
-  height: 6px;
-  accent-color: var(--accent);
-}
-.film-foot {
-  padding: 13px 20px;
-  color: var(--soft);
-  font-size: 12px;
-}
-.director {
-  padding: 22px 26px;
-}
-.director section + section {
-  border-top: 1px solid var(--line);
-  margin-top: 20px;
-  padding-top: 19px;
-}
-.director h2 span {
-  font: 500 13px var(--mono);
-  color: var(--accent);
-}
-.director p {
-  font-size: 13px;
-  margin: 7px 0 12px;
-}
-.director .micro {
-  font-size: 12px;
-  color: var(--muted);
-  margin: 8px 0 13px;
-}
-.director a,
-.director summary,
 dialog a {
   color: #ff996c;
   font-size: 13px;
-}
-.director label {
-  margin: 14px 0 6px;
-  font-size: 13px;
-}
-.director input,
-.director textarea {
-  width: 100%;
-  border-radius: 8px;
-  padding: 10px 12px;
-  font-size: 13px;
-  background: var(--inset);
-  border: 1px solid #333941;
-  resize: vertical;
-  display: block;
-}
-.director details button {
-  margin-top: 10px;
-}
-.director #resume {
-  margin-top: 12px;
-}
-.director #resume summary {
-  color: var(--muted);
-  font-size: 12px;
-}
-.key-wrap {
-  position: relative;
-}
-#key {
-  padding-right: 38px;
-}
-#clearKey {
-  position: absolute;
-  right: 6px;
-  color: var(--muted);
-  padding: 6px;
-}
-#status {
-  font-size: 13px;
-}
-#status:not(.error) {
-  background: #19252a;
-  border-color: #334951;
-  color: #b7dce4;
 }
 dialog {
   color: var(--text);
@@ -1050,8 +877,8 @@ dialog {
 }
 @media (max-width: 405px) {
   #guide .view-buttons button {
-    padding: 8px 6px;
-    font-size: 11px;
+    padding: 8px;
+    font-size: 12px;
   }
 }
 #guide video {
@@ -1065,7 +892,7 @@ dialog {
 #guide #comparison {
   aspect-ratio: 2 / 1;
 }
-.walkthrough-links {
+.guide-links {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -1185,23 +1012,14 @@ dialog p {
   #frames {
     display: none;
   }
-  .studio-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(315px, 1fr);
-  }
-  .director {
-    padding: 18px;
-  }
 }
 @media (max-width: 760px) {
   :root {
     --pad: 13px;
     --gap: 12px;
   }
-  .lab,
-  .studio-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .lab {
+    grid-template-columns: minmax(0, 1fr);
     --plot-height: 188px;
   }
   main {
@@ -1229,7 +1047,6 @@ dialog p {
   }
   nav a {
     flex: 1;
-    font-size: 13px;
   }
   .utilities {
     gap: 18px;
@@ -1288,49 +1105,6 @@ dialog p {
     order: 3;
     width: 100%;
   }
-  #film,
-  #studio {
-    margin-top: 16px;
-  }
-  .studio-heading {
-    align-items: baseline;
-    flex-wrap: wrap;
-    position: relative;
-    gap: 6px;
-  }
-  .studio-heading h1 {
-    font-size: 22px;
-  }
-  .studio-heading p {
-    font-size: 13px;
-    margin-top: 6px;
-  }
-  .studio-heading a {
-    position: absolute;
-    top: 3px;
-    right: 0;
-    font-size: 12px;
-  }
-  .studio-layout {
-    margin-top: 14px;
-  }
-  .film-panel {
-    position: static;
-  }
-  #previewStage {
-    height: 50svh;
-    min-height: 315px;
-  }
-  .film-foot {
-    padding: 10px 15px;
-  }
-  .film-head {
-    padding: 10px;
-  }
-  .director input,
-  .director textarea {
-    font-size: 16px;
-  }
 }
 @media (max-width: 420px) {
   .stage {
@@ -1365,9 +1139,6 @@ dialog p {
     gap: 3px;
     font-size: 12px;
   }
-  .film-foot {
-    font-size: 11px;
-  }
 }
 @media (max-width: 360px) {
   .transport .time {
@@ -1394,341 +1165,6 @@ dialog p {
     transition: none !important;
   }
 }
-.movie {
-  background: radial-gradient(ellipse at 50% 45%, #242936, #0a0b0e 78%);
-  position: relative;
-  height: clamp(365px, 61svh, 795px);
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-}
-#liveFilm {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  cursor: pointer;
-  position: absolute;
-}
-#filmOrigin {
-  position: absolute;
-  bottom: 12px;
-  left: 16px;
-  color: #edf1f6;
-  background: #13171ddb;
-  padding: 5px 9px;
-  border-radius: 7px;
-  font-size: 11px;
-  pointer-events: none;
-}
-.film-progress {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  align-items: center;
-  z-index: 1;
-  text-align: center;
-}
-#filmMessage,
-#cancelFilm {
-  padding: 10px 15px;
-  background: #17232ce8;
-  color: #ddf3fc;
-  font-size: 13px;
-  border-radius: 8px;
-}
-#filmError {
-  color: #ffac86;
-  font-size: 13px;
-}
-.film-transport {
-  gap: 17px;
-}
-.film-transport .circle {
-  flex: none;
-}
-.film-transport .time {
-  white-space: nowrap;
-  font-size: 12px;
-}
-#scrubFilm {
-  flex: 1;
-  min-width: 0;
-}
-.live-settings {
-  min-height: 0;
-  gap: 18px;
-  padding: 24px;
-}
-.live-settings p,
-.tip-stats,
-.live-settings summary,
-.clip-center,
-.confirm {
-  font-size: 13px;
-  color: var(--soft);
-}
-.live-settings .aside-head + p {
-  margin-top: -10px;
-}
-.tip-stats {
-  border-block: 1px solid var(--line);
-  padding: 15px 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.tip-stats .legend {
-  margin: auto 0;
-  width: auto;
-}
-.film-actions,
-.local-actions,
-.confirm,
-.clip-center {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-.local-actions {
-  justify-content: space-between;
-  flex-wrap: wrap;
-  margin: -10px 0;
-}
-#filmCsv {
-  width: auto;
-}
-#clipOptions {
-  border-top: 1px solid var(--line);
-  padding-top: 16px;
-}
-#clipOptions summary {
-  color: #ff996c;
-  font-weight: 700;
-}
-#clipOptions p,
-.confirm {
-  margin: 12px 0;
-}
-#localClip,
-.clip-center input {
-  width: 100%;
-  font-size: 13px;
-  border-radius: 8px;
-  color: var(--soft);
-  padding: 9px 10px;
-  background: var(--inset);
-  border: 1px solid #333941;
-}
-.clip-center {
-  margin-top: 12px;
-}
-.clip-center input {
-  margin-top: 6px;
-}
-.clip-center label {
-  min-width: 0;
-  flex: 1;
-}
-.confirm {
-  gap: 7px;
-  cursor: pointer;
-}
-.confirm input {
-  accent-color: var(--accent);
-}
-@media (max-width: 960px) {
-  .header-inner {
-    gap: 22px;
-  }
-  nav {
-    gap: 15px;
-  }
-  .live-settings {
-    padding: 18px;
-  }
-}
-@media (max-width: 760px) {
-  .movie {
-    height: 53svh;
-  }
-  .header-inner,
-  nav {
-    gap: 0;
-  }
-  nav a {
-    gap: 6px;
-    font-size: 12px;
-  }
-  .film-transport .time {
-    display: block;
-    font-size: 11px;
-  }
-  .film-transport {
-    gap: 12px;
-  }
-  #filmOrigin {
-    font-size: 10px;
-    left: 10px;
-  }
-  .film-actions {
-    gap: 8px;
-  }
-  .film-actions button {
-    padding: 12px;
-    font-size: 13px;
-  }
-}
-@media (max-width: 400px) {
-  nav svg {
-    display: none;
-  }
-}
-.portraits {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin: 16px 0 10px;
-}
-.portraits button {
-  border: 1px solid #353b43;
-  flex-direction: column;
-  gap: 6px;
-  border-radius: 10px;
-  font-size: 12px;
-  overflow: hidden;
-  font-weight: 700;
-  padding-bottom: 7px;
-  background: var(--inset);
-}
-.portraits img {
-  width: 100%;
-  height: clamp(75px, 11svh, 148px);
-  object-fit: cover;
-  object-position: 50% 18%;
-}
-.portraits [aria-pressed="true"] {
-  border-color: var(--accent);
-  color: #ff996c;
-  background: #30211c;
-}
-.director label[for="studioMotion"] {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-#studioMotion {
-  min-width: 120px;
-}
-.provider {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin: 15px 0 12px;
-}
-.director .bundle,
-.director .bundle:hover {
-  color: #25170d;
-}
-#status {
-  position: sticky;
-  bottom: 10px;
-  z-index: 2;
-}
-@media (max-width: 900px) {
-  .portraits {
-    gap: 5px;
-  }
-  .portraits button,
-  .provider button {
-    font-size: 11px;
-  }
-}
-.shot-head {
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-#sampleShot {
-  padding-block: 9px;
-  min-width: 125px;
-}
-#filmOrigin {
-  top: 12px;
-  bottom: auto;
-}
-@media (max-width: 995px) {
-  .shot-head {
-    justify-content: center;
-    gap: 7px;
-  }
-}
-@media (max-width: 500px) {
-  #sampleShot {
-    width: 100%;
-  }
-  #filmOrigin {
-    font-size: 10px;
-    top: 8px;
-  }
-}
-.placement {
-  position: relative;
-  width: fit-content;
-  max-width: 100%;
-  margin: 14px auto;
-  line-height: 0;
-}
-#clipPoster {
-  max-width: 100%;
-  max-height: 300px;
-  width: auto;
-  height: auto;
-  cursor: crosshair;
-  border-radius: 8px;
-  touch-action: manipulation;
-}
-.placement i {
-  position: absolute;
-  pointer-events: none;
-  left: var(--x);
-  top: var(--y);
-  transform: translate(-50%, -50%);
-  width: 22px;
-  height: 22px;
-  border: 2px solid white;
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 1px #22170e,
-    0 0 0 4px #ff853d80;
-}
-.placement i:after {
-  content: "";
-  position: absolute;
-  inset: 6px;
-  border-radius: 50%;
-  background: #ff7d41;
-  box-shadow: 0 0 0 1px #1118;
-}
-
-.drive-choice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 13px;
-  font-weight: 650;
-}
-#filmDrive {
-  min-width: 140px;
-}
-#driveHint {
-  margin-top: -10px;
-  font-size: 12px;
-}
-.live-settings {
-  gap: 16px;
-}
-
 /* Motion lab */
 /* A different control panel must not resize the camera while comparing
    frames. Keep the viewer beside the controls on longer desktop panels. */
@@ -1750,7 +1186,7 @@ dialog p {
   min-height: min(850px, calc(100svh - 128px));
 }
 .control-panel,
-.send-actions {
+.record-actions {
   display: flex;
   flex-direction: column;
   gap: 15px;
@@ -1806,9 +1242,9 @@ dialog p {
   }
 }
 .stage.closeup-camera {
-  --studio: radial-gradient(ellipse at 56% 50%, #7395ac 0%, #4d6c85 46%, #192e42 87%);
+  --backdrop: radial-gradient(ellipse at 56% 50%, #7395ac 0%, #4d6c85 46%, #192e42 87%);
   --grid: radial-gradient(ellipse at 50% 49%, #173342, #0a1d29 68%, #07131d);
-  background: var(--studio);
+  background: var(--backdrop);
 }
 .stage.closeup-camera[data-surface="mesh"] {
   background: var(--grid);
@@ -1816,7 +1252,7 @@ dialog p {
 .stage.closeup-camera[data-surface="split"] {
   background:
     var(--grid) left/50% 100% no-repeat,
-    var(--studio) right/50% 100% no-repeat;
+    var(--backdrop) right/50% 100% no-repeat;
 }
 .stage.closeup-camera::before,
 .stage.closeup-camera::after {
@@ -1994,18 +1430,38 @@ dialog p {
     gap: 10px;
   }
 }
-.send-actions {
+.record-actions {
   margin-top: auto;
   gap: 9px;
 }
-.send-actions a,
-.send-actions button {
+.record-actions .secondary,
+.record-actions button {
   width: 100%;
   padding-block: 12px;
 }
-.send-actions svg {
+.take-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.take-files .secondary {
+  flex: 1 0 128px;
+  font-size: 13px;
+  gap: 6px;
+  padding-inline: 6px;
+}
+.record-actions svg {
   width: 16px;
   height: 16px;
+}
+#clipHelp,
+#bundleHelp {
+  text-align: center;
+}
+#bundleHelp a {
+  color: var(--ice);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 #recordTimer {
   position: absolute;
@@ -2019,7 +1475,7 @@ dialog p {
   font: 500 12px var(--mono);
   pointer-events: none;
 }
-#captureTake[data-busy] {
+#recordClip[data-busy] {
   color: white;
   background: #a82b36;
 }
@@ -2307,18 +1763,6 @@ dialog p {
   }
 }
 
-#takeNotice {
-  padding: 10px;
-  border-radius: 8px;
-  background: #142732;
-  font-size: 12px;
-  color: var(--ice);
-}
-#discardTake {
-  color: var(--text);
-  text-decoration: underline;
-}
-
 /* Comparisons are separate from the tunable lab. */
 #validation {
   max-width: 1360px;
@@ -2555,9 +1999,6 @@ dialog p {
   }
 }
 @media (max-width: 950px) {
-  nav svg {
-    display: none;
-  }
   .ref-status {
     margin-left: 0;
   }
@@ -2575,7 +2016,7 @@ dialog p {
     gap: 0;
   }
   nav a {
-    font-size: clamp(10px, 2.86vw, 13px);
+    font-size: 14px;
     white-space: nowrap;
   }
   .replay-heading {
@@ -2659,9 +2100,6 @@ dialog p {
   }
 }
 @media (max-width: 390px) {
-  nav a {
-    font-size: 10.5px;
-  }
   #validation select {
     font-size: 11px;
     padding-right: 19px;
@@ -2702,8 +2140,6 @@ dialog p {
     #slack,
     #formInfo,
     .look-line,
-    #captureTake,
-    #tryLabMotion,
     #mapHelp,
     #mapMetric,
     #fitPanel .toggle-row,
@@ -2852,7 +2288,7 @@ dialog p {
   padding: 12px 0;
 }
 #photoNotice[data-error],
-.lab .settings #recordPhotoError {
+.lab .settings #recordError {
   color: #ffb18e;
 }
 #photoDialog[data-busy] #photoNotice::before {
@@ -2874,10 +2310,6 @@ dialog p {
   to {
     transform: rotate(360deg);
   }
-}
-#recordPhoto[data-busy] {
-  background: #a82b36;
-  color: #fff;
 }
 @media (max-width: 760px) {
   #photoSource {
@@ -3037,7 +2469,10 @@ dialog p {
     padding: 6px;
     font-size: 10px;
   }
-  .stage:has(#glassToggle:not([hidden])) #recordTimer {
+  .stage:has(#glassToggle:not([hidden])) #clipHelp {
+    text-align: center;
+  }
+  #recordTimer {
     left: 8px;
     transform: none;
   }

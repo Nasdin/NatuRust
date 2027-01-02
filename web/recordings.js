@@ -1,0 +1,182 @@
+import { Take } from "./take.js";
+
+const byId = (id) => document.getElementById(id);
+
+// Photos record the visible canvas. For 3D, freeze the output surface when
+// recording starts and replay the measured motion without the lab controls.
+export function bindRecorder(view, state) {
+  const record = byId("recordClip"),
+    label = record.querySelector("span"),
+    files = byId("takeFiles"),
+    link = byId("downloadClip"),
+    bundle = byId("bundleClip"),
+    bundleLabel = bundle.querySelector("span"),
+    error = byId("recordError"),
+    timer = byId("recordTimer");
+  const locked = [
+    byId("photoChoose"),
+    byId("photoExample"),
+    byId("photoRemove"),
+    byId("defaults"),
+    byId("lab").querySelector('[data-mode="original"]'),
+    byId("lab").querySelector('[data-tab="align"]'),
+  ];
+  let job, write, saved;
+  function sync() {
+    if (job) return;
+    const mesh = state.mode === "mesh";
+    byId("bundleHelp").hidden = files.hidden || !!view.photo;
+    const help = byId("clipHelp");
+    if (view.photo) {
+      label.textContent = "Record view · 5 s";
+      help.textContent = "Records the current view. Choose Photo for a clean clip.";
+      return;
+    }
+    label.textContent = mesh ? "Record mesh · 5 s" : "Record avatar · 5 s";
+    if (saved) {
+      const surface = saved.kind === "mesh" ? "Mesh" : "Solid avatar";
+      help.textContent = surface + " · 5 s · 24 fps";
+    } else {
+      help.textContent = mesh
+        ? "Record the moving mesh for ComfyUI or save a video."
+        : "Choose Mesh to record the grid. Save a video or a ComfyUI ZIP.";
+    }
+  }
+  function stop() {
+    if (!job) return;
+    job.abort();
+    job = write = null;
+    files.hidden = !saved;
+    timer.hidden = true;
+    delete record.dataset.busy;
+    for (const button of locked) button.disabled = false;
+    sync();
+  }
+  function clear() {
+    stop();
+    saved?.request.abort();
+    if (saved?.url) URL.revokeObjectURL(saved.url);
+    saved = null;
+    if (link.hasAttribute("href")) URL.revokeObjectURL(link.href);
+    link.removeAttribute("href");
+    files.hidden = bundle.hidden = error.hidden = true;
+    bundle.disabled = false;
+    bundleLabel.textContent = "ComfyUI ZIP";
+    error.textContent = "";
+    sync();
+  }
+
+  bundle.onclick = async () => {
+    const clip = saved;
+    if (!clip || bundle.disabled || bundle.hidden || files.hidden) return;
+    bundle.disabled = true;
+    bundleLabel.textContent = "Packing…";
+    error.hidden = true;
+    try {
+      if (!clip.url) {
+        const { motionBundle } = await import("./motion-bundle.js");
+        const zip = await motionBundle(clip.blob, clip.kind, clip.motion, clip.request.signal);
+        if (saved !== clip || job) return;
+        clip.url = URL.createObjectURL(zip);
+      }
+      const download = document.createElement("a");
+      download.href = clip.url;
+      download.download = "naturust-" + clip.kind + "-comfyui.zip";
+      download.click();
+    } catch {
+      if (saved !== clip || job) return;
+      error.hidden = false;
+      error.textContent =
+        "Couldn’t package the workflow. Download your video or reconnect and try again.";
+    } finally {
+      if (saved === clip) {
+        bundle.disabled = false;
+        bundleLabel.textContent = "ComfyUI ZIP";
+      }
+    }
+  };
+
+  record.onclick = async () => {
+    if (job) return stop();
+    if (record.disabled || byId("lab").hidden) return;
+    const photo = !!view.photo;
+    const kind = photo ? "photo" : state.mode === "mesh" ? "mesh" : "avatar";
+    const motion = state.motion;
+    const request = (job = new AbortController());
+    for (const button of locked) button.disabled = true;
+    record.dataset.busy = "";
+    label.textContent = "Cancel recording";
+    timer.hidden = false;
+    timer.textContent = "Preparing…";
+    error.hidden = files.hidden = byId("bundleHelp").hidden = true;
+    byId("clipHelp").textContent = "Keep this tab visible. Move the camera or interact with the model.";
+    byId("stage").scrollIntoView({ block: "nearest" });
+
+    const failed = (e) => {
+      if (request !== job) return;
+      stop();
+      error.hidden = false;
+      error.textContent = e.message || "Recording failed. Please try again.";
+    };
+    const ready = (blob) => {
+      if (request !== job) return;
+      clear();
+      saved = { blob, kind, motion, request: new AbortController() };
+      const ext = blob.type === "video/mp4" ? "mp4" : "webm";
+      link.href = URL.createObjectURL(blob);
+      link.download = "naturust-" + kind + "." + ext;
+      link.querySelector("span").textContent = "Download " + ext.toUpperCase();
+      files.hidden = false;
+      bundle.hidden = photo;
+      sync();
+      link.focus({ preventScroll: true });
+      files.scrollIntoView({ block: "nearest" });
+    };
+    if (photo) {
+      try {
+        const { localClip } = await import("./photo-clip.js");
+        if (request !== job) return;
+        const capture = await localClip(view.canvas, request.signal, ready, failed);
+        if (request === job) write = capture;
+      } catch (e) {
+        failed(e);
+      }
+      return;
+    }
+    let take;
+    write = (time, settings) => {
+      take ??= new Take(time, settings);
+      const remaining = take.capture(time, settings, view);
+      if (remaining <= 0) {
+        write = null;
+        label.textContent = "Cancel export";
+        const progress = (percent) => {
+          if (request === job) timer.textContent = "Rendering " + percent + "%";
+        };
+        import("./render-take.js")
+          .then(({ renderTake }) =>
+            renderTake(view.engine, take, kind === "mesh", progress, request.signal),
+          )
+          .then(ready, failed);
+      }
+      return remaining;
+    };
+  };
+
+  return {
+    stop,
+    clear,
+    sync,
+    get busy() {
+      return !!job;
+    },
+    get active() {
+      return !!write;
+    },
+    capture(time, settings) {
+      if (!write) return;
+      const remaining = write(time, settings);
+      timer.textContent = remaining > 0 ? "● REC  " + remaining.toFixed(1) + " s" : "Finishing…";
+    },
+  };
+}

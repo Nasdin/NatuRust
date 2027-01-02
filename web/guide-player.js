@@ -9,7 +9,7 @@ export function bindGuide(byId) {
       button.setAttribute("aria-pressed", String(selected));
       panel.hidden = !selected;
       if (!selected) video.pause();
-      // Neither film nor its poster belongs in the initial simulation download.
+      // Load the clip and poster only when its tab opens.
       else if (!video.src) {
         video.poster = video.dataset.posterSrc;
         video.src = panel.querySelector("a[download]").href;

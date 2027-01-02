@@ -84,25 +84,3 @@ export function readLights(query) {
   }
   return options;
 }
-
-export function shotLighting(settings) {
-  const { lightRig, lightDirection, elevation, exposure, scatter, detail, lens, sweep } = {
-    ...lightingDefaults,
-    ...settings,
-  };
-  return (
-    [
-      lightFor(lightRig).name +
-        " light at " +
-        Math.round(lightDirection) +
-        "° and " +
-        elevation +
-        "° elevation" +
-        (sweep ? " with a five-second sweep" : ""),
-      "scattering " + Math.round(scatter * 100) + "%",
-      "surface detail " + Math.round(detail * 100) + "%",
-      "exposure " + exposure + " EV",
-      "camera finish " + (lens ? "on" : "off"),
-    ].join(", ") + "."
-  );
-}

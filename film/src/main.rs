@@ -1,4 +1,4 @@
-//! Native entry points for the browser and ComfyUI garment filter.
+//! Native command-line interface for the local garment filter.
 #![forbid(unsafe_code)]
 mod movie;
 

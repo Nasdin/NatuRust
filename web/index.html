@@ -6,12 +6,12 @@
     <meta name="theme-color" content="#101216" />
     <meta
       name="description"
-      content="Explore body, breast and fabric motion with NatuRust and NeDO. Pose a 3D character, record a guide and export it from your browser."
+      content="Explore body, breast and fabric motion with NatuRust and NeDO. Pose a 3D avatar, fit a photo and record motion in your browser."
     />
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; base-uri 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: https://api.minimax.io; media-src 'self' blob: https:; object-src 'none'; form-action 'none'; worker-src 'self' blob:"
+      content="default-src 'self'; base-uri 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob:; media-src 'self' blob:; object-src 'none'; form-action 'none'; worker-src 'self' blob:"
     />
     <title>NatuRust – NeDO · Motion Lab</title>
     <link rel="icon" href="./icon.svg" />
@@ -28,10 +28,6 @@
         <rect x="3" y="4" width="18" height="16" rx="3" />
         <circle cx="9" cy="10" r="2" />
         <path d="m3 17 4-3 3 2 6-6 5 5" />
-      </symbol>
-      <symbol id="i-film" viewBox="0 0 24 24">
-        <rect x="3" y="4" width="18" height="16" rx="3" />
-        <path d="M3 9h18M9 4 6 9M15 4l-3 5m9-5-3 5M10 13v4l4-2z" />
       </symbol>
       <symbol id="i-github" viewBox="0 0 24 24">
         <path
@@ -122,12 +118,6 @@
         <nav aria-label="Workspace">
           <a href="#lab" id="labTab" aria-current="page"
             ><svg><use href="#i-chart" /></svg>Motion Lab</a
-          >
-          <a href="#film" id="filmTab"
-            ><svg><use href="#i-record" /></svg>Live Film</a
-          >
-          <a href="#studio" id="studioTab"
-            ><svg><use href="#i-film" /></svg>Video Studio</a
           >
           <a href="#validation" id="validationTab"
             ><svg viewBox="0 0 24 24"><path d="M3 20h18M4 14l5-7 5 6 6-9M4 17l5-6 5 5 6-6" /></svg
@@ -513,7 +503,7 @@
           </div>
         </div>
         <div class="control-panel" id="lightPanel" hidden>
-          <div class="choices light-set" role="group" aria-label="Studio lighting">
+          <div class="choices light-set" role="group" aria-label="Lighting preset">
             <button data-light-rig="window">Window</button>
             <button data-light-rig="softbox">Softbox</button>
             <button data-light-rig="sunset">Sunset</button>
@@ -648,23 +638,29 @@
           </div>
         </fieldset>
 
-        <div class="send-actions">
-          <p class="photo-only" id="clipHelp">
-            Record the current view. Choose Photo for a clean clip. Save it before leaving Motion Lab.
+        <div class="record-actions">
+          <button class="primary" id="recordClip" aria-describedby="clipHelp">
+            <svg><use href="#i-record" /></svg><span>Record avatar · 5 s</span>
+          </button>
+          <div class="take-files" hidden id="takeFiles">
+            <a class="secondary" id="downloadClip" download>
+              <svg><use href="#i-download" /></svg><span>Download MP4</span>
+            </a>
+            <button class="secondary" id="bundleClip" hidden>
+              <svg><use href="#i-download" /></svg><span>ComfyUI ZIP</span>
+            </button>
+          </div>
+          <p id="clipHelp">Choose Mesh to record the grid. Save a video or a ComfyUI ZIP.</p>
+          <p id="bundleHelp" hidden>
+            Use your own portrait in
+            <a
+              href="https://github.com/Nasdin/NatuRust-Nedo/blob/main/comfyui/README.md"
+              target="_blank"
+              rel="noopener noreferrer"
+              >ComfyUI with MiniMax H3 ↗</a
+            >
           </p>
-          <button class="primary photo-only" id="recordPhoto" aria-describedby="clipHelp">
-            <svg><use href="#i-record" /></svg><span>Record view · 5 s</span>
-          </button>
-          <a class="secondary photo-only" hidden id="downloadPhoto" download="naturust-photo.mp4"
-            ><svg><use href="#i-download" /></svg>Download MP4</a
-          >
-          <p id="recordPhotoError" role="alert" hidden></p>
-          <button class="primary" id="captureTake">
-            <svg><use href="#i-record" /></svg><span>Record 5 s for MiniMax</span>
-          </button>
-          <a id="tryLabMotion" class="secondary" href="#film"
-            >Try on a video<svg><use href="#i-right" /></svg
-          ></a>
+          <p id="recordError" role="alert" hidden></p>
         </div>
       </aside>
     </main>
@@ -803,403 +799,6 @@
         </div>
       </section>
     </main>
-    <main id="film" hidden>
-      <div class="studio-heading">
-        <div>
-          <h1>Live Film</h1>
-          <p>Compare the original shot with the 3D garment simulation.</p>
-        </div>
-        <a href="#studio" class="text-btn"
-          ><svg><use href="#i-film" /></svg>Video Studio<svg><use href="#i-right" /></svg
-        ></a>
-      </div>
-      <div class="studio-layout">
-        <section class="film-panel">
-          <div class="film-head shot-head">
-            <select id="sampleShot" aria-label="Example shot"></select>
-            <div class="view-buttons" role="group" aria-label="Film comparison">
-              <button data-film-mode="source">Original</button>
-              <button data-film-mode="sim" aria-pressed="true">Simulated</button>
-              <button data-film-mode="mesh">Tracking mesh</button
-              ><button data-film-mode="split">Split</button>
-            </div>
-          </div>
-          <div class="movie">
-            <video id="liveSource" muted loop playsinline hidden></video>
-            <canvas
-              id="liveFilm"
-              width="512"
-              height="768"
-              aria-label="Local garment animation preview"
-            ></canvas>
-            <div id="filmOrigin">AI-generated · LTX-Video</div>
-            <div class="film-progress">
-              <p id="filmMessage" role="status" hidden></p>
-              <button id="cancelFilm" class="text-btn" hidden>Cancel</button>
-            </div>
-          </div>
-          <div class="transport film-transport">
-            <button class="circle" id="playFilm" aria-label="Play film">
-              <svg><use href="#i-play" /></svg>
-            </button>
-            <input
-              type="range"
-              id="scrubFilm"
-              min="0"
-              max="119"
-              value="0"
-              step="1"
-              aria-label="Film position"
-            />
-            <span class="time" id="filmClock">0.00 / 5.00 s</span>
-          </div>
-        </section>
-        <aside class="settings live-settings" aria-label="Film settings">
-          <div class="aside-head">
-            <h2>
-              <svg><use href="#i-sliders" /></svg>Garment motion
-            </h2>
-            <button id="filmReset" class="text-btn">
-              <svg><use href="#i-reset" /></svg>Reset
-            </button>
-          </div>
-          <label class="drive-choice" for="filmDrive"
-            >Motion source
-            <select id="filmDrive">
-              <option value="-1">Track this film</option>
-              <option value="0">Run</option>
-              <option value="1">Bounce</option>
-              <option value="2">Dance</option>
-              <option value="4">Lean</option>
-              <option value="5">Turn</option>
-              <option value="6">Wipe</option>
-              <option value="7">Walk</option>
-              <option value="8">Jump</option>
-              <option value="9">Push-up</option>
-              <option value="10">Satin</option>
-              <option value="3">Rest</option>
-            </select>
-          </label>
-          <p id="driveHint">Follow the filmed shoulders or try a Motion Lab preset.</p>
-          <p id="gridNote" hidden>
-            The blue grid follows the visible satin. The two views use the same simulated motion.
-          </p>
-          <fieldset>
-            <legend>Support</legend>
-            <div class="choices">
-              <button data-support="none" aria-pressed="true">None</button
-              ><button data-support="bra">Bra</button><button data-support="sports">Sports</button
-              ><button data-support="bikini">Bikini</button>
-            </div>
-          </fieldset>
-          <div class="range-group">
-            <label for="filmVolume"
-              >Volume per side <output id="filmVolumeOut" for="filmVolume">750 mL</output></label
-            >
-            <input id="filmVolume" type="range" min="0" max="9" step="1" value="7" />
-          </div>
-          <div class="range-group">
-            <label for="filmSoftness"
-              >Softness <output id="filmSoftnessOut" for="filmSoftness">1.50</output></label
-            >
-            <input id="filmSoftness" type="range" min="1" max="2" step="0.01" value="1.5" />
-          </div>
-          <div class="range-group">
-            <label for="filmDamping"
-              >Damping <output id="filmDampingOut" for="filmDamping">1.00</output></label
-            >
-            <input id="filmDamping" type="range" min="0.25" max="1" step="0.01" value="1" />
-          </div>
-          <div class="tip-stats">
-            <span>Simulated N3 displacement</span>
-            <div class="legend">
-              <span class="left">Left <b id="filmLeft">0.00</b></span
-              ><span class="right">Right <b id="filmRight">0.00</b></span
-              ><span>mm</span>
-            </div>
-          </div>
-          <div class="film-actions">
-            <button id="exportFilm" class="primary">Export simulated MP4</button>
-            <button id="filmCsv" class="secondary" title="Download tip motion as CSV">
-              <svg><use href="#i-download" /></svg>CSV
-            </button>
-          </div>
-          <div id="filmError" role="alert" hidden></div>
-          <div class="local-actions">
-            <button id="loadSample" class="text-btn" hidden>Reload example</button>
-            <a class="text-btn" id="savedFilm" href="./table-motion.mp4" download
-              ><span id="savedLabel">Get example MP4</span> <svg><use href="#i-download" /></svg
-            ></a>
-            <a
-              href="https://github.com/Nasdin/NatuRust-Nedo/blob/main/docs/film.md"
-              class="text-btn"
-              target="_blank"
-              rel="noreferrer"
-              >How it works <svg><use href="#i-external" /></svg
-            ></a>
-          </div>
-          <details id="clipOptions">
-            <summary>Try your own generated clip</summary>
-            <p>
-              Use one continuous, waist-up shot at a constant frame rate, up to 60 s. Your file stays on
-              this device. Exports are silent.
-            </p>
-            <input
-              id="localClip"
-              type="file"
-              accept="video/mp4,video/webm,video/quicktime"
-              aria-label="Choose generated video"
-            />
-            <div class="placement" id="placement" hidden>
-              <canvas
-                id="clipPoster"
-                aria-label="First frame. Click the centre of the bodice or enter the coordinates below."
-              ></canvas
-              ><i aria-hidden="true"></i>
-            </div>
-            <div class="clip-center">
-              <label
-                >Center X<input
-                  id="centerX"
-                  required
-                  type="number"
-                  min="0"
-                  max="1"
-                  step=".005"
-                  value=".5"
-              /></label>
-              <label
-                >Center Y<input
-                  id="centerY"
-                  required
-                  type="number"
-                  min="0"
-                  max="1"
-                  step=".005"
-                  value=".59"
-              /></label>
-              <label
-                >Width (mm)<input
-                  id="sceneWidth"
-                  required
-                  type="number"
-                  min="300"
-                  max="5000"
-                  step="5"
-                  value="590"
-              /></label>
-            </div>
-            <p>
-              Click the center of the bodice on the first frame, or enter fractions from the top left.
-              Set the width of the scene at torso depth. Check alignment in Tracking mesh.
-            </p>
-            <label class="confirm"
-              ><input type="checkbox" id="fictional" /> My subject is a clothed, fictional adult.</label
-            >
-            <button id="openClip" class="secondary">Track locally</button>
-          </details>
-        </aside>
-      </div>
-    </main>
-    <main id="studio" hidden>
-      <div class="studio-heading">
-        <div>
-          <h1>Video Studio</h1>
-          <p>Choose an AI portrait, then make a video locally or with MiniMax.</p>
-        </div>
-        <a href="#lab" class="text-btn"
-          ><svg><use href="#i-sliders" /></svg>Adjust motion</a
-        >
-      </div>
-      <div class="studio-layout">
-        <section class="film-panel">
-          <div class="film-head">
-            <div class="view-buttons" role="group" aria-label="Studio preview" id="previewMode">
-              <button data-preview="portrait" aria-pressed="true">Portrait</button>
-              <button data-preview="guide">Motion guide</button>
-              <button data-preview="sample">Sample film</button>
-              <button data-preview="output" hidden id="renderTab">Result</button>
-            </div>
-          </div>
-          <div id="previewStage">
-            <img
-              id="portrait"
-              alt="Close-up of Lin, a fictional adult in a silver-blue satin dress"
-              loading="lazy"
-              src="./silk.png"
-            />
-            <video id="filmPlayer" playsinline loop controls muted hidden></video>
-            <div id="guideHolder" hidden></div>
-            <div id="guideProgress" hidden>
-              <progress max="100" value="0" aria-label="Video encoding progress"></progress><span></span>
-            </div>
-          </div>
-          <div class="film-foot">
-            <span id="filmLabel">AI-generated adult character</span
-            ><a class="text-btn" id="downloadMedia" href="./silk.png" download="silk.png"
-              ><svg><use href="#i-download" /></svg>Download</a
-            >
-          </div>
-        </section>
-        <div class="director">
-          <section>
-            <h2><span>01</span>Character</h2>
-            <div class="portraits" role="group" aria-label="Choose a character pose">
-              <button data-look="silk" aria-pressed="true">
-                <img src="./silk.png" loading="lazy" alt="" />Close-up
-              </button>
-              <button data-look="table">
-                <img src="./table.png" loading="lazy" alt="" />Table wipe
-              </button>
-              <button data-look="ruby"><img src="./ruby.png" loading="lazy" alt="" />Lean in</button>
-              <button data-look="terrace">
-                <img src="./terrace.png" loading="lazy" alt="" />Terrace
-              </button>
-            </div>
-            <details id="portraitOptions">
-              <summary>Generate another portrait with MiniMax Cloud</summary>
-              <p>
-                For a new fictional adult, enter a pay-as-you-go key in the MiniMax section below. This
-                sends the text to H3 Image.
-              </p>
-              <label for="appearance">Setting and styling</label>
-              <textarea id="appearance" rows="3" maxlength="600">
-A 35-year-old East Asian woman with a neat bun and pearl earrings wearing an opaque silver-blue satin dress with a low draped neckline. She leans forward, looking down. A close shot from slightly above in a softly lit blue studio.</textarea>
-              <button id="makeImage" class="secondary">Generate portrait · Paid</button>
-              <button id="original" class="text-btn" hidden>Restore Lin</button>
-            </details>
-          </section>
-          <section>
-            <h2><span>02</span>Motion reference</h2>
-            <label for="studioMotion"
-              >Motion<select id="studioMotion">
-                <option value="0">Run</option>
-                <option value="1">Bounce</option>
-                <option value="2">Dance</option>
-                <option value="4">Lean</option>
-                <option value="5">Turn</option>
-                <option value="6">Wipe</option>
-                <option value="7">Walk</option>
-                <option value="8">Jump</option>
-                <option value="9">Push-up</option>
-                <option value="10" selected>Satin</option>
-                <option value="3">Rest</option>
-              </select></label
-            >
-            <p id="preset"></p>
-            <div id="takeNotice" hidden>
-              Using your five-second recording.
-              <button class="text-btn" id="discardTake">Use a preset instead</button>
-            </div>
-            <button id="makeGuide" class="secondary">
-              <svg><use href="#i-record" /></svg>Render 5 s guide locally
-            </button>
-            <p class="micro" id="guideInfo">
-              Free. Saves an MP4 of the simulated 3D model on this device.
-            </p>
-          </section>
-          <section class="render-block">
-            <h2><span>03</span>Make a video</h2>
-            <div class="view-buttons provider" role="group" aria-label="Video generation method">
-              <button data-provider="local" aria-pressed="true">ComfyUI · Local</button>
-              <button data-provider="cloud">MiniMax Cloud · Paid</button>
-            </div>
-            <div id="comfyPanel">
-              <p>
-                Use workflow 03 to animate this portrait with your guide in MiniMax H3. The kit also
-                includes LTX-Video, sample clips and the Rust node.
-              </p>
-              <button id="buildKit" class="primary">
-                <svg><use href="#i-download" /></svg>Build kit with this pose
-              </button>
-              <p class="micro">
-                No API key. Download model weights separately.
-                <a
-                  href="https://github.com/Nasdin/NatuRust-Nedo/blob/main/comfyui/README.md"
-                  target="_blank"
-                  rel="noreferrer"
-                  >Setup instructions ↗</a
-                >
-              </p>
-              <a class="text-btn" href="./naturust-comfyui.zip" download
-                >Download starter kit <svg><use href="#i-download" /></svg
-              ></a>
-              <a href="#film" id="tryStudioMotion" class="text-btn"
-                >Try this motion on a sample <svg><use href="#i-right" /></svg
-              ></a>
-            </div>
-            <div id="cloudPanel" hidden>
-              <p>
-                MiniMax H3 uses the portrait for appearance and the guide for movement. It can change
-                timing and detail.
-              </p>
-              <label for="direction">Scene direction</label>
-              <textarea id="direction" rows="2" maxlength="800">
-She looks down and wipes a table just outside the frame. Her shoulders lean forward and sweep to the side. She looks up and smiles gently. Locked close-up from slightly above.</textarea>
-              <label for="key"
-                >MiniMax API key
-                <a
-                  target="_blank"
-                  rel="noreferrer"
-                  href="https://platform.minimax.io/user-center/basic-information/interface-key"
-                  >Get a key ↗</a
-                ></label
-              >
-              <div class="key-wrap">
-                <input
-                  id="key"
-                  type="password"
-                  placeholder="Your own pay-as-you-go key"
-                  autocomplete="off"
-                  spellcheck="false"
-                  autocapitalize="off"
-                /><button id="clearKey" aria-label="Clear key" title="Clear key">
-                  <svg><use href="#i-close" /></svg>
-                </button>
-              </div>
-              <p class="micro">
-                The key goes directly to MiniMax and stays out of storage. Paid actions send the relevant
-                prompt and media to MiniMax.
-                <a
-                  target="_blank"
-                  rel="noreferrer"
-                  href="https://platform.minimax.io/docs/pricing/overview"
-                  >Pricing ↗</a
-                >
-              </p>
-              <button id="makeFilm" class="primary">
-                <svg><use href="#i-film" /></svg>Generate 5 s video · Paid
-              </button>
-              <details id="resume">
-                <summary>Resume a MiniMax task</summary>
-                <label for="taskId">Task ID</label
-                ><input
-                  type="text"
-                  autocomplete="off"
-                  id="taskId"
-                  placeholder="Existing video task ID"
-                /><button id="resumeTask" class="secondary">Check result</button>
-              </details>
-            </div>
-            <p class="micro">
-              Use original, clothed adult characters and label AI outputs. Review
-              <a
-                href="https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE"
-                target="_blank"
-                rel="noreferrer"
-                >H3 terms and regional limits ↗</a
-              >
-              before generating or sharing.
-              <a href="https://github.com/Nasdin/NatuRust-Nedo/issues" target="_blank" rel="noreferrer"
-                >Report a problem ↗</a
-              >
-            </p>
-          </section>
-          <div id="status" role="status" hidden></div>
-          <button id="stop" class="text-btn" hidden>Stop waiting</button>
-        </div>
-      </div>
-    </main>
     <footer>
       <span><i></i>Rust + WebAssembly</span><span>Experimental · Adult avatars only</span
       ><a href="https://github.com/mino-minomushi/NatuPy" target="_blank" rel="noreferrer"
@@ -1250,27 +849,9 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
         refine the tissue and fabric in your browser.
       </p>
       <div class="view-buttons" role="group" aria-label="Guide video">
-        <button aria-controls="tourPanel" aria-pressed="true">Walkthrough</button>
-        <button aria-controls="comparisonPanel" aria-pressed="false">All 11 motions</button>
-        <button aria-controls="lightingFilm" aria-pressed="false">Lighting</button>
+        <button aria-controls="comparisonPanel" aria-pressed="true">All 11 motions</button>
+        <button aria-controls="lightingPanel" aria-pressed="false">Lighting</button>
       </div>
-      <section id="tourPanel">
-        <video
-          id="walkthrough"
-          controls
-          playsinline
-          muted
-          preload="none"
-          data-poster-src="./walkthrough.jpg"
-          aria-label="NatuRust – NeDO walkthrough"
-        >
-          <track kind="captions" src="./walkthrough.vtt" srclang="en" label="English" />
-        </video>
-        <p class="walkthrough-links">
-          <span>Video guide · 1 min 18 s</span>
-          <a id="downloadGuide" download href="./walkthrough.mp4">Download MP4</a>
-        </p>
-      </section>
       <section id="comparisonPanel" hidden>
         <video
           id="comparison"
@@ -1283,7 +864,7 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
         >
           <track kind="captions" src="./motions.vtt" srclang="en" label="English" />
         </video>
-        <p class="walkthrough-links">
+        <p class="guide-links">
           <select id="motionChapter" aria-label="Jump to a motion">
             <option value="0">0:00 · Walk</option>
             <option value="5">0:05 · Run</option>
@@ -1301,7 +882,7 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
         </p>
         <p role="status" hidden></p>
       </section>
-      <section id="lightingFilm" hidden>
+      <section id="lightingPanel" hidden>
         <video
           controls
           playsinline
@@ -1312,7 +893,7 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
         >
           <track kind="captions" src="./skin.vtt" srclang="en" label="English" />
         </video>
-        <p class="walkthrough-links">
+        <p class="guide-links">
           <span>Lighting study · 15 s</span>
           <a download href="./skin.mp4">Download MP4</a>
         </p>
@@ -1330,6 +911,7 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
         <strong>Angle</strong> for a side press and <strong>Loop</strong> to try all three angles. Shift
         + arrows slide the pane in 10 mm steps. Select <strong>Glass</strong> again to remove it. The
         <strong>Contact</strong> camera follows the torso.
+        <a href="./glass.mp4" target="_blank" rel="noopener">Watch the glass press and release ↗</a>
       </p>
       <p>
         Scrub any moving preset to hold a pose. Rest holds a single pose. In Satin, use Table view to
@@ -1374,17 +956,25 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
         see the simulated force on each side in newtons.
         <a href="./cloth-feedback.mp4" target="_blank" rel="noopener">Watch both runs side by side ↗</a>
       </p>
-      <h3>Make a video</h3>
+      <h3>Save a recording</h3>
       <p>
-        In Live Film, compare the original clip with the simulated garment and mesh. Changes to the fit
-        carry between tabs. This view follows the film’s tracked motion. You can also open a local clip
-        and export a silent MP4.
+        Choose <strong>Mesh</strong> for a wireframe or <strong>Solid</strong> for a shaded avatar. Split
+        exports the solid side. Press Play for a moving preset, then select <strong>Record</strong> and
+        keep the tab visible for five seconds. Your motion, camera and touch are recorded without
+        controls or charts. Download the video before you leave Motion Lab.
       </p>
+      <h3>Use your motion in ComfyUI</h3>
       <p>
-        Record five seconds in Motion Lab to capture your gestures and framing. Video Studio renders a
-        clean, dressed reference without overlays. Build a kit for your own ComfyUI installation, or send
-        the portrait and guide to MiniMax Cloud with your own key. AI video models can reinterpret the
-        motion.
+        After a 3D recording, select <strong>ComfyUI ZIP</strong>. Unzip the folder, copy its inputs into
+        ComfyUI and open the workflow. Replace the sample portrait with your own fictional adult
+        character. MiniMax H3 runs separately on a compatible GPU and interprets the motion.
+        <a href="./motion-example.zip" download>Try the Wipe ZIP</a> ·
+        <a
+          href="https://github.com/Nasdin/NatuRust-Nedo/blob/main/comfyui/README.md"
+          target="_blank"
+          rel="noreferrer"
+          >Models and setup ↗</a
+        >
       </p>
       <h3>Limits</h3>
       <p>

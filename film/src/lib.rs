@@ -1,6 +1,6 @@
 //! Local, single-camera animation finishing for a clothed adult avatar.
 //! A similarity track estimates translation and roll. The same Rust model
-//! drives a curved 3D garment in both the browser and the native filter.
+//! drives a curved 3D garment in the native filter and the browser rig.
 //! A monocular image cannot recover true depth, scale or tissue properties.
 #![forbid(unsafe_code)]
 

@@ -7,6 +7,7 @@ import {
   Uint16BufferAttribute,
   Group,
   HemisphereLight,
+  LoadingManager,
   PCFShadowMap,
   Quaternion,
   Vector3,
@@ -136,9 +137,18 @@ export function lightStage(scene, renderer, ground, actor) {
 }
 
 export class Athlete {
-  static async load(api) {
-    const { scene, animations } = await new GLTFLoader().loadAsync(asset("./athlete.glb"));
-    return new Athlete(scene, animations, api);
+  static async load(api, signal) {
+    signal?.throwIfAborted();
+    const manager = new LoadingManager();
+    const cancel = () => manager.abort();
+    signal?.addEventListener("abort", cancel, { once: true });
+    try {
+      const { scene, animations } = await new GLTFLoader(manager).loadAsync(asset("./athlete.glb"));
+      signal?.throwIfAborted();
+      return new Athlete(scene, animations, api);
+    } finally {
+      signal?.removeEventListener("abort", cancel);
+    }
   }
 
   constructor(figure, clips, api) {

@@ -4,9 +4,8 @@ import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { conditions, Engine, engineUrl, loadEngine } from "../engine.js";
-import { dress, guideFit, labSettings, iterationOptions } from "../lab-settings.js";
+import { dress, motionNames, labSettings, iterationOptions } from "../lab-settings.js";
 import { styles, study } from "../pattern.js";
-import { motionNames } from "../shots.js";
 import { physicalSettings } from "../stage.js";
 import { Timeline } from "../timeline.js";
 
@@ -232,7 +231,7 @@ test("changing outfit preserves the rig and matched loads throughout the wardrob
   t.diagnostic(configurations + " combinations of fit, motion, support and outfit");
 });
 
-test("only valid solver settings enter the lab, guide and take", () => {
+test("only valid solver settings enter the lab and recording", () => {
   const defaults = labSettings();
   for (const iterations of iterationOptions) {
     const s = labSettings({ search: `?feedback=0&iterations=${iterations}&slack=0.249&graph=force` });
@@ -259,10 +258,12 @@ test("only valid solver settings enter the lab, guide and take", () => {
   const study = labSettings({ search: "?outfit=form&graph=force&slack=0.55" });
   assert.equal(study.slack, 0);
   assert.equal(study.graph, "motion");
-  assert.deepEqual(guideFit(study), ["Mannequin", "no garment load", "NeDO × 5"]);
   dress(study, "tape");
+  assert.equal(physicalSettings(study).slack, 0);
   study.nedo = false;
-  assert.deepEqual(guideFit(study), ["Tape", "no garment load", "NeDO off"]);
   dress(study, "top");
-  assert.deepEqual(guideFit(study), ["Fitted top", "45% drape", "cloth feedback on", "NeDO off"]);
+  const take = physicalSettings(study);
+  assert.equal(take.slack, 0.45);
+  assert.equal(take.nedo, false);
+  assert.equal(take.feedback, true);
 });

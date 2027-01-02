@@ -5,7 +5,7 @@
 [NeDO](https://github.com/zhojyu/nedo/tree/b857e4536ba1306a8d610349a8e7eb1da46634e9)
 © 2026 Jingyu Zhou, Chenyang Zhou, Anka He Chen. Distributed under the
 [Apache License 2.0](film/data/NeDO-LICENSE.txt), included as `NeDO-LICENSE.txt`
-in the web distribution and ComfyUI kit.
+in the web distribution.
 
 NatuRust adapts the energy terms and graph optimizer to Rust and repacks
 the [December 28 checkpoint](https://github.com/zhojyu/nedo/blob/b857e4536ba1306a8d610349a8e7eb1da46634e9/checkpoints/2026-12-28.pt)
@@ -59,8 +59,6 @@ Photo mode serves [MediaPipe Tasks Vision 0.10.35](https://www.npmjs.com/package
 
 The head, limbs, skeleton, walk and run cycles derive from [Woman Base Mesh by Grab3D](https://grab3d.com/models/characters/woman-base-character/), dedicated to the public domain under [CC0 1.0](https://grab3d.com/license/). NatuRust replaces the central torso with a 65-ring surface, fits it to the NatuPy landmarks, and adds garment meshes, materials, motion bindings and pose controls. The three compact [arm tracks](film/data/arms/) are derived from this CC0 rig and its animations with [the track packer](tools/pack_arms.mjs). The procedural hair and skin details are generated at runtime.
 
-## AI-generated media
+## Photo examples
 
-The portraits are original, AI-generated depictions of fictional adults made with OpenAI ImageGen. The Jersey GIF and MP4 were recorded in Motion Lab from a single generated portrait of a 35-year-old woman. The four AI video examples in Live Film use Lightricks [LTX-Video](https://huggingface.co/Lightricks/LTX-Video) under the [LTXV Open Weights License 0.X](https://huggingface.co/Lightricks/LTX-Video/blob/main/LTX-Video-Open-Weights-License-0.X.txt). Motion guides and mesh overlays are rendered by NatuRust.
-
-ComfyUI, MiniMax H3, MiniMax H3 Image, LTX-Video, text encoders and model adapters are separate downloads. Their terms apply independently. The site and kit do not distribute generative model weights or MiniMax H3 outputs. See the [workflow notes](https://github.com/Nasdin/NatuRust-Nedo/blob/main/comfyui/README.md).
+The Jersey, Forward lean and Close-up samples are original still images of fictional adults created with OpenAI ImageGen. The Jersey GIF and MP4 show the browser simulation applied to a single portrait. The other motion examples are renders of the 3D rig.

@@ -5,7 +5,7 @@
     {
       "id": 1,
       "type": "LoadImage",
-      "title": "01 · Fictional adult portrait",
+      "title": "01 · Your adult character · Picture 1",
       "pos": [
         0,
         0
@@ -23,8 +23,7 @@
           "name": "IMAGE",
           "type": "IMAGE",
           "links": [
-            5,
-            11
+            5
           ],
           "slot_index": 0
         },
@@ -39,14 +38,16 @@
         "Node name for S&R": "LoadImage"
       },
       "widgets_values": [
-        "ruby.png",
+        "naturust-table.png",
         "image"
-      ]
+      ],
+      "color": "#223c45",
+      "bgcolor": "#1c2a32"
     },
     {
       "id": 2,
       "type": "LoadVideo",
-      "title": "02 · NatuRust motion reference",
+      "title": "02 · Motion Lab take · Video 1",
       "pos": [
         0,
         605
@@ -73,16 +74,19 @@
         "Node name for S&R": "LoadVideo"
       },
       "widgets_values": [
-        "lean-guide-24.mp4"
-      ]
+        "naturust-mesh.mp4",
+        "image"
+      ],
+      "color": "#223c45",
+      "bgcolor": "#1c2a32"
     },
     {
       "id": 3,
       "type": "GetVideoComponents",
-      "title": "Reference · 24 fps",
+      "title": "120 frames · 24 fps",
       "pos": [
-        395,
-        670
+        390,
+        640
       ],
       "size": [
         230,
@@ -103,7 +107,8 @@
           "name": "images",
           "type": "IMAGE",
           "links": [
-            6
+            21,
+            23
           ],
           "slot_index": 0
         },
@@ -138,6 +143,143 @@
       "widgets_values": []
     },
     {
+      "id": 17,
+      "type": "ImageFromBatch",
+      "title": "Last frame · index 119",
+      "pos": [
+        390,
+        870
+      ],
+      "size": [
+        245,
+        132
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 21
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            22
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ImageFromBatch"
+      },
+      "widgets_values": [
+        119,
+        1
+      ]
+    },
+    {
+      "id": 18,
+      "type": "RepeatImageBatch",
+      "title": "Hold 4 extra frames",
+      "pos": [
+        390,
+        1080
+      ],
+      "size": [
+        245,
+        132
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 22
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            24
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "RepeatImageBatch"
+      },
+      "widgets_values": [
+        4
+      ]
+    },
+    {
+      "id": 19,
+      "type": "BatchImagesNode",
+      "title": "120 + 4 · H3 input",
+      "pos": [
+        670,
+        780
+      ],
+      "size": [
+        245,
+        132
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "COMFY_AUTOGROW_V3",
+          "link": null
+        },
+        {
+          "name": "images.image0",
+          "label": "image0",
+          "type": "IMAGE",
+          "link": 23,
+          "shape": 7
+        },
+        {
+          "name": "images.image1",
+          "label": "image1",
+          "type": "IMAGE",
+          "link": 24,
+          "shape": 7
+        },
+        {
+          "name": "images.image2",
+          "label": "image2",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            6
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "BatchImagesNode"
+      },
+      "widgets_values": []
+    },
+    {
       "id": 4,
       "type": "CLIPLoader",
       "title": "Qwen3-VL · MiniMax H3",
@@ -150,7 +292,7 @@
         132
       ],
       "flags": {},
-      "order": 3,
+      "order": 6,
       "mode": 0,
       "inputs": [],
       "outputs": [
@@ -192,7 +334,7 @@
         65
       ],
       "flags": {},
-      "order": 4,
+      "order": 7,
       "mode": 0,
       "inputs": [],
       "outputs": [
@@ -201,8 +343,7 @@
           "type": "VAE",
           "links": [
             3,
-            10,
-            21
+            17
           ],
           "slot_index": 0
         }
@@ -234,7 +375,7 @@
         65
       ],
       "flags": {},
-      "order": 5,
+      "order": 8,
       "mode": 0,
       "inputs": [],
       "outputs": [
@@ -264,17 +405,17 @@
     {
       "id": 7,
       "type": "MiniMaxH3ReferenceToVideo",
-      "title": "03 · MiniMax H3 · Portrait + movement",
+      "title": "03 · Motion from the take, appearance from your portrait",
       "pos": [
-        945,
+        1005,
         140
       ],
       "size": [
-        465,
-        610
+        480,
+        688
       ],
       "flags": {},
-      "order": 6,
+      "order": 9,
       "mode": 0,
       "inputs": [
         {
@@ -360,7 +501,7 @@
           "name": "positive",
           "type": "CONDITIONING",
           "links": [
-            8
+            9
           ],
           "slot_index": 0
         },
@@ -368,8 +509,7 @@
           "name": "LATENT",
           "type": "LATENT",
           "links": [
-            9,
-            19
+            15
           ],
           "slot_index": 1
         }
@@ -378,9 +518,9 @@
         "Node name for S&R": "MiniMaxH3ReferenceToVideo"
       },
       "widgets_values": [
-        "A single locked tripod shot. The camera is stationary for the whole five seconds and every lamp and flower in the background remains perfectly still. Stable eye-level medium portrait from the hips upward with clear headroom above her hair. Use <Picture 1> for the identity, outfit and warm evening reception. Only the same 35-year-old woman is visible in the same opaque ruby-red satin evening gown with wide straps, ivory earrings and dark hair pinned up. Use <Video 1> exclusively to time the movement of her shoulders as she leans and returns.\nShe starts standing upright, quietly smiling. From 0.5 to 1.7 seconds she leans in slightly with a gentle sideways tilt as if to share a secret. She glances down, then looks up into the camera at two seconds with an amused, closed-mouth smile. From 2.6 to 3.8 seconds she smoothly straightens and relaxes, her smile lingering. Her lips remain closed. Subtle motion of the earrings and satin as they settle. Natural skin texture and realistic light, the entire head always visible in frame.",
-        448,
-        672,
+        "Replace the animated figure in <Video 1> with the fictional adult woman in <Picture 1>. Keep her face, proportions, hair, opaque clothing and surroundings from <Picture 1> throughout the shot. Follow the pose, hand paths, weight shifts, framing and camera movement from <Video 1>, in the same order and at the same speed. Recreate the movement as one continuous live-action shot in natural light. Real skin and fabric, steady facial features, realistic folds and settling. The guide grid and graphics are invisible in the finished scene.",
+        576,
+        768,
         124,
         "match"
       ]
@@ -390,7 +530,7 @@
       "type": "UNETLoader",
       "title": "H3 · Reference to video",
       "pos": [
-        940,
+        1000,
         -260
       ],
       "size": [
@@ -398,7 +538,7 @@
         96
       ],
       "flags": {},
-      "order": 7,
+      "order": 10,
       "mode": 0,
       "inputs": [],
       "outputs": [
@@ -429,9 +569,9 @@
     {
       "id": 9,
       "type": "LoraLoaderModelOnly",
-      "title": "H3 · Turbo",
+      "title": "Character Swap 1.5 · follow the performance",
       "pos": [
-        940,
+        1000,
         -90
       ],
       "size": [
@@ -439,7 +579,7 @@
         96
       ],
       "flags": {},
-      "order": 8,
+      "order": 11,
       "mode": 0,
       "inputs": [
         {
@@ -453,8 +593,8 @@
           "name": "MODEL",
           "type": "MODEL",
           "links": [
-            12,
-            14
+            8,
+            10
           ],
           "slot_index": 0
         }
@@ -463,79 +603,17 @@
         "Node name for S&R": "LoraLoaderModelOnly",
         "models": [
           {
-            "name": "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors",
+            "name": "h3_character_swap_v1.5.safetensors",
             "directory": "loras",
-            "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors"
+            "url": "https://huggingface.co/akatz-ai/MiniMax-H3-Character-Swap-LoRA/resolve/main/h3_character_swap_v1.5.safetensors",
+            "hash": "8f2c3c3eba161df8d0c6099598b4730f641f5ce01e04cd16d2427cff8a35218f",
+            "hash_type": "SHA256"
           }
         ]
       },
       "widgets_values": [
-        "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors",
+        "h3_character_swap_v1.5.safetensors",
         1
-      ]
-    },
-    {
-      "id": 17,
-      "type": "MiniMaxH3AddGuide",
-      "title": "Hold portrait at the lean",
-      "pos": [
-        1490,
-        145
-      ],
-      "size": [
-        284,
-        222
-      ],
-      "flags": {},
-      "order": 9,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "positive",
-          "type": "CONDITIONING",
-          "link": 8
-        },
-        {
-          "name": "latent",
-          "type": "LATENT",
-          "link": 9
-        },
-        {
-          "name": "vae",
-          "type": "VAE",
-          "link": 10
-        },
-        {
-          "name": "audio_vae",
-          "type": "VAE",
-          "link": null
-        },
-        {
-          "name": "image",
-          "type": "IMAGE",
-          "link": 11
-        },
-        {
-          "name": "audio",
-          "type": "AUDIO",
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "name": "positive",
-          "type": "CONDITIONING",
-          "links": [
-            13
-          ],
-          "slot_index": 0
-        }
-      ],
-      "properties": {
-        "Node name for S&R": "MiniMaxH3AddGuide"
-      },
-      "widgets_values": [
-        47
       ]
     },
     {
@@ -543,7 +621,7 @@
       "type": "BasicGuider",
       "title": "Conditioning",
       "pos": [
-        1850,
+        1550,
         140
       ],
       "size": [
@@ -551,18 +629,18 @@
         80
       ],
       "flags": {},
-      "order": 10,
+      "order": 12,
       "mode": 0,
       "inputs": [
         {
           "name": "model",
           "type": "MODEL",
-          "link": 12
+          "link": 8
         },
         {
           "name": "conditioning",
           "type": "CONDITIONING",
-          "link": 13
+          "link": 9
         }
       ],
       "outputs": [
@@ -570,7 +648,7 @@
           "name": "GUIDER",
           "type": "GUIDER",
           "links": [
-            16
+            12
           ],
           "slot_index": 0
         }
@@ -583,9 +661,9 @@
     {
       "id": 11,
       "type": "BasicScheduler",
-      "title": "Turbo · 4 steps",
+      "title": "Reference · 20 steps",
       "pos": [
-        1850,
+        1550,
         426
       ],
       "size": [
@@ -593,13 +671,13 @@
         134
       ],
       "flags": {},
-      "order": 11,
+      "order": 13,
       "mode": 0,
       "inputs": [
         {
           "name": "model",
           "type": "MODEL",
-          "link": 14
+          "link": 10
         }
       ],
       "outputs": [
@@ -607,7 +685,7 @@
           "name": "SIGMAS",
           "type": "SIGMAS",
           "links": [
-            18
+            14
           ],
           "slot_index": 0
         }
@@ -617,7 +695,7 @@
       },
       "widgets_values": [
         "simple",
-        4,
+        20,
         1
       ]
     },
@@ -626,7 +704,7 @@
       "type": "KSamplerSelect",
       "title": "Sampler",
       "pos": [
-        1850,
+        1550,
         292
       ],
       "size": [
@@ -634,7 +712,7 @@
         60
       ],
       "flags": {},
-      "order": 12,
+      "order": 14,
       "mode": 0,
       "inputs": [],
       "outputs": [
@@ -642,7 +720,7 @@
           "name": "SAMPLER",
           "type": "SAMPLER",
           "links": [
-            17
+            13
           ],
           "slot_index": 0
         }
@@ -659,7 +737,7 @@
       "type": "RandomNoise",
       "title": "Fixed seed",
       "pos": [
-        1850,
+        1550,
         -36
       ],
       "size": [
@@ -667,7 +745,7 @@
         88
       ],
       "flags": {},
-      "order": 13,
+      "order": 15,
       "mode": 0,
       "inputs": [],
       "outputs": [
@@ -675,7 +753,7 @@
           "name": "NOISE",
           "type": "NOISE",
           "links": [
-            15
+            11
           ],
           "slot_index": 0
         }
@@ -693,7 +771,7 @@
       "type": "SamplerCustomAdvanced",
       "title": "04 · Motion synthesis",
       "pos": [
-        2180,
+        1880,
         160
       ],
       "size": [
@@ -701,33 +779,33 @@
         245
       ],
       "flags": {},
-      "order": 14,
+      "order": 16,
       "mode": 0,
       "inputs": [
         {
           "name": "noise",
           "type": "NOISE",
-          "link": 15
+          "link": 11
         },
         {
           "name": "guider",
           "type": "GUIDER",
-          "link": 16
+          "link": 12
         },
         {
           "name": "sampler",
           "type": "SAMPLER",
-          "link": 17
+          "link": 13
         },
         {
           "name": "sigmas",
           "type": "SIGMAS",
-          "link": 18
+          "link": 14
         },
         {
           "name": "latent_image",
           "type": "LATENT",
-          "link": 19
+          "link": 15
         }
       ],
       "outputs": [
@@ -735,7 +813,7 @@
           "name": "output",
           "type": "LATENT",
           "links": [
-            20
+            16
           ],
           "slot_index": 0
         },
@@ -756,7 +834,7 @@
       "type": "VAEDecode",
       "title": "Decode H3 video",
       "pos": [
-        2545,
+        2245,
         127
       ],
       "size": [
@@ -764,18 +842,18 @@
         76
       ],
       "flags": {},
-      "order": 15,
+      "order": 17,
       "mode": 0,
       "inputs": [
         {
           "name": "samples",
           "type": "LATENT",
-          "link": 20
+          "link": 16
         },
         {
           "name": "vae",
           "type": "VAE",
-          "link": 21
+          "link": 17
         }
       ],
       "outputs": [
@@ -783,7 +861,7 @@
           "name": "IMAGE",
           "type": "IMAGE",
           "links": [
-            22
+            18
           ],
           "slot_index": 0
         }
@@ -796,9 +874,9 @@
     {
       "id": 16,
       "type": "ImageFromBatch",
-      "title": "Trim to 5 seconds",
+      "title": "Keep 120 frames · 5 s",
       "pos": [
-        2545,
+        2245,
         310
       ],
       "size": [
@@ -806,13 +884,13 @@
         108
       ],
       "flags": {},
-      "order": 16,
+      "order": 18,
       "mode": 0,
       "inputs": [
         {
           "name": "image",
           "type": "IMAGE",
-          "link": 22
+          "link": 18
         }
       ],
       "outputs": [
@@ -820,7 +898,7 @@
           "name": "IMAGE",
           "type": "IMAGE",
           "links": [
-            23
+            19
           ],
           "slot_index": 0
         }
@@ -836,9 +914,9 @@
     {
       "id": 21,
       "type": "CreateVideo",
-      "title": "Assemble frames",
+      "title": "Assemble · 24 fps",
       "pos": [
-        2860,
+        2560,
         110
       ],
       "size": [
@@ -846,26 +924,18 @@
         218
       ],
       "flags": {},
-      "order": 17,
+      "order": 19,
       "mode": 0,
       "inputs": [
         {
           "name": "images",
           "type": "IMAGE",
-          "link": 23
+          "link": 19
         },
         {
           "name": "audio",
           "type": "AUDIO",
           "link": null
-        },
-        {
-          "name": "fps",
-          "type": "FLOAT",
-          "link": null,
-          "widget": {
-            "name": "fps"
-          }
         }
       ],
       "outputs": [
@@ -873,7 +943,7 @@
           "name": "VIDEO",
           "type": "VIDEO",
           "links": [
-            24
+            20
           ],
           "slot_index": 0
         }
@@ -882,15 +952,19 @@
         "Node name for S&R": "CreateVideo"
       },
       "widgets_values": [
-        24
+        24,
+        8,
+        "sRGB",
+        "auto",
+        "none"
       ]
     },
     {
       "id": 22,
       "type": "SaveVideo",
-      "title": "Save AI-generated-H3-ruby · MP4",
+      "title": "05 · Save AI-generated MP4",
       "pos": [
-        3192,
+        2892,
         110
       ],
       "size": [
@@ -898,13 +972,13 @@
         475
       ],
       "flags": {},
-      "order": 18,
+      "order": 20,
       "mode": 0,
       "inputs": [
         {
           "name": "video",
           "type": "VIDEO",
-          "link": 24
+          "link": 20
         }
       ],
       "outputs": [
@@ -919,8 +993,9 @@
         "Node name for S&R": "SaveVideo"
       },
       "widgets_values": [
-        "NatuRust/AI-generated-H3-ruby",
+        "NatuRust/AI-generated-H3",
         "mp4",
+        "auto",
         "auto"
       ]
     }
@@ -968,7 +1043,7 @@
     ],
     [
       6,
-      3,
+      19,
       0,
       7,
       7,
@@ -984,38 +1059,6 @@
     ],
     [
       8,
-      7,
-      0,
-      17,
-      0,
-      "CONDITIONING"
-    ],
-    [
-      9,
-      7,
-      1,
-      17,
-      1,
-      "LATENT"
-    ],
-    [
-      10,
-      5,
-      0,
-      17,
-      2,
-      "VAE"
-    ],
-    [
-      11,
-      1,
-      0,
-      17,
-      4,
-      "IMAGE"
-    ],
-    [
-      12,
       9,
       0,
       10,
@@ -1023,15 +1066,15 @@
       "MODEL"
     ],
     [
-      13,
-      17,
+      9,
+      7,
       0,
       10,
       1,
       "CONDITIONING"
     ],
     [
-      14,
+      10,
       9,
       0,
       11,
@@ -1039,7 +1082,7 @@
       "MODEL"
     ],
     [
-      15,
+      11,
       13,
       0,
       14,
@@ -1047,7 +1090,7 @@
       "NOISE"
     ],
     [
-      16,
+      12,
       10,
       0,
       14,
@@ -1055,7 +1098,7 @@
       "GUIDER"
     ],
     [
-      17,
+      13,
       12,
       0,
       14,
@@ -1063,7 +1106,7 @@
       "SAMPLER"
     ],
     [
-      18,
+      14,
       11,
       0,
       14,
@@ -1071,7 +1114,7 @@
       "SIGMAS"
     ],
     [
-      19,
+      15,
       7,
       1,
       14,
@@ -1079,7 +1122,7 @@
       "LATENT"
     ],
     [
-      20,
+      16,
       14,
       0,
       15,
@@ -1087,7 +1130,7 @@
       "LATENT"
     ],
     [
-      21,
+      17,
       5,
       0,
       15,
@@ -1095,7 +1138,7 @@
       "VAE"
     ],
     [
-      22,
+      18,
       15,
       0,
       16,
@@ -1103,7 +1146,7 @@
       "IMAGE"
     ],
     [
-      23,
+      19,
       16,
       0,
       21,
@@ -1111,22 +1154,54 @@
       "IMAGE"
     ],
     [
-      24,
+      20,
       21,
       0,
       22,
       0,
       "VIDEO"
+    ],
+    [
+      21,
+      3,
+      0,
+      17,
+      0,
+      "IMAGE"
+    ],
+    [
+      22,
+      17,
+      0,
+      18,
+      0,
+      "IMAGE"
+    ],
+    [
+      23,
+      3,
+      0,
+      19,
+      1,
+      "IMAGE"
+    ],
+    [
+      24,
+      18,
+      0,
+      19,
+      2,
+      "IMAGE"
     ]
   ],
   "groups": [],
   "config": {},
   "extra": {
     "ds": {
-      "scale": 0.32,
+      "scale": 0.47,
       "offset": [
-        56,
-        380
+        75,
+        350
       ]
     }
   },
