@@ -15,7 +15,7 @@ import { csv } from "./blouse-study.mjs";
 
 const check = process.argv.includes("--check");
 const header =
-  "frame,t_s,towel_x_px,towel_y_px,N3_left_y_mm,N3_right_y_mm,N3_left_z_mm,N3_right_z_mm,cowl_y_mm,cowl_z_mm";
+  "frame,t_s,towel_x_px,towel_y_px,N3_left_y_mm,N3_right_y_mm,N3_left_z_mm,N3_right_z_mm,cowl_y_mm,cowl_z_mm,cowl_x_px,cowl_y_px";
 const mod = await WebAssembly.compile(
   await readFile(new URL("../dist/naturust-simd.wasm", import.meta.url)),
 );
@@ -54,8 +54,13 @@ for (let i = 0; i < take.frameCount; i++) {
     lip.add(mesh.getVertexPosition(col * (rows + 1), p).applyMatrix4(local));
   }
   lip.divideScalar(5);
+  // Project that same material point even if the fold hides it. The
+  // visible opening in a compressed video can have a different outline.
+  const projected = lip.clone().applyMatrix4(actor.chest).project(camera);
+  const cowlX = ((1 + projected.x) * take.width) / 2;
+  const cowlY = ((1 - projected.y) * take.height) / 2;
   const offsets = (axis) => actor.body.control.map((side) => 1000 * side[n3 + axis]);
-  data.push([i, i / takeFps, x, y, ...offsets(1), ...offsets(2), lip.y, lip.z]);
+  data.push([i, i / takeFps, x, y, ...offsets(1), ...offsets(2), lip.y, lip.z, cowlX, cowlY]);
 }
 actor.dispose();
 const content = [header, ...data.map(csv)].join("\n") + "\n";

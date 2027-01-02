@@ -69,12 +69,15 @@ From the repository root, use Python 3.10 or newer with FFmpeg and FFprobe. Give
 
 ```sh
 python3 tools/compare_counter.py result.mp4
-python3 tools/compare_counter.py result.mp4 --csv > hand-tracks.csv
+python3 tools/compare_counter.py result.mp4 --satin
+python3 tools/compare_counter.py result.mp4 --satin --csv > tracks.csv
 ```
 
 The [comparison script](../tools/compare_counter.py) estimates both palms from their colour in a narrow band across the worktop. It measures horizontal position as a fraction of the frame width and smooths it over five frames. On the original guide the moving palm turns at frames 34, 111 and 192. The [3D towel point](../assets/demos/counter.csv) turns at 35, 112 and 192. A positive frame difference means the generated palm arrives later. Each frame is about 42 ms.
 
-This is a quick check for this camera angle, lighting and palette. It can mistake similarly coloured objects for hands. Inspect the hand placement, fabric and face throughout the clip. A timing match alone tells you nothing about the forces in the generated image.
+**For this blue dress**, `--satin` adds the vertical position of the [visible opening](../docs/clothing.md#what-the-camera-sees). It samples an 80 × 144 region in the middle quarter of a 320 × 480 frame, from 50% to 80% of the image height. In each column it finds five consecutive pixels where red exceeds blue by less than 10 levels, after at least 15 warmer pixels. It takes the fifth-lowest boundary across at least 20 usable columns to reduce the effects of small glints. The estimate includes the lean and camera angle.
+
+These checks depend on the camera, light and colours. They can follow shadows or a similarly coloured object. Inspect the hands, fabric and face throughout the clip. A high correlation can coexist with the wrong amount of travel, and a timing match alone tells you nothing about the forces in a generated image.
 
 ## Model files
 

@@ -1,4 +1,4 @@
-"""Compare hand timing in two fixed-camera Counter clips. Python 3.10+ and FFmpeg."""
+"""Compare palm and optional neckline motion in two fixed-camera Counter clips."""
 
 import argparse
 import csv
@@ -14,8 +14,8 @@ FPS = 24
 FRAMES = 226
 
 
-def track(path):
-    """Estimate palm x from red chroma in the strip spanning the top of the towel."""
+def decode(path, plane, size):
+    """Decode one fixed region per frame. Reject short, extended or retimed takes."""
 
     def read(cmd):
         return subprocess.run(cmd, check=True, capture_output=True).stdout
@@ -41,17 +41,12 @@ def track(path):
     num, den = map(int, info["streams"][0]["avg_frame_rate"].split("/"))
     if not den or num != den * FPS:
         raise ValueError("Expected 24 fps")
-    # Always sample the same part of the frame. The stationary palm stays
-    # in the rightmost quarter of this composition. Ignore the sleeves and set.
-    plane = (
-        f"scale={W}:480:flags=area:out_color_matrix=bt601:out_range=tv,"
-        f"format=yuv444p,crop={W}:{H}:0:404,extractplanes=v"
-    )
     frames = read(
         [
             "ffmpeg",
             "-v",
             "error",
+            "-nostdin",
             "-xerror",
             "-threads",
             "2",
@@ -73,8 +68,17 @@ def track(path):
             "-",
         ]
     )
-    if len(frames) != FRAMES * W * H:
+    if len(frames) != FRAMES * size:
         raise ValueError("Expected the 226-frame standalone clip")
+    return (frames[i : i + size] for i in range(0, len(frames), size))
+
+
+def track(path):
+    """Estimate palm x from red chroma in the strip spanning the top of the towel."""
+    plane = (
+        f"scale={W}:480:flags=area:out_color_matrix=bt601:out_range=tv,"
+        f"format=yuv444p,crop={W}:{H}:0:404,extractplanes=v"
+    )
 
     def palm_x(frame, start, end):
         bins = [0] * W
@@ -92,11 +96,47 @@ def track(path):
                 return 100 * (pos + 0.5) / W
 
     active, anchor = [], []
-    for i in range(FRAMES):
-        frame = frames[i * W * H : (i + 1) * W * H]
+    for frame in decode(path, plane, W * H):
         active.append(palm_x(frame, 0, 240))
         anchor.append(palm_x(frame, 240, W))
     return active, anchor
+
+
+def neckline_height(rgb, threshold=10):
+    """Trace the visible opening of this blue dress, as a percentage from the top."""
+    # Use the central quarter of the frame to exclude the moving forearm.
+    # Scan down from halfway, stopping on five consecutive cool pixels.
+    stride = 80 * 3
+    boundary = []
+    for x in range(0, stride, 3):
+        warm = cool = 0
+        for y, i in enumerate(range(x, len(rgb), stride)):
+            if rgb[i] - rgb[i + 2] >= threshold:
+                warm += 1
+                cool = 0
+            else:
+                cool += 1
+                if cool == 5:
+                    if warm >= 15:
+                        boundary.append(y - 4)
+                    break
+    if len(boundary) < 20:
+        return None
+    # Ignore up to four isolated columns at the bottom of the opening.
+    return 100 * (240 + sorted(boundary)[-5] + 0.5) / 480
+
+
+def neckline(path):
+    crop = "scale=320:480:flags=area,format=rgb24,crop=80:144:120:240"
+    trace = []
+    for i, pixels in enumerate(decode(path, crop, 80 * 144 * 3)):
+        y = neckline_height(pixels)
+        if y is None:
+            raise ValueError(
+                f"{path.name}: unclear blue neckline at frame {i}. Check the footage."
+            )
+        trace.append(y)
+    return trace
 
 
 def smooth(samples):
@@ -127,19 +167,33 @@ def measured(path):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("result", type=Path, nargs="?", help="the standalone 24 fps, 226-frame result")
-    p.add_argument("--guide", type=Path, default=GUIDE, help="the original fixed-camera guide")
     p.add_argument(
-        "--csv", action="store_true", help="write both hand tracks as a percentage of frame width"
+        "result", type=Path, nargs="?", help="the standalone 24 fps, 226-frame result"
+    )
+    p.add_argument(
+        "--guide", type=Path, default=GUIDE, help="the original fixed-camera guide"
+    )
+    p.add_argument(
+        "--csv",
+        action="store_true",
+        help="write frame positions as percentages of width or height",
+    )
+    p.add_argument(
+        "--satin",
+        action="store_true",
+        help="also follow the blue neckline in this shot",
     )
     args = p.parse_args()
-    tracks = {"guide": measured(args.guide)}
+    sources = {"guide": args.guide}
     if args.result:
-        tracks["result"] = measured(args.result)
+        sources["result"] = args.result
+    tracks = {k: measured(path) for k, path in sources.items()}
+    folds = {k: neckline(path) for k, path in sources.items()} if args.satin else {}
     if args.csv:
         writer = csv.writer(sys.stdout, lineterminator="\n")
+        labels = [f"{k}_{side}_x_pct" for k in tracks for side in ("wipe", "anchor")]
         writer.writerow(
-            ["frame", "t_s", *[f"{k}_{side}_x_pct" for k in tracks for side in ("wipe", "anchor")]]
+            ["frame", "t_s", *labels, *[f"{k}_neckline_y_pct" for k in folds]]
         )
         for i in range(FRAMES):
             writer.writerow(
@@ -147,6 +201,7 @@ def main():
                     i,
                     f"{i / FPS:.5f}",
                     *[f"{s[i]:.4f}" for series in tracks.values() for s in series],
+                    *[f"{s[i]:.4f}" for s in folds.values()],
                 ]
             )
         return
@@ -158,6 +213,11 @@ def main():
             f"{name} · rightward turns {turns} · moving palm range {max(active) - min(active):.1f}%"
             f" · planted palm range {max(anchor) - min(anchor):.1f}% of width"
         )
+        if name in folds:
+            ys = folds[name]
+            print(
+                f"{name} · visible neckline {min(ys):.1f}–{max(ys):.1f}% from the top"
+            )
     if args.result:
         if len(peaks[0]) != 3 or len(peaks[1]) != 3:
             raise ValueError(
@@ -167,6 +227,9 @@ def main():
         print("Result minus guide (frames)", offsets)
         score = correlation(tracks["guide"][0], tracks["result"][0])
         print(f"Same-frame correlation of horizontal position {score:.4f}")
+        if args.satin:
+            r = correlation(folds["guide"], folds["result"])
+            print(f"Same-frame correlation of neckline height {r:.4f}")
     print("Colour-based estimates for this framing only. Check both hands visually.")
 
 

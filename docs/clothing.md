@@ -57,6 +57,12 @@ N3 records each control point’s displacement. The neckline follows the mean po
 
 After the web build, run `node tools/measure-counter.mjs --check --summary` to replay the export, check the CSV and test the skin against the bodice and straps at 24 fps. Run it without flags to print the CSV. The [triangle test](../web/test/cloth-contact.mjs) checks for crossings at the sampled poses. It excludes stitched joins, coplanar faces, full containment and motion between frames.
 
+### What the camera sees
+
+The fold can hide its own edge. The last two columns of the [CSV](../assets/demos/counter.csv) project the five-vertex centre onto the 608 × 896 image, even when another part of the dress lies in front of it. The [video check](../tools/compare_counter.py) independently finds the bottom of the visible opening by colour. At frame 35 the projected centre is 683 pixels down the frame and the visible opening ends at about 669 pixels.
+
+Run `python3 tools/compare_counter.py --satin` to repeat the image measurement. In the browser recording the opening moves between 68.0% and 76.6% of the image height, measured from the top. This includes the lean of the whole torso and the camera perspective. Only the chest-relative columns in millimetres isolate movement relative to the body.
+
 ## How the layers work
 
 | Layer | What moves it |

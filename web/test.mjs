@@ -333,7 +333,7 @@ test("the public build only ships the lab, replay and local recording tools", as
     Array.from(page.matchAll(/<main id="(\w+)"/g), ([, name]) => name),
     tabs,
   );
-  assert.match(page, /id="recordClip"/);
+  assert.match(page, /<button[^>]+id="recordClip"[^>]+disabled/);
   assert.match(page, /id="downloadClip"/);
   assert.match(page, /connect-src 'self' blob:; media-src 'self' blob:;/);
   assert.doesNotMatch(page, /type="password"|type="file"[^>]*video/);
