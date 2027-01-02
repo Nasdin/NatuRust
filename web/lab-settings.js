@@ -9,6 +9,30 @@ export const exercise = (motion) => [0, 7, 8, 9].includes(motion);
 export const slackFor = (outfit) =>
   study(outfit) ? 0 : outfit === "dress" ? 1 : outfit === "top" ? 0.45 : 0.08;
 export const iterationOptions = [1, 3, 5, 15, 30];
+const solverDefaults = { nedo: true, iterations: 5, feedback: true };
+const garmentNames = {
+  dress: "Satin dress",
+  top: "Fitted top",
+  sports: "Sports bra",
+  bra: "Bra",
+  bikini: "Bikini",
+  tape: "Tape",
+  form: "Mannequin",
+};
+
+// The studio and the downloaded SHOT.md describe the same first frame.
+// A cover preserves the user's feedback preference for the next garment,
+// but contributes no fabric force to the shot.
+export function guideFit(settings) {
+  const { outfit, slack, feedback, nedo, iterations } = { ...solverDefaults, ...settings };
+  const labels = [];
+  if (Object.hasOwn(garmentNames, outfit)) labels.push(garmentNames[outfit]);
+  if (study(outfit)) labels.push("no garment load");
+  else if (slack != null)
+    labels.push(Math.round(100 * slack) + "% drape", "cloth feedback " + (feedback ? "on" : "off"));
+  labels.push(nedo ? "NeDO × " + iterations : "NeDO off");
+  return labels;
+}
 
 // A clip selects a performance, never a new fit, support or outfit.
 // Follow a manual camera choice unless the prop it frames is absent.
@@ -46,9 +70,7 @@ export function labSettings({ search = "", hash = "" } = {}, compact = false) {
     speed: 1,
     mode: compact ? "solid" : "split",
     markers: false,
-    nedo: true,
-    iterations: 5,
-    feedback: true,
+    ...solverDefaults,
     motionMap: false,
     metric: "travel",
     trails: false,

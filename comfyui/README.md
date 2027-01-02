@@ -71,7 +71,7 @@ Review the [H3 video license](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/m
 
 ### Make a five-second video from a portrait
 
-1. Open [Motion Lab](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&frame=table&view=split#lab), set the camera and choose **Record 5 s for MiniMax**. Move the model, press a point, or change pose. After five seconds [Video Studio](https://nasdin.github.io/NatuRust-Nedo/#studio) opens the clean guide. Pick a portrait and click **Build kit with this pose**. For a ready-made guide, open Video Studio directly and choose a preset. Both paths run locally and produce a ZIP with a `SHOT.md` summary.
+1. Open [Motion Lab](https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&frame=table&view=split#lab), set the camera and choose **Record 5 s for MiniMax**. Move the model, press a point, or change pose. After five seconds [Video Studio](https://nasdin.github.io/NatuRust-Nedo/#studio) opens the clean guide. Pick a portrait and click **Build kit with this pose**. For a ready-made guide, open Video Studio directly and choose a preset. Both paths run locally. The ZIP includes `SHOT.md` with the initial outfit, support, lighting, drape, cloth feedback and NeDO settings. The MP4 carries any changes made during a take.
 2. Unzip and copy the files under `input/` into ComfyUI’s input folder. Load `workflows/03-minimax-h3-reference.json`. Update ComfyUI if it cannot find **MiniMax H3 Reference to Video**. The graph uses only core nodes.
 3. Put the following files in the matching folders under `ComfyUI/models/`. Download from [Comfy-Org’s H3 repository](https://huggingface.co/Comfy-Org/MiniMax-H3/tree/main). The five files total about 37 GB. Allow extra space for ComfyUI, caches and video output.
 

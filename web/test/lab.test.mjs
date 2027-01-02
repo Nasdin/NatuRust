@@ -534,6 +534,8 @@ test("close-up kits preserve the tested first frame, model seed and mask for liv
         ...defaults,
         look: "silk",
         take,
+        feedback: !take,
+        iterations: take ? 15 : 5,
         lightRig: "softbox",
         lightDirection: 25,
         scatter: 0.55,
@@ -544,6 +546,13 @@ test("close-up kits preserve the tested first frame, model seed and mask for liv
     );
     const shot = strFromU8(kit["SHOT.md"]);
     assert.match(shot, /Softbox light at 25° and 29° elevation with a five-second sweep/);
+    assert.match(
+      shot,
+      take
+        ? /Satin dress · 100% drape · cloth feedback off · NeDO × 15/
+        : /Satin dress · 100% drape · cloth feedback on · NeDO × 5/,
+    );
+    assert.equal(shot.includes("during the recording"), Boolean(take));
     assert.match(shot, /scattering 55%, surface detail 100%, exposure 0.35 EV, camera finish off/);
     const api = (name) => JSON.parse(strFromU8(kit["workflows/api/" + name + ".json"]));
     const h3 = api("03-minimax-h3-reference");

@@ -1,5 +1,5 @@
 import { physicalSettings } from "./stage.js";
-import { study } from "./pattern.js";
+import { guideFit } from "./lab-settings.js";
 import { asset } from "./assets.js";
 import { generatePortrait, submitVideo, videoRequest, getVideo, glassDirection } from "./minimax.js";
 
@@ -461,16 +461,10 @@ export function attachStudio(lab, changeMotion) {
         ...(glassDirection(settings) ? ["Glass"] : []),
         settings.speed + "×",
         settings.volume + " mL",
-        settings.condition,
+        "support " + settings.condition,
         "softness " + settings.softness.toFixed(2),
         "damping " + settings.damping.toFixed(2),
-        ...(study(settings.outfit)
-          ? []
-          : [
-              Math.round(100 * settings.slack) + "% drape",
-              "feedback " + (settings.feedback ? "on" : "off"),
-            ]),
-        settings.nedo ? "NeDO × " + settings.iterations : "NeDO off",
+        ...guideFit(settings),
       ].join(" · ");
     }
   }

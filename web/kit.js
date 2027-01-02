@@ -2,6 +2,7 @@
 import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
 import { action, glassDirection } from "./minimax.js";
 import { shotLighting } from "./lighting.js";
+import { guideFit } from "./lab-settings.js";
 
 import { framing, references, directions } from "./shots.js";
 const outfits = {
@@ -16,20 +17,7 @@ const outfits = {
 export function customizeKit(
   bytes,
   guide,
-  {
-    look,
-    motion,
-    volume,
-    condition,
-    softness,
-    damping,
-    speed,
-    take,
-    nedo = true,
-    slack,
-    outfit: cut,
-    ...settings
-  },
+  { look, motion, volume, condition, softness, damping, speed, take, ...settings },
   jpeg,
 ) {
   if (!Object.hasOwn(framing, look) || !Number.isInteger(motion) || !action[motion])
@@ -165,11 +153,8 @@ export function customizeKit(
           ]
         : []),
       "",
-      "NeDO refinement " +
-        (nedo ? "on" : "off") +
-        (cut ? ", outfit " + cut : "") +
-        (slack != null ? ", drape " + Math.round(100 * slack) + "%" : "") +
-        ".",
+      guideFit(settings).join(" · "),
+      ...(take ? ["", "The MP4 also includes the changes you made during the recording."] : []),
       "",
       subject,
       "",
