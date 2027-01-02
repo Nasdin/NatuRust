@@ -252,6 +252,7 @@ test("every static preview and download resolves in the built site", async () =>
     "naturust.wasm",
     "naturust-simd.wasm",
     "cloth-feedback.mp4",
+    "wardrobe.mp4",
     "bounce.mp4",
     "bounce-mesh.mp4",
     "walkthrough.mp4",
@@ -290,10 +291,11 @@ async function videoInfo(data) {
   }
 }
 
-test("the deployed cloth comparison and glass loop each play for five seconds", async () => {
+test("the deployed glass, cloth and wardrobe clips each play for five seconds", async () => {
   for (const [name, width, height] of [
     ["glass", 576, 768],
     ["cloth-feedback", 1152, 960],
+    ["wardrobe", 1728, 972],
   ]) {
     const file = new URL("../dist/" + name + ".mp4", import.meta.url);
     const video = await videoInfo(await readFile(file));

@@ -63,7 +63,17 @@ The graph under the video shows how far each simulated **N3** point shifted betw
 </p>
 
 <details>
-<summary><strong>Controls, outfits and starting settings</strong></summary>
+<summary><strong>Compare three outfits, explore the controls and see the starting settings</strong></summary>
+
+**Same motion, same person.** Follow the hand across the table, then watch the shoulders as it moves back. All three recordings use Wipe, the Portrait camera, Sunset lighting and no added support. The satin can push back on the body. Tape and Mannequin add no fabric load.
+
+<p align="center">
+  <a href="https://nasdin.github.io/NatuRust-Nedo/wardrobe.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/wardrobe-still.webp"><img src="assets/demos/wardrobe.webp" width="716" alt="Synchronized Wipe recordings in a satin dress, coloured tape and neutral mannequin covers"></picture></a><br>
+  <a href="https://nasdin.github.io/NatuRust-Nedo/wardrobe.mp4"><strong>Watch the 5 s MP4</strong></a> ·
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&amp;frame=portrait&amp;view=solid&amp;fabric=ruby&amp;outfit=dress#lab">Satin dress</a> ·
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&amp;frame=portrait&amp;view=solid&amp;fabric=ruby&amp;outfit=tape#lab">Tape</a> ·
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?motion=wipe&amp;frame=portrait&amp;view=solid&amp;fabric=ruby&amp;outfit=form#lab">Mannequin</a>
+</p>
 
 | Try | How |
 | --- | --- |
