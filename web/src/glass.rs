@@ -53,12 +53,15 @@ impl Face {
     fn new(c: Controls, models: &[AvatarModel; 2], moved: &[Frame; 2]) -> Self {
         let (sin, cos) = c.angle.to_radians().sin_cos();
         let side = sin.abs();
-        let support = models[0]
-            .rest()
-            .0
-            .iter()
-            .map(|p| side * p[0] + cos * p[2])
-            .fold(0., f64::max);
+        let (mut support, mut projection) = (0_f64, 0_f64);
+        for p in &models[0].rest().0 {
+            support = support.max(side * p[0] + cos * p[2]);
+            projection = projection.max(p[2]);
+        }
+        // The free cap above the chest wall varies by fit. Leave a core
+        // behind the plate so the tangent solve can redistribute material
+        // without stretching beyond its displacement budget.
+        let travel = (0.6 * (projection - 0.071)).clamp(0.013, 0.038);
         // Use the current extent to keep travel useful both upright and
         // leaning. Reserve space for the ribs, and let a sudden outward
         // motion push the glass back rather than erasing the silhouette.
@@ -70,11 +73,14 @@ impl Face {
                 front = front.max(z);
             }
         }
-        // Keep the inner rim clear during an oblique push, especially
-        // when a forward reach has already closed most of the central gap.
-        let limit = (extent - 0.038 - 0.018 * side)
+        // The surface lags a backward swing. Follow the landmarks for
+        // the first 10 mm only, then let them separate from the sheet.
+        let reach = extent.max(support - 0.010);
+        // Ease in the extra travel for a side press. A slight yaw should
+        // leave room for the inner rim when the arms already push inward.
+        let limit = (reach - travel - 0.018 * side.powi(3))
             .max(0.081 * cos + 0.085 * side)
-            .max((front - 0.038) * cos + 0.061 * side);
+            .max((front - travel) * cos + 0.061 * side);
         let hover = support.max(extent) + 0.045;
         let distance = hover - (hover - limit) * c.stroke;
         let offset = tangent_offset(sin, cos, distance, c.slide);

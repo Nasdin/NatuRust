@@ -219,6 +219,16 @@ function checkSatin(actor) {
   assert.ok(count > 100);
 }
 
+function checkVolume(actor) {
+  const p = actor.mesh.geometry.attributes.position.array;
+  const pressure = actor.pressure;
+  for (const [i, tri] of pressure.sides.entries()) {
+    const residual =
+      pressure.rest[i] - pressure.measure(tri, p).volume + pressure.curtain(pressure.rims[i], p);
+    assert.ok(Math.abs(residual) * 1e6 < 8, `volume error ${residual * 1e6} mL`);
+  }
+}
+
 function checkArms(actor, api, motion, n) {
   const inverse = actor.chest.clone().invert();
   ["Left", "Right"].forEach((side, i) => {
@@ -290,12 +300,7 @@ test("the same finite plane contains the skinned torso, cloth and straps with a 
       }
     }
     const p = a.mesh.geometry.attributes.position.array;
-    const pressure = a.pressure;
-    for (const [i, tri] of pressure.sides.entries()) {
-      const residual =
-        pressure.rest[i] - pressure.measure(tri, p).volume + pressure.curtain(pressure.rims[i], p);
-      assert.ok(Math.abs(residual) * 1e6 < 8, `volume error ${residual * 1e6} mL`);
-    }
+    checkVolume(a);
     draw();
     checkArms(a, e.wasm, motion, n);
     if (motion === 3) {
@@ -587,4 +592,40 @@ test("generation instructions include glass even when added halfway through a re
   assert.match(shot.content[0].text, /glass pane/);
   assert.match(glassDirection({ glass: glassDefaults }), /rebound/);
   assert.equal(glassDirection({}), "");
+});
+
+test("full travel scales with the fitted depth and leaves room to redistribute volume", async (t) => {
+  const e = rig();
+  const { scene, animations } = await loadFigure();
+  const actor = new Athlete(scene, animations, e.wasm);
+  t.after(() => actor.dispose());
+  const paths = new Paths(e.wasm);
+  for (const volume of animationVolumes) {
+    const settings = { ...labSettings(), motion: 3, volume, outfit: "top" };
+    e.configure(settings);
+    actor.fit(e.rest, volume);
+    e.advance(3, 0);
+    e.restoreGlass({ ...glassDefaults, depth: 100 });
+    const { path, phase } = paths.at(3, 1);
+    hold(e, 60);
+    actor.update(e.moved, settings, path, phase, e.gaps, e.panel, e.contact);
+    actor.group.updateMatrixWorld(true);
+    assert.ok(checkContact(e) > 0);
+    checkVolume(actor);
+  }
+
+  // The rearward swing of the running rig can pull its landmarks behind
+  // the skin. An oblique press must leave the moving side room to spread.
+  const settings = { ...labSettings(), motion: 0, volume: 859.93, outfit: "top" };
+  e.configure(settings);
+  actor.fit(e.rest, settings.volume);
+  for (let i = 0; i <= 67; i++) e.advance(settings.motion, i);
+  e.restoreGlass({ ...glassDefaults, angle: -45, depth: 100 });
+  const { path, phase } = paths.at(settings.motion, 68);
+  for (let i = 0; i < 12; i++) e.hold(1 / 120, path);
+  actor.update(e.moved, settings, path, phase, e.gaps, e.panel, e.contact);
+  actor.group.updateMatrixWorld(true);
+  checkContact(e);
+  assert.ok(e.glass[7] > 30 && inspect(actor.mesh, actor.pane, actor.trunk) > 25);
+  checkVolume(actor);
 });
