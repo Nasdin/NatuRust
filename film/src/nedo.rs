@@ -107,8 +107,8 @@ impl Graph {
         network();
         let mut neighbors = vec![Vec::new(); count];
         for [a, b] in edges {
+            neighbors[a].push(b);
             if a != b {
-                neighbors[a].push(b);
                 neighbors[b].push(a);
             }
         }
@@ -195,9 +195,134 @@ impl Graph {
     }
 }
 
+/// Single-component NeDO optimizer. Supply undirected mesh edges once.
+/// Keep this object when advancing a continuous trajectory, or reset it
+/// when starting an independent solve. Lengths are in metres.
+pub struct Optimizer {
+    graph: Graph,
+    nodes: Vec<Sample>,
+    scale: Vec3,
+}
+
+impl Optimizer {
+    const INITIAL: Vec3 = [1e-4; 3];
+    // The upstream solver limits history to half the collision search
+    // radius times its safety factor, after projecting the proposal.
+    const MAX_SCALE: f64 = 0.5 * 0.85 * 0.02;
+
+    pub fn new(count: usize, edges: impl IntoIterator<Item = [usize; 2]>) -> Self {
+        let edges = edges.into_iter().chain((0..count).map(|i| [i, i]));
+        Self {
+            graph: Graph::new(count, edges),
+            nodes: vec![Sample::default(); count],
+            scale: Self::INITIAL,
+        }
+    }
+
+    /// Clear the history while preserving the topology and pins.
+    pub fn reset(&mut self) {
+        for n in &mut self.nodes {
+            *n = Sample {
+                pinned: n.pinned,
+                ..Sample::default()
+            };
+        }
+        self.scale = Self::INITIAL;
+    }
+
+    pub fn pin(&mut self, index: usize, fixed: bool) {
+        let node = &mut self.nodes[index];
+        if node.pinned != fixed {
+            *node = Sample {
+                pinned: fixed,
+                ..Sample::default()
+            };
+        }
+    }
+
+    pub fn scale(&self) -> Vec3 {
+        self.scale
+    }
+
+    /// Recompute the energy gradient at the current candidate before
+    /// every call. Project displacements in place to enforce contacts or
+    /// shorten the step. The next iteration sees exactly the accepted
+    /// motion, including rejected (zero) updates and hard constraints.
+    pub fn iterate(
+        &mut self,
+        gradient: &[Vec3],
+        displacements: &mut [Vec3],
+        project: impl FnOnce(&mut [Vec3]),
+    ) {
+        assert_eq!(self.nodes.len(), gradient.len());
+        for (n, &g) in self.nodes.iter_mut().zip(gradient) {
+            n.gradient = if n.pinned { [0.; 3] } else { g };
+        }
+        let scale = self.graph.propose(&self.nodes, self.scale, displacements);
+        project(displacements);
+        for (node, step) in self.nodes.iter_mut().zip(displacements) {
+            if node.pinned {
+                *step = [0.; 3];
+            }
+            node.previous = node.gradient;
+            node.step = *step;
+        }
+        self.scale = scale.map(|s| s.min(Self::MAX_SCALE));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn torch_trajectory_with_projected_history_matches_the_pinned_checkpoint() {
+        // Regenerate with tools/nedo_reference.py. The data contains all
+        // axis scales and all proposed updates, before the contact cut.
+        let reference = include_str!("../tests/data/nedo-iterations.txt");
+        let mut opt = Optimizer::new(4, [[0, 1], [0, 2], [1, 2], [1, 3], [2, 3]]);
+        let targets = [
+            [0.2, 0., 0.],
+            [0.006, -0.004, 0.001],
+            [0.002, 0.005, -0.003],
+            [-0.008, -0.002, 0.006],
+        ];
+        opt.pin(0, true);
+        assert_eq!(reference.lines().count(), 6);
+        for _ in 0..2 {
+            opt.reset();
+            let mut x = [[0.; 3]; 4];
+            let mut worst = 0_f64;
+            for (i, line) in reference.lines().enumerate() {
+                let g: [Vec3; 4] =
+                    from_fn(|j| from_fn(|k| (x[j][k] - targets[j][k]) * [12., 27., 36.][k]));
+                let mut step = [[0.; 3]; 4];
+                let mut raw = step;
+                opt.iterate(&g, &mut step, |dx| {
+                    raw.copy_from_slice(dx);
+                    if i == 1 {
+                        dx[2] = dx[2].map(|v| v * 0.125);
+                    }
+                });
+                assert_eq!(step[0], [0.; 3]);
+                for (p, d) in x.iter_mut().zip(step) {
+                    crate::elastic::add(p, d, 1.);
+                }
+                let expected = line.split_whitespace().map(|v| v.parse::<f64>().unwrap());
+                assert_eq!(expected.clone().count(), 15);
+                for (a, b) in opt
+                    .scale()
+                    .into_iter()
+                    .chain(raw.into_iter().flatten())
+                    .zip(expected)
+                {
+                    worst = worst.max((a - b).abs());
+                    assert!((a - b).abs() < 5e-8, "iteration {i}: {a} != {b}");
+                }
+            }
+            eprintln!("largest absolute error across 90 values {worst:e} m");
+        }
+    }
+
     #[test]
     fn original_network_output_with_history_neighbors_and_a_pin() {
         // Independent double-precision evaluation of the 2026-12-28
