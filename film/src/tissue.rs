@@ -74,6 +74,12 @@ impl Mode {
                     omega * omega * (aim - self.value[k]) - 2. * omega * damping * self.speed[k];
                 self.speed[k] += h * force;
                 self.value[k] += h * self.speed[k];
+                // Recover the exact standing fit after the final impulse
+                // once both residuals are below a nanometre (mm, mm/s).
+                if aim == 0. && self.value[k].abs() < 1e-7 && self.speed[k].abs() < 1e-7 {
+                    self.value[k] = 0.;
+                    self.speed[k] = 0.;
+                }
             }
         }
     }
@@ -96,6 +102,16 @@ impl Tissue {
     /// Lateral offset of the shared contact plane, in metres.
     pub fn plane(&self) -> f64 {
         self.plane
+    }
+
+    /// Apply equal and opposite panel loads after the contact solve.
+    /// The next dynamic step carries the impulse. Convert N·s to mm/s
+    /// using an effective density of 1 kg/L for the fitted bulk mode.
+    pub fn apply_fabric_impulse(&mut self, dt: f64, forces: [Vec3; 2], volume_ml: f64) {
+        let mass = volume_ml * 0.001;
+        for (side, force) in self.sides.iter_mut().zip(forces) {
+            crate::elastic::add(&mut side.mass.speed, force, 1000. * dt / mass);
+        }
     }
 
     /// Resolve secondary deformation for any articulated arm pose. The sampled

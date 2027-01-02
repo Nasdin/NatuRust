@@ -34,23 +34,24 @@ Before the optional display corrections, the [registration test](../web/test/reg
 
 ## Joint shape and shoulder checks
 
-The [radius test](../web/test/registration.test.mjs) isolates skeletal blending with the fourteen secondary body patches off. It measures 5,394 vertex and pose pairs across the shoulders, elbows, wrists and knees in Satin, Run and Push-up. Root-mean-square change in distance to the joint centre fell from 3.909 mm under linear blending to 0.787 mm with the bounded correction.
+The [radius test](../web/test/registration.test.mjs) isolates skeletal blending with the fourteen secondary body patches off. It measures 5,394 vertex and pose pairs across the shoulders, elbows, wrists and knees in Satin, Run and Push-up. Root-mean-square change in distance to the joint centre fell from 3.838 mm under linear blending to 0.784 mm with the bounded correction.
 
 The [shoulder test](../web/test/deform.test.mjs) examines 10,833 triangles across both shoulders and underarms. It follows each triangle from the fitted rest pose through a full cycle after warm-up, with the default 750 mL fit, the dress and NeDO active. A triangle is flagged when its posed area falls below 30% of its rest area or exceeds three times its rest area.
 
-| Motion | Samples | Mean flagged per sample before the fit change | Mean after | Peak after |
+| Motion | Samples | Earlier mean per sample | Current mean | Current peak |
 | --- | ---: | ---: | ---: | ---: |
-| Satin | 336 | 158.09 | 56.46 | 159 |
-| Run | 111 | 64.86 | 21.39 | 95 |
+| Satin | 336 | 158.09 | 64.95 | 132 |
+| Wipe | 120 | — | 21.55 | 53 |
+| Run | 111 | 64.86 | 24.05 | 103 |
 
-The comparison uses the [previous skin binding](https://github.com/Nasdin/NatuRust-Nedo/tree/be81c46a20fd393aa965436a919f67404bf71b4d/web) and the same motion input. These thresholds catch large local distortions that a landmark test can miss. They allow some folding at the armpit. They do not detect every intersection or estimate a human tissue property.
+The earlier means were recorded with the [previous skin binding](https://github.com/Nasdin/NatuRust-Nedo/tree/be81c46a20fd393aa965436a919f67404bf71b4d/web) and the same motion input. Current counts include the updated contact and cloth solver. These thresholds catch large local distortions that a landmark test can miss. They allow some folding at the armpit. They do not detect every intersection or estimate a human tissue property.
 
 ## Checks across all 11 presets
 
 - The arm test compares 86,976 coordinates at the shoulders, elbows and wrists in the Rust contact calculation and the posed skeleton. The largest difference was 0.01562 mm. The four stored tracks use steps of 1/32 mm.
 - The [contact test](../web/test/deform.test.mjs) samples 4,690 poses. It checks Run for ground penetration and a flight phase, and checks the other ten motions against their support height or prescribed lift. The largest height error in those ten was 1.188 mm. Across 25,800 fingertip checks in Wipe, Satin and Push-up, the greatest distance to the supporting plane was 0.761 mm. The wiping pads stayed at least 16.59 mm inside the towel. The test measures distances. It does not measure contact force.
-- The [swept-volume test](../web/test/deform.test.mjs) integrates normal displacement across the dense fitted surface. For 3,010 samples covering all ten presets besides Satin at 750 mL, the largest residual per side was 0.00002355 mL. For 336 Satin frames at each size, it was 0.00002060 mL at 750 mL and 0.00003801 mL at 984.55 mL. The numerical tolerance is 0.001 mL. These numbers describe a constraint on **changes** in enclosed volume. They give no independent estimate of body size.
-- The [attachment test](../web/test/registration.test.mjs) samples 400 strap stitches over the five garments. The largest distance to the posed body was 2.5 mm, including the designed 2.5 mm inset. A separate interior check casts rays from the collar through both straps at multiple phases of all 11 presets. Among 18,294 rays that met shoulder triangles, the smallest radial clearance was 0.47 mm and the median was 3.83 mm. The sample excludes the head and the two end seams.
+- The [swept-volume test](../web/test/deform.test.mjs) integrates normal displacement across the dense fitted surface. For 3,010 samples covering all ten presets besides Satin at 750 mL, the largest residual per side was 0.00002325 mL. For 336 Satin frames at each size, it was 0.00001882 mL at 750 mL and 0.00004188 mL at 984.55 mL. The numerical tolerance is 0.001 mL. These numbers describe a constraint on **changes** in enclosed volume. They give no independent estimate of body size.
+- The [attachment test](../web/test/registration.test.mjs) samples 400 strap stitches over the five garments. The largest distance to the posed body was 2.5 mm, including the designed 2.5 mm inset. A separate interior check casts rays from the collar through both straps at multiple phases of all 11 presets. Among 18,287 rays that met shoulder triangles, the smallest radial clearance was 0.48 mm and the median was 3.77 mm. The sample excludes the head and the two end seams.
 - The [timeline test](../web/test/lab.test.mjs) compares jumps to earlier and later samples with uninterrupted playback. It checks the tissue, arm contact, cloth and graph history. The [skin test](../web/test/skin.test.mjs) checks area under rigid motion, stretch, compression and a texture seam. The area map measures the displayed surface, including joint blending and skin deformation.
 
 ## The Satin reach
@@ -59,7 +60,7 @@ The [timing reference](https://x.com/YishenBuilds/status/2138623095468589199) co
 
 The [arm solver](../film/src/reach.rs) positions each elbow from the measured bone lengths of the included character and the target wrist. In [the secondary motion layer](../film/src/tissue.rs), contact with the upper arm or forearm changes the target for two spring responses on each side. One moves the bulk, the other follows with a delay that varies across the surface. The shared contact boundary can shift laterally. When a take plays back, the mesh receives the recorded displacements and the same boundary. The [browser](../web/contact.js) also samples the bent arm triangles in the moving chest frame to keep cloth and skin clear between anchors. These are reduced animation models. They do not simulate individual anatomical tissue layers.
 
-[NatuRust – NeDO](deformation.md) adds soft patches to the articulated figure and computes a bounded learned correction to the body, 38 chest controls and fabric on each displayed sample. The **Fit** panel lets you compare the same frame with that correction enabled or disabled. The mechanical prediction, the chart and the validation replay remain unchanged.
+[NatuRust – NeDO](deformation.md) adds soft patches to the articulated figure and computes a bounded learned correction to the body, 38 chest controls and fabric on each displayed sample. The **Fit** panel lets you compare the same frame with that correction enabled or disabled. Changing the iteration count leaves the mechanical prediction, chart and validation replay unchanged. [Cloth feedback](deformation.md#cloth-feedback) changes the prediction and chart in Motion Lab. The separate validation replay runs the original fit.
 
 The garments use a 15 × 7 elastic grid in Rust. A 75-column front panel interpolates the grid and uses a radial contact envelope over the torso. The trim graph shows the separate 75-sample edge model before contact projection. The [fold model](deformation.md#how-the-fabric-moves) responds to compression and shear in the grid. The sewn waist, fold pattern and fitted garments are display approximations. Neither cloth strain nor body volume is inferred from the video.
 

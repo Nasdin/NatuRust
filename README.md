@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Grab the mesh. Let go. Watch the fabric catch up.</strong><br>
-  Real-time breast and cloth physics in Rust and WebAssembly.
+  Real-time body and cloth physics in Rust and WebAssembly.
 </p>
 
 <p align="center">
@@ -40,6 +40,18 @@ Pick a scene. The same Rust solver drives all three in your browser, with no ins
 
 **[Follow the satin](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&view=split&volume=750#lab).** Watch the [amber neckline](assets/interactive.gif) as the hand changes direction. Drag the background to see the folds from the side.
 
+**[Can fabric move the body?](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&outfit=dress&view=solid&frame=beauty&tab=fit&slack=0.08&graph=force&light=sunset#lab)** Pause the reach and toggle **Fit → Cloth feedback**. On the left the dress follows the body. On the right it pushes back. Both runs use the same 750 mL fit, 8% drape, Sunset light and no added support.
+
+<p align="center">
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?motion=satin&amp;outfit=dress&amp;view=solid&amp;frame=beauty&amp;tab=fit&amp;slack=0.08&amp;graph=force&amp;light=sunset#lab"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/demos/cloth-feedback-still.webp"><img src="assets/demos/cloth-feedback.webp" width="612" alt="Two synchronized Satin runs comparing one-way and two-way contact. The graph tracks the distance between corresponding N3 landmarks in millimetres."></picture></a><br>
+  <a href="https://nasdin.github.io/NatuRust-Nedo/?motion=satin&amp;outfit=dress&amp;view=solid&amp;frame=beauty&amp;tab=fit&amp;slack=0.08&amp;graph=force&amp;light=sunset#lab"><strong>Try the force plot</strong></a> ·
+  <a href="https://nasdin.github.io/NatuRust-Nedo/cloth-feedback.mp4">Watch the 5 s MP4</a> ·
+  <a href="assets/demos/cloth-feedback.csv">Get the data</a> ·
+  <a href="docs/deformation.md#cloth-feedback">How it works</a>
+</p>
+
+The graph under the video shows how far each simulated **N3** point shifted between runs. The largest left-side shift was **11.9 mm**. The live plot shows the force in newtons. These values describe the animation model.
+
 **[Press the glass](https://nasdin.github.io/NatuRust-Nedo/?glass=1&motion=rest&outfit=top&frame=contact&view=solid#lab).** Hold the pane against the character, slide it to one side and let go. Watch the contact patch flatten and the fabric rebound. Try **Split** to see the same press on the mesh and the finished surface.
 
 <p align="center">
@@ -61,7 +73,9 @@ Pick a scene. The same Rust solver drives all three in your browser, with no ins
 | Keyboard | Focus the viewer. Use **J** to shake, **K** to squeeze, **Space** to pause, arrows to orbit and **+** or **−** to zoom. |
 | Motion map | [Travel](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&view=split&map=1#lab) shows displacement in mm before skeletal rotation. [Area](https://nasdin.github.io/NatuRust-Nedo/?motion=jump&view=split&outfit=sports&map=area#lab) shows local stretch and compression up to ±30%. |
 | Wardrobe | Try a satin dress, plunge bra, sports bra, bikini or fitted top. [Mannequin](https://nasdin.github.io/NatuRust-Nedo/?outfit=form&view=solid&frame=close&motion=rest#lab) uses neutral covers. [Tape](https://nasdin.github.io/NatuRust-Nedo/?outfit=tape&view=split&frame=close&motion=lean#lab) marks two landmarks without adding support. |
-| Plot | Track one point or compare median neckline gaps at the centre (15 samples) and sides (60). **CSV** saves up to three seconds before display corrections. |
+| Support | Change the fitted response while keeping the garment, drape, camera and lighting. |
+| Plot | Track a point, compare centre and side trim gaps, or measure cloth force per side. **CSV** saves up to three seconds before display corrections. |
+| NeDO | Compare the same pose with the learned correction on or off. Pick 1, 3, 5, 15 or 30 iterations. The default is 5. |
 
 Motion Lab opens on **Satin** under **Sunset** lighting. The 14-second reach has 336 frames at 24 fps, with 120 solver steps per second. The final four seconds of the [visual reference](https://x.com/YishenBuilds/status/2138623095468589199) play at half speed. The lab plays the whole motion at normal speed.
 
@@ -158,7 +172,7 @@ The original close-up took 94.6 seconds on an RTX 4070 Ti with 12 GB of VRAM at 
 
 ## Check the motion against the source
 
-[NatuPy](https://github.com/mino-minomushi/NatuPy) predicts movement at 19 points per side from chest motion. NatuRust brings that solver to the command line, WebAssembly and ComfyUI. The 3D rig uses [NeDO](https://github.com/zhojyu/nedo) to refine [soft tissue and cloth](docs/deformation.md).
+[NatuPy](https://github.com/mino-minomushi/NatuPy) predicts movement at 19 points per side from chest motion. NatuRust brings that solver to the command line, WebAssembly and ComfyUI. The 3D rig runs the trained [NeDO](https://github.com/zhojyu/nedo) optimizer on [14 body controls, 38 chest landmarks and 105 fabric nodes](docs/deformation.md#what-comes-from-nedo). The rig and contact model are specific to this project.
 
 **Does the port match Python?** Rust and NatuPy produced 216 byte-identical CSVs across 42,048 frames. Both native Rust and WebAssembly matched 16,416 reference coordinates within 0.000001 mm.
 

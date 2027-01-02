@@ -2,18 +2,22 @@
 //! straps, the rows descend from the free edge to the waist. The browser
 //! projects this displacement field onto the moving avatar and resolves
 //! body contact at render resolution. Coordinates are thorax-local mm.
-use super::PAIR;
+use super::{PAIR, fabric::Binding};
 use naturust::{Drive, Frame, Vec3};
-use naturust_film::elastic::{Face, Hinge, add, contact, sub};
+use naturust_film::elastic::{Face, Hinge, add, sub};
 use std::{array::from_fn, collections::BTreeMap, rc::Rc};
 
-const WIDTH: usize = 15;
+pub(super) const WIDTH: usize = 15;
 const HEIGHT: usize = 7;
 type Field = [[Vec3; WIDTH]; HEIGHT];
 const ZERO: Field = [[[0.; 3]; WIDTH]; HEIGHT];
 
 pub(super) const COUNT: usize = WIDTH * HEIGHT;
-type Nodes = [Vec3; COUNT];
+pub(super) type Nodes = [Vec3; COUNT];
+pub(super) const MASS: f64 = 0.0002;
+pub(super) fn pinned(i: usize) -> bool {
+    i.is_multiple_of(WIDTH) || i % WIDTH == WIDTH - 1 || i >= COUNT - WIDTH
+}
 
 pub(super) struct Sheet {
     rest: Nodes,
@@ -64,11 +68,20 @@ impl Sheet {
         }
     }
 
-    pub(super) fn residual(&self, offset: &[Vec3]) -> Nodes {
+    pub(super) fn faces(&self) -> impl Iterator<Item = [usize; 3]> + '_ {
+        self.triangles.iter().map(|t| t.nodes)
+    }
+    pub(super) fn bindings(&self, rest: [&Frame; 2]) -> Vec<Binding> {
+        (0..COUNT)
+            .filter(|&i| !pinned(i))
+            .filter_map(|i| Binding::fit(i, self.rest[i], rest))
+            .collect()
+    }
+
+    pub(super) fn energy_gradient(&self, offset: &[Vec3]) -> (f64, Nodes) {
         let x = from_fn(|i| from_fn(|k| self.rest[i][k] + offset[i][k]));
         let mut g = [[0.; 3]; COUNT];
-        self.strain(&x, &mut g);
-        g
+        (self.strain(&x, &mut g), g)
     }
 
     fn strain(&self, x: &Nodes, g: &mut Nodes) -> f64 {
@@ -81,76 +94,6 @@ impl Sheet {
         }
         energy
     }
-
-    // A short inertial minimization between the predictor and the dense
-    // render surface. The rest metric resists stretch and the unsigned
-    // material normal can turn through the free edge.
-    fn relax(
-        &self,
-        field: &mut Field,
-        velocity: &mut Field,
-        dt: f64,
-        anchors: [Vec3; 2],
-        rate: [Vec3; 2],
-        slack: f64,
-    ) {
-        if slack == 0. {
-            return;
-        }
-        let predicted: Nodes = from_fn(|i| {
-            let mut p = self.rest[i];
-            add(&mut p, field[i / WIDTH][i % WIDTH], 0.001);
-            p
-        });
-        let mut position = predicted;
-        // 200 g/m² panel, with enlarged implicit inertia on the coarse
-        // grid. The actual collision pass still uses the deformed triangles.
-        let mass = 0.0002;
-        let inertia = mass / (dt * dt);
-        let step = 0.58 / (inertia + 218.);
-        for _ in 0..3 {
-            let mut g = [[0.; 3]; COUNT];
-            self.strain(&position, &mut g);
-            for i in 1..COUNT - WIDTH {
-                let col = i % WIDTH;
-                if col == 0 || col == WIDTH - 1 {
-                    continue;
-                }
-                let u = col as f64 / 7. - 1.;
-                let v = (i / WIDTH) as f64 / 6.;
-                let anchor = usize::from(u > 0.);
-                let coverage =
-                    (1. - ((u.abs() - 0.49) / 0.46).powi(2)).max(0.) * (1. - 2.1 * v).max(0.);
-                if coverage > 0. {
-                    let depth = 0.76 * anchors[anchor][2] * coverage - 0.006 - position[i][2]
-                        + self.rest[i][2];
-                    let slip = from_fn(|k| {
-                        if k == 2 {
-                            0.
-                        } else {
-                            dt * (0.001 * velocity[i / WIDTH][col][k] - rate[anchor][k])
-                        }
-                    });
-                    let (pressure, drag) = contact(depth, 0.008, 9., 0.3, slip, 0.0005);
-                    g[i][2] -= pressure;
-                    add(&mut g[i], drag, -1.);
-                }
-                add(&mut g[i], sub(position[i], predicted[i]), inertia);
-                for k in 0..3 {
-                    position[i][k] -= (step * g[i][k]).clamp(-0.001, 0.001);
-                }
-            }
-        }
-        for i in 0..COUNT {
-            let delta = sub(position[i], predicted[i]);
-            for (k, limit) in [42., 38., 76.].into_iter().enumerate() {
-                let p = &mut field[i / WIDTH][i % WIDTH][k];
-                let d = delta[k] * 1000.;
-                *p = (*p + d).clamp(-limit, limit);
-                velocity[i / WIDTH][i % WIDTH][k] += 0.36 * d / dt;
-            }
-        }
-    }
 }
 
 #[derive(Clone)]
@@ -160,7 +103,9 @@ pub(super) struct Panel {
     position: Field,
     velocity: Field,
     rate: [Vec3; 2],
-    last: Option<[Vec3; 2]>,
+    last: Option<[Frame; 2]>,
+    links: Rc<[Binding]>,
+    pub(super) load: [Vec3; 2],
 }
 
 impl Panel {
@@ -171,20 +116,90 @@ impl Panel {
             velocity: ZERO,
             rate: [[0.; 3]; 2],
             last: None,
+            links: Rc::default(),
+            load: [[0.; 3]; 2],
         }
     }
 
+    pub(super) fn bind(&mut self, rest: [&Frame; 2]) {
+        self.links = self.sheet.bindings(rest).into();
+    }
+
+    pub(super) fn reset(&mut self) {
+        self.position = ZERO;
+        self.velocity = ZERO;
+        self.last = None;
+        self.rate = [[0.; 3]; 2];
+        self.load = [[0.; 3]; 2];
+    }
+
+    // The solver uses metres, the renderer consumes millimetres. Compute
+    // the paired loads at the same candidate and integrate the reaction
+    // only once per tick, regardless of the number of inner iterations.
+    fn relax(&mut self, dt: f64, body: &[Frame; 2], previous: &[Frame; 2], slack: f64) {
+        self.load = [[0.; 3]; 2];
+        let predicted: Nodes = from_fn(|i| self.position[i / WIDTH][i % WIDTH].map(|x| x * 0.001));
+        let mut offset = predicted;
+        let inertia = MASS / (dt * dt);
+        let step = 0.58 / (inertia + 218.);
+        let passes = if slack == 0. { 0 } else { 3 };
+        for pass in 0..=passes {
+            let mut gradient = if pass < passes {
+                self.sheet.energy_gradient(&offset).1
+            } else {
+                [[0.; 3]; COUNT]
+            };
+            for b in self.links.iter() {
+                let i = b.panel;
+                let surface = b.interpolate(&body[b.side].0);
+                let mut slip = sub(b.interpolate(&previous[b.side].0), surface);
+                add(&mut slip, self.velocity[i / WIDTH][i % WIDTH], dt * 0.001);
+                let (_, force) = b.evaluate(surface, offset[i], slack, slip);
+                if pass == passes {
+                    add(&mut self.load[b.side], force, -1.);
+                } else {
+                    add(&mut gradient[i], force, -1.);
+                }
+            }
+            if pass == passes {
+                break;
+            }
+            for i in 0..COUNT {
+                if pinned(i) {
+                    continue;
+                }
+                add(&mut gradient[i], sub(offset[i], predicted[i]), inertia);
+                for k in 0..3 {
+                    offset[i][k] -= (step * gradient[i][k]).clamp(-0.001, 0.001);
+                }
+            }
+        }
+        for i in 0..COUNT {
+            for (k, limit) in [42., 38., 76.].into_iter().enumerate() {
+                let p = &mut self.position[i / WIDTH][i % WIDTH][k];
+                let next = (offset[i][k] * 1000.).clamp(-limit, limit);
+                self.velocity[i / WIDTH][i % WIDTH][k] += 0.36 * (next - *p) / dt;
+                *p = next;
+            }
+        }
+    }
     pub(super) fn advance(&mut self, dt: f64, drive: Drive, body: &[Frame; 2], slack: f64) {
         let anchors = [body[1].0[14], body[0].0[14]];
-        let previous = self.last.replace(anchors).unwrap_or(anchors);
+        let previous = self.last.replace(*body).unwrap_or(*body);
         let mut forces = [[0.; 3]; 2];
         for side in 0..2 {
             for (k, f) in forces[side].iter_mut().enumerate() {
-                let velocity = (anchors[side][k] - previous[side][k]) / dt;
+                let velocity = (anchors[side][k] - previous[1 - side].0[14][k]) / dt;
                 let accel = (velocity - self.rate[side][k]) / dt;
                 self.rate[side][k] = velocity;
                 *f = (drive[k] - 0.7 * accel).clamp(-32., 32.) * 1000.;
             }
+        }
+        if slack == 0. {
+            self.position = ZERO;
+            self.velocity = ZERO;
+            self.relax(dt, body, &previous, slack);
+            return;
         }
         let steps = (dt * 240.).ceil() as usize;
         let h = dt / steps as f64;
@@ -221,14 +236,7 @@ impl Panel {
                 }
             }
         }
-        self.sheet.relax(
-            &mut self.position,
-            &mut self.velocity,
-            dt,
-            anchors,
-            self.rate,
-            slack,
-        );
+        self.relax(dt, body, &previous, slack);
     }
 }
 

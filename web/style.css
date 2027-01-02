@@ -785,6 +785,7 @@ input[type="range"]:active::-webkit-slider-thumb {
   margin: 0;
 }
 .toggle span {
+  pointer-events: none;
   display: flex;
   align-items: center;
   width: 34px;
@@ -1200,6 +1201,9 @@ dialog p {
   .studio-layout {
     grid-template-columns: minmax(0, 1fr);
   }
+  .lab {
+    --plot-height: 188px;
+  }
   main {
     margin-top: 14px;
   }
@@ -1246,7 +1250,7 @@ dialog p {
   }
   .chart {
     padding: 13px 15px 10px;
-    height: 188px;
+    height: var(--plot-height);
   }
   .chart-head h2 {
     margin-right: auto;
@@ -1842,10 +1846,28 @@ dialog p {
 #lab .toggle + .toggle {
   margin: 0;
 }
-.toggle-row {
+.toggle-row,
+.solver-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+.solver-row {
+  font-size: 13px;
+  font-weight: 600;
+}
+.solver-row select {
+  height: 32px;
+  width: 76px;
+  padding-block: 0;
+}
+#showLoad {
+  background: transparent;
+  border: 0;
+  padding: 4px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
 }
 #mapMetric {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2252,13 +2274,20 @@ dialog p {
   }
 }
 @media (max-width: 760px) and (min-height: 640px) {
+  /* Let the sticky viewer scroll away above the recording controls and
+     plot. Offset its margin in the next grid row to avoid an empty gap. */
+  .lab:has(.viewer:not(.expanded)) {
+    --sticky-tail: calc(var(--plot-height) + var(--gap) + 9rem);
+  }
   .lab .viewer {
+    margin-bottom: var(--sticky-tail, 0);
     position: sticky;
     top: 0;
     z-index: 3;
     align-self: start;
   }
   .lab .settings {
+    margin-top: calc(-1 * var(--sticky-tail, 0px));
     scroll-margin-top: calc(51svh + 165px);
   }
   .lab .settings :is(input, select, summary, button, a) {
@@ -2678,6 +2707,7 @@ dialog p {
     #mapHelp,
     #mapMetric,
     #fitPanel .toggle-row,
+    #fitPanel .solver-row,
     [data-mode="points"],
     [data-tab="light"],
     [data-tab="pose"]

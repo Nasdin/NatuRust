@@ -74,7 +74,17 @@ export class Take {
     const a = this.frames[i - 1],
       b = this.frames[i];
     if (
-      ["motion", "volume", "condition", "frame", "follow"].some((k) => a.settings[k] !== b.settings[k])
+      [
+        "motion",
+        "volume",
+        "condition",
+        "frame",
+        "follow",
+        "feedback",
+        "outfit",
+        "iterations",
+        "nedo",
+      ].some((k) => a.settings[k] !== b.settings[k])
     )
       return a;
     if (t === a.t) return a;

@@ -30,6 +30,8 @@ export const physicalKeys = [
   "slack",
   "weightless",
   "nedo",
+  "iterations",
+  "feedback",
 ];
 export function physicalSettings(state) {
   const settings = Object.fromEntries(physicalKeys.map((k) => [k, state[k] ?? lightingDefaults[k]]));

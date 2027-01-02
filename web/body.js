@@ -177,11 +177,11 @@ export class BodyMotion {
     this.control[1].set(moved[1]);
     // A view change such as a switch to a measurement view must not change
     // the underlying motion. Drape is a physical input, visibility isn't.
-    const sheet = panel && (settings.slack ?? 1) > 0;
+    const sheet = panel && settings.feedback !== false && (settings.slack ?? 1) > 0;
     if (sheet) {
       for (let k = 0; k < panel.length; k++) x[stride + 114 + k] = panel[k] * 0.001;
     } else x.fill(0, stride + 114);
-    const work = api.refine(sheet ? (settings.slack ?? 1) : 0);
+    const work = api.refine_iterations(sheet ? (settings.slack ?? 1) : 0, settings.iterations ?? 5);
     if (!Number.isFinite(work)) throw new Error("Invalid deformation input.");
     this.work = work;
     row.set(x.subarray(0, stride));

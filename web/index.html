@@ -298,6 +298,7 @@
           <div class="chart-head">
             <select aria-label="Plot" id="graph">
               <option value="gap">Trim gap</option>
+              <option value="force">Cloth force</option>
               <option value="motion">Displacement</option></select
             ><span id="gapHelp" title="Median separation along local Z at 15 centre and 60 side samples"
               >75 samples</span
@@ -311,7 +312,7 @@
             <div class="legend">
               <span class="left"><span id="legendL">Left</span> <b id="readL">0.0</b></span>
               <span class="right"><span id="legendR">Right</span> <b id="readR">0.0</b></span>
-              <span>mm</span>
+              <span id="graphUnit">mm</span>
             </div>
           </div>
           <div class="plot">
@@ -443,8 +444,20 @@
             Size and support tune the simulation. A single photo can’t measure either.
           </p>
           <div class="range-group">
-            <label for="slack">Neckline drape <output id="slackOut" for="slack"></output></label
+            <label for="slack">Fabric drape <output id="slackOut" for="slack"></output></label
             ><input id="slack" type="range" min="0" max="1" step="0.01" />
+          </div>
+          <div class="toggle-row" id="feedbackRow">
+            <label class="toggle"
+              >Cloth feedback<input
+                type="checkbox"
+                id="feedback"
+                checked
+                aria-describedby="mapHelp" /><span></span
+            ></label>
+            <button type="button" class="link" id="showLoad" aria-controls="graph chart">
+              Plot force
+            </button>
           </div>
           <div class="toggle-row">
             <label class="toggle">Points<input type="checkbox" id="markers" /><span></span></label
@@ -458,6 +471,16 @@
               >Motion map<input type="checkbox" id="motionMap" aria-describedby="mapHelp" /><span></span
             ></label>
           </div>
+          <label class="solver-row" for="iterations"
+            >NeDO iterations
+            <select id="iterations" aria-describedby="mapHelp">
+              <option value="1">1</option>
+              <option value="3">3</option>
+              <option value="5" selected>5</option>
+              <option value="15">15</option>
+              <option value="30">30</option>
+            </select>
+          </label>
           <div id="mapMetric" class="choices" role="group" aria-label="Skin measurement" hidden>
             <button data-metric="travel" aria-pressed="true">Travel · mm</button>
             <button data-metric="area" aria-pressed="false">Area · %</button>
@@ -1325,10 +1348,11 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
         <a href="./photo-take.mp4" target="_blank" rel="noopener">Watch a five-second photo take ↗</a>
       </p>
       <p>
-        Start with Support set to None and Softness at 1.50. Try Run or Jump in the same outfit. Reset
-        restores the satin dress and Sunset lighting. Mannequin uses neutral covers. Tape adds two
-        coloured crosses at the N3 landmarks. Both keep the same skin, hair and camera settings. Choose
-        Face to follow the head across motions.
+        Start with Support set to None and Softness at 1.50. Switch Support to compare the fitted
+        responses in the same outfit. Try Run or Jump with that fit. Reset restores the satin dress and
+        Sunset lighting. Mannequin uses neutral covers. Tape adds two coloured crosses at the N3
+        landmarks. Both keep the same skin, hair and camera settings. Choose Face to follow the head
+        across motions.
       </p>
       <p>
         In Light, choose Window, Softbox or Sunset. Pause the pose and turn on Sweep light. The light
@@ -1340,8 +1364,14 @@ She looks down and wipes a table just outside the frame. Her shoulders lean forw
         In Fit, enable Motion map. Travel measures movement in millimetres before the skeleton rotates.
         Area compares the posed skin with the fitted surface. Blue shows compression and orange shows
         stretch. The colours reach full intensity at a 30% change. Split keeps the character on the
-        right. NeDO toggles the learned correction on top of the mechanical solver. The chart and CSV
-        keep the underlying solver values.
+        right. NeDO refines each frame in five iterations by default. Choose fewer iterations for faster
+        playback. The chart and CSV keep the underlying solver values.
+      </p>
+      <p>
+        Choose a garment, pause a reach and open Fit. Reduce Fabric drape, then select Plot force. Switch
+        Cloth feedback off to let the body drive the fabric without a return force. Switch it back on to
+        see the simulated force on each side in newtons.
+        <a href="./cloth-feedback.mp4" target="_blank" rel="noopener">Watch both runs side by side ↗</a>
       </p>
       <h3>Make a video</h3>
       <p>

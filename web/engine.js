@@ -1,4 +1,5 @@
 import { asset } from "./assets.js";
+import { study } from "./pattern.js";
 // The host schedules solver steps and reads the 38 control points,
 // the interaction response, and the fabric from WebAssembly memory.
 export const points = [
@@ -51,6 +52,8 @@ export class Engine {
     softness,
     damping,
     slack,
+    feedback = false,
+    outfit,
     lean = 0,
     tilt = 0,
     weightless = false,
@@ -63,7 +66,10 @@ export class Engine {
       throw new RangeError("Unsupported model or tuning");
     }
     this.panelView = this.gapView = this.frameViews = undefined;
-    if (slack != null) this.setDrape(slack);
+    if (slack != null) {
+      this.setDrape(slack);
+      this.setFeedback(feedback && !study(outfit));
+    }
     this.armPose({ arms, follow });
     if (lean || tilt || weightless) this.pose({ lean, tilt, weightless });
     this.rest = [this.read(0, true).slice(), this.read(1, true).slice()];
@@ -91,6 +97,16 @@ export class Engine {
 
   setDrape(slack) {
     if (!this.wasm.drape(slack)) throw new RangeError("Choose a fabric drape between 0 and 1.");
+  }
+
+  setFeedback(enabled) {
+    if (!this.wasm.fabric_feedback(Number(enabled)))
+      throw new RangeError("Invalid cloth feedback setting.");
+  }
+
+  get fabricLoad() {
+    const f = this.wasm.fabric_force;
+    return [0, 1].map((side) => Math.hypot(f(side, 0), f(side, 1), f(side, 2)));
   }
 
   read(side, rest) {
@@ -176,7 +192,28 @@ export class Engine {
   }
 }
 
+// Validate a one-instruction module (i32.const 0, i8x16.splat). The
+// capability probe performs no downloads and needs no user-agent list.
+export function engineUrl(wasm = WebAssembly) {
+  const simd = new Uint8Array([
+    0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 8, 1, 6, 0, 65, 0, 253, 15, 11,
+  ]);
+  return wasm.validate(simd) ? "./naturust-simd.wasm" : "./naturust.wasm";
+}
+
 export async function loadEngine(url) {
+  const path = url ?? engineUrl();
+  try {
+    return await instantiate(path);
+  } catch (error) {
+    // If a newer vector build has not reached the cache yet, keep the
+    // lab available. Always respect an explicitly requested module.
+    if (url != null || path === "./naturust.wasm") throw error;
+    return instantiate("./naturust.wasm");
+  }
+}
+
+async function instantiate(url) {
   const response = await fetch(asset(url));
   if (!response.ok) throw new Error("WebAssembly download failed (" + response.status + ")");
   const streaming =

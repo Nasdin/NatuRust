@@ -23,6 +23,16 @@ The [11-motion comparison](https://nasdin.github.io/NatuRust-Nedo/motions.mp4) p
 
 Each preset export starts its own solver from the same warm-up and samples it at 30 fps. Align both videos at frame zero. You can compare all 150 frames even if the tab was open for a different length of time. Use **Record 5 s for MiniMax** when you want to keep a particular starting pose, a camera move or a gesture.
 
+## Reproduce the cloth comparison
+
+[Watch the synchronized runs](https://nasdin.github.io/NatuRust-Nedo/cloth-feedback.mp4) · [Inspect all 150 samples](../assets/demos/cloth-feedback.csv)
+
+1. Open [Satin with feedback off](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&outfit=dress&view=solid&frame=beauty&tab=fit&slack=0.08&graph=force&light=sunset&feedback=0#lab). Go straight to **Video Studio**. Discard a previous take if one is selected.
+2. Check the preset summary for **8% drape**, **feedback off** and **NeDO × 5**. Select **Render 5 s guide locally** and download the result.
+3. Repeat with [feedback on](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&outfit=dress&view=solid&frame=beauty&tab=fit&slack=0.08&graph=force&light=sunset&feedback=1#lab). Line up the first frames. Both guides run at 30 fps from the same point in the reach. Recorded takes use your own clock and gestures, so use the preset for this comparison.
+
+The plot below the two videos shows the distance between matching N3 landmarks in the two runs. Orange tracks the character’s left and blue tracks her right. [Recompute the data](deformation.md#cloth-feedback) from the two Rust simulations. The overlays are added after export. The guides themselves are clean.
+
 ## Compare lighting
 
 [Watch the 15-second study](https://nasdin.github.io/NatuRust-Nedo/skin.mp4) or choose **Guide → Lighting**. Each panel is a local preset render. Open any link below, then choose **Video Studio → Render 5 s guide locally → Download**. Keep the same speed and align frame zero when comparing clips.

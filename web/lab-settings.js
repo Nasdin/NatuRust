@@ -6,7 +6,9 @@ import { tableMotion } from "./path.js";
 
 export const glassDefaults = Object.freeze({ angle: 0, depth: 0, x: 0, y: 0, loop: false });
 export const exercise = (motion) => [0, 7, 8, 9].includes(motion);
-export const slackFor = (outfit) => (outfit === "dress" ? 1 : outfit === "top" ? 0.45 : 0.08);
+export const slackFor = (outfit) =>
+  study(outfit) ? 0 : outfit === "dress" ? 1 : outfit === "top" ? 0.45 : 0.08;
+export const iterationOptions = [1, 3, 5, 15, 30];
 
 // A clip selects a performance, never a new fit, support or outfit.
 // Follow a manual camera choice unless the prop it frames is absent.
@@ -19,7 +21,7 @@ export function selectMotion(state, motion) {
 export function dress(state, outfit) {
   state.outfit = outfit;
   state.slack = slackFor(outfit);
-  state.graph = study(outfit) || exercise(state.motion) ? "motion" : "gap";
+  if (study(outfit)) state.graph = "motion";
 }
 
 // Apply the framing of a linked shot once. Reset and preset changes can
@@ -45,6 +47,8 @@ export function labSettings({ search = "", hash = "" } = {}, compact = false) {
     mode: compact ? "solid" : "split",
     markers: false,
     nedo: true,
+    iterations: 5,
+    feedback: true,
     motionMap: false,
     metric: "travel",
     trails: false,
@@ -73,7 +77,8 @@ export function labSettings({ search = "", hash = "" } = {}, compact = false) {
   const query = new URLSearchParams(search);
   if (hash === "#lab" || !hash) {
     Object.assign(state, readLights(query));
-    if (query.get("tab") === "light") state.tab = "light";
+    const tab = query.get("tab");
+    if (["light", "fit"].includes(tab)) state.tab = tab;
     const motion = motionNames.indexOf(query.get("motion"));
     if (motion >= 0) selectMotion(state, motion);
     const volume = Number(query.get("volume"));
@@ -94,6 +99,16 @@ export function labSettings({ search = "", hash = "" } = {}, compact = false) {
     state.motionMap = ["1", "area"].includes(query.get("map"));
     if (query.get("map") === "area") state.metric = "area";
     state.nedo = query.get("nedo") !== "0";
+    state.feedback = query.get("feedback") !== "0";
+    const steps = Number(query.get("iterations"));
+    if (iterationOptions.includes(steps)) state.iterations = steps;
+    if (!study(state.outfit)) {
+      const slack = query.get("slack");
+      if (slack?.trim() && Number(slack) >= 0 && Number(slack) <= 1)
+        state.slack = Math.round(Number(slack) * 100) / 100;
+      const graph = query.get("graph");
+      if (["motion", "force", "gap"].includes(graph)) state.graph = graph;
+    }
     const mode = query.get("view");
     if (["solid", "mesh", "split", "points"].includes(mode)) state.mode = mode;
     const glass = query.get("glass");

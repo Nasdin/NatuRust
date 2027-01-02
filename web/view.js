@@ -366,29 +366,31 @@ export class Viewer {
   }
 }
 
-export function drawPlot(canvas, history, point, axis, gaps = false) {
+export function drawPlot(canvas, history, point, axis, graph = "motion") {
   const { ctx, width, height } = fitCanvas(canvas);
   if (width === 0 || height === 0) return;
   const end = history.at(-1)?.t ?? 0;
   const j = point * 3 + axis;
-  const read = (row, side) => (gaps ? row.gap[side] : row.xyz[side][j] * 1000);
-  let max = 1;
+  const positive = graph !== "motion";
+  const read = (row, side) => (positive ? row[graph][side] : row.xyz[side][j] * 1000);
+  let max = graph === "force" ? 0 : 1;
   for (const row of history) max = Math.max(max, Math.abs(read(row, 0)), Math.abs(read(row, 1)));
-  const range = [2, 5, 10, 20, 30, 50, 75, 100, 150, 250].find((v) => v > max * 1.02) || 300;
+  const range =
+    [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 30, 50, 75, 100, 150, 250].find((v) => v > max * 1.02) || 300;
   const x0 = 34,
     y0 = 8,
     x1 = width - 8,
     y1 = height - 23;
   const atX = (t) => x1 + ((t - end) * (x1 - x0)) / 3;
-  const atY = (v) => y0 + (y1 - y0) * (gaps ? 1 - v / range : 0.5 - (0.5 * v) / range);
+  const atY = (v) => y0 + (y1 - y0) * (positive ? 1 - v / range : 0.5 - (0.5 * v) / range);
   ctx.font = "500 10px Plex,monospace";
   ctx.fillStyle = "#98a2ae";
   ctx.textBaseline = "middle";
   ctx.lineWidth = 1;
   ctx.textAlign = "left";
-  for (const v of gaps ? [range, range / 2, 0] : [range, 0, -range]) {
+  for (const v of positive ? [range, range / 2, 0] : [range, 0, -range]) {
     const y = atY(v);
-    ctx.fillText((v > 0 && !gaps ? "+" : "") + v, 0, y);
+    ctx.fillText((v > 0 && !positive ? "+" : "") + v, 0, y);
     ctx.beginPath();
     ctx.moveTo(x0, y);
     ctx.lineTo(x1, y);
@@ -419,6 +421,6 @@ export function drawPlot(canvas, history, point, axis, gaps = false) {
     ctx.fillStyle = colors[side];
     ctx.fill();
     document.querySelector(side ? "#readR" : "#readL").textContent =
-      (current >= 0 && !gaps ? "+" : "") + current.toFixed(gaps ? 2 : 1);
+      (current >= 0 && !positive ? "+" : "") + current.toFixed(positive ? 2 : 1);
   }
 }

@@ -3,6 +3,7 @@
 //! views are read-only and valid until reconfiguration, checkpoint restore or memory growth.
 mod body;
 mod expression;
+mod fabric;
 mod film;
 mod fingers;
 mod glass;
@@ -83,6 +84,10 @@ impl Pair {
             .step(dt, &self.models, &mut self.moved, self.tissue.plane());
         if let Some(rim) = &mut self.neckline {
             rim.advance(dt, drive, &self.moved);
+            if reach.is_some() && rim.feedback {
+                self.tissue
+                    .apply_fabric_impulse(dt, rim.panel.load, self.models[0].volume_ml());
+            }
         }
         true
     }

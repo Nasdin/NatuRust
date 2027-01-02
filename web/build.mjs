@@ -13,7 +13,15 @@ const cargo = (...args) =>
 const { target_directory } = JSON.parse(
   cargo("metadata", "--format-version=1", "--no-deps", "--locked"),
 );
-cargo("build", "--locked", "--release", "-p", "naturust-web", "--target", "wasm32-unknown-unknown");
+const wasmBuild = [
+  "build",
+  "--locked",
+  "--release",
+  "-p",
+  "naturust-web",
+  "--target",
+  "wasm32-unknown-unknown",
+];
 const out = resolve("../dist");
 await mkdir(out, { recursive: true });
 // Keep repeat builds deployable without accumulating stale lazy-loaded chunks.
@@ -25,6 +33,15 @@ for (const file of await readdir(out)) {
     await unlink(join(out, file));
 }
 const wasm = join(target_directory, "wasm32-unknown-unknown/release/naturust_web.wasm");
+// Select one file at runtime. ComfyUI always gets the portable binary.
+const vectorModule = "naturust-simd.wasm";
+cargo(
+  ...wasmBuild,
+  "--config",
+  'target.wasm32-unknown-unknown.rustflags=["-C","target-feature=+simd128"]',
+);
+await copyFile(wasm, join(out, vectorModule));
+cargo(...wasmBuild);
 const files = new Map([
   [wasm, "naturust.wasm"],
   ["index.html", "index.html"],
@@ -36,6 +53,7 @@ const files = new Map([
   ["../assets/skin.mp4", "skin.mp4"],
   ["../assets/photo-take.mp4", "photo-take.mp4"],
   ["../assets/glass.mp4", "glass.mp4"],
+  ["../assets/cloth-feedback.mp4", "cloth-feedback.mp4"],
   ["../assets/skin.vtt", "skin.vtt"],
   ["../assets/skin.jpg", "skin.jpg"],
   ["../assets/walkthrough.vtt", "walkthrough.vtt"],
@@ -194,6 +212,7 @@ await writeFile(join(out, "replay.zip"), zipSync(replayFiles, { mtime: new Date(
 const hash = createHash("sha256");
 const published = [
   ...files.values(),
+  vectorModule,
   "photo-worker.js",
   "naturust-comfyui.zip",
   "replay.zip",

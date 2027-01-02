@@ -10,6 +10,7 @@ pub const SAMPLES: usize = 75;
 pub(super) struct Neckline {
     pub(super) panel: Panel,
     slack: f64,
+    pub(super) feedback: bool,
     gap: [f64; SAMPLES],
     speed: [f64; SAMPLES],
     last: Option<[f64; 2]>,
@@ -20,6 +21,7 @@ impl Neckline {
     fn new(slack: f64) -> Self {
         Self {
             panel: Panel::new(),
+            feedback: false,
             slack,
             gap: [2.; SAMPLES],
             speed: [0.; SAMPLES],
@@ -29,7 +31,11 @@ impl Neckline {
     }
 
     pub fn reset(&mut self) {
-        *self = Self::new(self.slack);
+        self.panel.reset();
+        self.gap.fill(2.);
+        self.speed.fill(0.);
+        self.last = None;
+        self.rate = [0.; 2];
     }
 
     pub fn advance(&mut self, dt: f64, drive: Drive, body: &[Frame; 2]) {
@@ -81,9 +87,43 @@ pub extern "C" fn drape(slack: f64) -> bool {
     PAIR.with_borrow_mut(|pair| {
         let Some(p) = pair else { return false };
         p.neckline
-            .get_or_insert_with(|| Box::new(Neckline::new(slack)))
+            .get_or_insert_with(|| {
+                let mut rim = Box::new(Neckline::new(slack));
+                rim.panel.bind([p.models[0].rest(), p.models[1].rest()]);
+                rim
+            })
             .slack = slack;
         true
+    })
+}
+
+/// Enable transfer of fabric loads to the moving tissue. The panel still
+/// responds to the body when the reaction is disabled for comparison.
+#[unsafe(no_mangle)]
+pub extern "C" fn fabric_feedback(enabled: u32) -> bool {
+    if enabled > 1 {
+        return false;
+    }
+    PAIR.with_borrow_mut(|pair| {
+        let Some(rim) = pair.as_mut().and_then(|p| p.neckline.as_mut()) else {
+            return false;
+        };
+        rim.feedback = enabled == 1;
+        true
+    })
+}
+
+/// Resultant fabric-on-body force at the current sample, in newtons.
+#[unsafe(no_mangle)]
+pub extern "C" fn fabric_force(side: usize, axis: usize) -> f64 {
+    if side > 1 || axis > 2 {
+        return f64::NAN;
+    }
+    PAIR.with_borrow(|pair| {
+        pair.as_ref()
+            .and_then(|p| p.neckline.as_ref())
+            .filter(|rim| rim.feedback)
+            .map_or(0., |rim| rim.panel.load[side][axis])
     })
 }
 

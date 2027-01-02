@@ -47,10 +47,29 @@ Photo mode estimates placement only. The motion presets drive this region in the
 | [Body](../web/src/body.rs) | The [host](../web/body.js) samples the bone paths at about 40 Hz in a camera-independent frame, differentiates their positions and rotates gravity into the local frames. Fourteen tetrahedral patches cover the shoulders, upper arms, forearms, abdomen, back, hips, thighs and calves. Each has three anchored vertices and one mobile vertex. A separate field takes live acceleration from dragging, Shake and pose changes. |
 | [Contact](../film/src/tissue.rs) | In every preset the posed arms drive two damped responses per side. The deeper response leads the surface. A [cage](../film/src/flesh.rs) joins each side’s 19 controls to one interior point with 23 tetrahedra. Four relaxation steps redistribute deformation. The central contact plane can move with the reach. |
 | [Fabric](../web/src/panel.rs) | A 15 × 7 panel has 168 triangles and bending constraints on shared edges. The straps and waist constrain the panel while the centre can hang. Stretch, bending and sliding contact use the [elastic energy terms](../film/src/elastic.rs). The 75-point [trim](../web/src/neckline.rs) has its own dynamics. |
-| [NeDO](../web/src/refine.rs) | Once per displayed sample, one learned graph pass proposes corrections to 14 body nodes, 38 chest nodes and 21 coarse fabric controls. A local quadratic check discards uphill directions. Step limits are 1.3 mm for the body, 2 mm for the chest and 3 mm for the fabric. The fabric basis preserves the three fixed edges. |
+| [NeDO](../web/src/refine.rs) | The optimizer refines 14 regional body nodes, 38 chest nodes and all 105 panel nodes together. Each step is checked against the nonlinear elastic, contact and inertial energy. The total correction is limited to 1.3 mm per regional node, 2 mm per chest node and 3 mm per fabric node. |
 | [Surface](../web/athlete.js) | Interpolation spreads the motion over the dense mesh. Every preset samples the [posed arm triangles](../web/contact.js) and [balances the volume swept by each side](../web/pressure.js). The [cowl](../web/satin.js) drapes over the surface. The [hem](../web/hem.js) fits the moving thighs in pelvis coordinates. Fitted cuts have less room to slide. [Straps](../web/straps.js) follow the moving neckline at both ends and wrap a series of cross sections over the shoulder. |
 
-The **NeDO** switch affects the learned pass alone. Gravity, the fitted model, the elastic predictors, contact projection and the garment remain active. Keeping the steps separate lets you compare the same sample without advancing time. On a recorded take the live offsets, arm contact, motion, drape, camera and NeDO selection travel with the frame. The map and other inspection overlays stay out of the clean video.
+Switching **NeDO** off skips learned refinement. Gravity, arm contact, the mechanical predictors and **Cloth feedback** still run. Each display sample starts with a fresh optimizer history, so pausing and redrawing does not accumulate extra iterations. A recorded take keeps the motion, camera, lighting, outfit, drape, feedback setting and iteration count for each frame. Measurement overlays stay out of the export.
+
+## Cloth feedback
+
+[Try the force plot](https://nasdin.github.io/NatuRust-Nedo/?motion=satin&outfit=dress&view=solid&frame=beauty&tab=fit&slack=0.08&graph=force&light=sunset#lab) · [Compare the guides](film.md#reproduce-the-cloth-comparison) · [Read the samples](../assets/demos/cloth-feedback.csv)
+
+Pick **Satin**, set **Fabric drape** to 8% and keep **Support** at None. Pause at 2.50 seconds. In **Fit**, toggle **Cloth feedback** and watch **Cloth force**. Off lets the cloth follow the moving body. On also transfers the reaction to the tissue. The player recomputes the selected sample when you change this switch.
+
+**Contact.** At each fit the [binding code](../web/src/fabric.rs) projects the panel along the local depth axis onto the outermost fitted triangle beneath each sample. Its three barycentric weights and normal stay fixed in the chest frame. A sample outside the fitted patch exerts no force. The solver compares the displacement of the triangle with that of the panel along the normal. For drape `s` from 0 to 1, the clearance is `1 + 7s` mm and the stiffness is `12 + 50(1 − s)²` N/m. Force grows quadratically with excess displacement and saturates at 8 mm. Tangential friction opposes slip. These constants set the animation response.
+
+**Reaction.** The [panel](../web/src/panel.rs) relaxes its free nodes three times per simulation tick. At zero drape it is fixed. The solver sums the opposite contact forces once per side and applies their impulse to the [bulk response](../film/src/tissue.rs) for the next tick. The effective mass uses 1 kg/L of fitted volume. During learned refinement each triangle receives its share of the normal reaction through the same weights. With feedback off the panel stays on its one-way mechanical path and the learned solve excludes sheet forces. Mannequin and Tape apply no garment load. **Support** independently selects a NatuPy fit.
+
+**Readout.** The live plot and CSV columns `cloth_left_N` and `cloth_right_N` show the magnitude of each resultant in newtons before display refinement. The side-by-side video instead plots the distance in millimetres between corresponding N3 points in two runs, computed in the same thorax frame at each guide timestamp. The maximum left-side distance over 150 frames was 11.923 mm. After [building the web app](#reproduce-the-checks), run the following from the repository root to regenerate the plotted data.
+
+```sh
+node tools/cloth-feedback.mjs > /tmp/cloth-feedback.csv
+diff -u assets/demos/cloth-feedback.csv /tmp/cloth-feedback.csv
+```
+
+A separate [regression test](../web/test/solver.test.mjs) changes drape from 100% to 8% while keeping feedback on and support fixed. The largest left N3 shifts were 9.969 mm in Satin, 8.703 mm in Wipe and 3.644 mm in Run. With feedback off, both drapes produced identical underlying body coordinates. These comparisons test the direction of coupling in this simulation. They cannot establish real garment loads.
 
 ## One rig for every shot
 
@@ -90,7 +109,11 @@ On the [front panel](../web/satin.js), the renderer measures how the two thread 
 
 [Neural Deformable Optimizer](https://github.com/zhojyu/nedo/tree/b857e4536ba1306a8d610349a8e7eb1da46634e9) by Jingyu Zhou, Chenyang Zhou, Junjie Cao, Miles Macklin and Anka He Chen provides the graph optimizer, trained parameters and the reference for the elastic energies. NatuRust runs [Rust inference](../film/src/nedo.rs) with a 96-channel hidden state on CPU or WebAssembly. The browser needs no Python installation, model server or GPU compute runtime. Rendering uses WebGL 2.
 
-The skeleton, contact rules, small basis for the sheet and single bounded iteration are choices for this browser demo. Upstream NeDO can run larger iterative solves. Its human examples use an animated collision body. The soft patches here are an approximation built for this avatar. There is no scan of individual tissue layers and no measured pressure, cloth strain or living-subject validation.
+**The learned step.** The graph includes each node’s self-edge and the edges connecting its neighbours. A solve starts at the NatuRust prediction with an axis scale of 0.1 mm. Each iteration uses the current and previous energy gradients and the last accepted displacement. The learned scale is capped at 8.5 mm. Pinned nodes stay fixed. The browser selects SIMD when available and downloads the portable module otherwise.
+
+**The browser solve.** The [157-node graph](../web/src/refine.rs) combines the body patches, two tissue cages and the full 15 × 7 panel. Its objective includes elastic strain, panel bending, normal contact and a mass-weighted distance from the mechanical prediction with a 1/120 s reference step. Each proposal is limited relative to that prediction. The solver checks up to eight step lengths, halving the step until the total energy decreases. Rejected steps contribute zero displacement to the next iteration. The default budget is five iterations. **Fit → NeDO iterations** also offers 1, 3, 15 and 30.
+
+The upstream human examples use an animated collision body. This browser adaptation supplies its own skeleton, contacts, soft patches, line search and dense surface projection. It runs inference locally and omits the training pipeline and upstream CUDA collision system. It has no scan of individual tissue layers or validation against measured human motion.
 
 The packed 454,296-byte network is checked in under the [Apache 2.0 license](../film/data/NeDO-LICENSE.txt). To reproduce it, start at the repository root. The packer verifies the checkpoint hash and reads the fixed tensor layout directly from its ZIP container.
 
@@ -109,6 +132,16 @@ npm run build --prefix web
 NATURUST_SWEEP=1 npm test --prefix web
 ```
 
-The [native tests](../film/src/nedo.rs) check the inference result on a small graph with a pinned vertex and optimizer history. The elastic tests compare force gradients with finite differences. The [browser-module tests](../web/test/deform.test.mjs) cycle through every preset and compare the rig on return. They also test recording, memory growth, the NeDO switch and the raw controls.
+The [native comparison](../film/src/nedo.rs) checks six iterations against the [pinned PyTorch trajectory](../film/tests/data/nedo-iterations.txt), including a fixed node and a shortened step. The maximum absolute difference across 90 scale and displacement values was 1.13 × 10⁻⁸ m or less on the reference run. This checks the optimizer on the same four-node input. The two projects use different example scenes.
+
+To regenerate the reference, use a separate checkout of the upstream revision linked above with CPU PyTorch, NumPy and SciPy installed. The script verifies that the checkpoint repacks to the exact weights used in Rust. Small floating-point differences are possible between CPU builds. The Rust test uses a 5 × 10⁻⁸ m tolerance.
+
+```sh
+python3 -B tools/nedo_reference.py /path/to/nedo > /tmp/nedo-iterations.txt
+diff -u film/tests/data/nedo-iterations.txt /tmp/nedo-iterations.txt
+cargo test --locked -p naturust-film torch_trajectory -- --nocapture
+```
+
+The [joint solver tests](../web/src/refine.rs) check the gradient against central differences in all 471 coordinates. The [WebAssembly tests](../web/test/solver.test.mjs) compare portable and SIMD results at all five iteration counts, exercise two-way contact and check repeatable seeks. The [deformation tests](../web/test/deform.test.mjs) cycle through every preset, test recording, memory growth, the NeDO switch and the raw controls.
 
 Continuous integration runs the long sweep. It checks 3,010 samples across the ten other presets at 750 mL, plus all 336 Satin display frames at both 750 and 984.55 mL with the initial support, softness and damping. It integrates normal motion on the actual skin triangles independently of the pressure algorithm. The tolerance is 0.001 mL of **change** per side in the fitted frame. This says nothing about the absolute anatomical volume. Extreme pointer loads can reach the correction limit. The [registration tests](../web/test/registration.test.mjs) check anchors, wrists, garment seams and sampled arm and hip intersections. The [cloth tests](../web/test/cloth.test.mjs) also rotate a flat pattern to check that camera motion cannot create folds. The smallest horizontal clearance between the towel and the edge of the tabletop was 14.6 mm over 2,280 samples of Satin and Wipe. The live and recorded views must apply the same pan to the table and character. These checks cannot rule out clipping at every pose or manual setting.

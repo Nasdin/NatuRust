@@ -56,12 +56,18 @@ impl Patch {
             limit,
         }
     }
-    pub(super) fn force(&self, d: Vec3) -> Vec3 {
+    fn force(&self, d: Vec3) -> Vec3 {
+        self.energy_gradient(d).1
+    }
+    pub(super) fn inertia(&self, dt: f64) -> f64 {
+        self.mass / (dt * dt)
+    }
+    pub(super) fn energy_gradient(&self, d: Vec3) -> (f64, Vec3) {
         let mut x = self.rest;
         x[3] = d;
         let mut grad = [[0.; 3]; 4];
-        self.element.accumulate(&x, &mut grad, 1150., 2200.);
-        grad[3]
+        let energy = self.element.accumulate(&x, &mut grad, 1150., 2200.);
+        (energy, grad[3])
     }
 }
 

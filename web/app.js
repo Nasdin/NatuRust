@@ -83,7 +83,7 @@ const sliders = [
   "sensitivity",
   "slack",
 ];
-const toggles = ["markers", "trails", "follow", "nedo", "motionMap", "lens", "sweep"];
+const toggles = ["markers", "trails", "follow", "nedo", "feedback", "motionMap", "lens", "sweep"];
 const angles = ["lean", "turn", "tilt", "arms", "lightDirection", "elevation"];
 const poses = [
   [0, 0, 0],
@@ -94,16 +94,20 @@ const poses = [
   [0, 0, 0],
 ];
 function showGraph() {
-  const gaps = state.graph === "gap";
+  const gaps = state.graph === "gap",
+    force = state.graph === "force";
+  byId("graphUnit").textContent = force ? "N" : "mm";
   byId("gapHelp").hidden = !gaps;
   byId("legendL").textContent = gaps ? "Centre" : "Left";
   byId("legendR").textContent = gaps ? "Sides" : "Right";
-  byId("point").hidden = byId("axis").hidden = gaps;
+  byId("point").hidden = byId("axis").hidden = gaps || force;
   byId("chart").setAttribute(
     "aria-label",
     gaps
       ? "Median simulated neckline gaps at 15 centre and 60 side points, mm"
-      : "Last three seconds of left and right point displacement in mm",
+      : force
+        ? "Simulated cloth reaction on the left and right sides, in newtons"
+        : "Last three seconds of left and right point displacement in mm",
   );
 }
 
@@ -164,7 +168,9 @@ function updateButtons() {
   const mapOn = state.motionMap && !byId("motionMap").disabled;
   byId("mapMetric").hidden = !mapOn;
   byId("mapHelp").textContent = !mapOn
-    ? "Pause and switch NeDO off to compare the same frame. Turn on Motion map to inspect the skin."
+    ? study(state.outfit)
+      ? "Pause to compare NeDO on and off. Choose a garment to measure cloth force."
+      : "Toggle Cloth feedback to compare the same pose. NeDO refines the surface after the force measurement."
     : state.metric === "area"
       ? "Blue shows compression and orange shows stretch. The scale compares local surface area with the fitted pose."
       : "Travel shows how far each point moves from the fitted pose before the skeleton rotates.";
@@ -212,6 +218,11 @@ function updateButtons() {
   byId("formInfo").textContent =
     state.outfit === "form" ? "Neutral covers. Support is set separately." : "Tape adds no support.";
   byId("slack").disabled = byId("graph").disabled = form;
+  byId("feedbackRow").hidden = form;
+  byId("showLoad").textContent = state.graph === "force" ? "Plot motion" : "Plot force";
+  byId("iterations").disabled = !state.nedo || pointsOnly || state.mode === "points";
+  byId("iterations").value = state.iterations;
+  byId("nedo").disabled = pointsOnly || state.mode === "points";
   byId("captureTake").disabled =
     !take && (viewer.mode === "points" || state.mode === "points" || !viewer.athlete);
   showGraph();
@@ -280,6 +291,10 @@ function configure(preserve = false) {
   engine.configure(state);
   if (!viewer.photo) viewer.setModel(state.volume);
   restart(i);
+}
+
+function restartAtPhase() {
+  restart(Math.max(0, stepIndex - 1) % engine.wasm.clip_len(state.motion));
 }
 
 function togglePlay() {
@@ -355,7 +370,7 @@ function draw(time) {
         location.hash = "studio";
       }
     }
-    drawPlot(byId("chart"), history, state.point, state.axis, state.graph === "gap");
+    drawPlot(byId("chart"), history, state.point, state.axis, state.graph);
     const t = Math.round(playbackTime * 100);
     const pad = (x) => String(x).padStart(2, "0");
     byId("clock").textContent =
@@ -373,13 +388,16 @@ function exportCsv() {
   );
   const rows = viewer.photo
     ? ["t," + names.map((n) => "simulated_" + n).join(",")]
-    : ["t," + names.join(",") + ",neckline_centre_mm,neckline_sides_mm"];
+    : ["t," + names.join(",") + ",neckline_centre_mm,neckline_sides_mm,cloth_left_N,cloth_right_N"];
   for (const row of history) {
     const values = row.xyz.flatMap((side) => Array.from(side, (x) => (x * 1000).toFixed(6)));
     rows.push(
       (row.t - history[0].t).toFixed(9) +
         "," +
-        (viewer.photo ? values : values.concat(row.gap.map((v) => v.toFixed(6)))).join(","),
+        (viewer.photo
+          ? values
+          : values.concat([...row.gap, ...row.force].map((v) => v.toFixed(6)))
+        ).join(","),
     );
   }
   const url = URL.createObjectURL(new Blob([rows.join("\n") + "\n"], { type: "text/csv" }));
@@ -455,6 +473,7 @@ function photoDefaults(manual) {
     tilt: 0,
     turn: 0,
     slack: 0.45,
+    feedback: false,
     markers: false,
     motionMap: false,
     trails: false,
@@ -553,7 +572,9 @@ function bindLab() {
     byId(key).onchange = (e) => {
       if (key === "outfit") {
         dress(state, e.target.value);
-        configure(true);
+        engine.setDrape(state.slack);
+        engine.setFeedback(state.feedback && !study(state.outfit));
+        restartAtPhase();
       } else {
         state[key] = e.target.value;
         if (key === "frame") {
@@ -588,10 +609,9 @@ function bindLab() {
         if (pointsChanged && state.glass) {
           restart(Math.max(0, stepIndex - 1) % engine.wasm.clip_len(state.motion));
         }
-        if (name === "condition") {
-          if (!viewer.photo && next !== "none" && !study(state.outfit)) dress(state, next);
-          configure(true);
-        }
+        // Support selects a fitted response. Keep the cut and drape fixed
+        // so the user can compare supports in the same outfit.
+        if (name === "condition") configure(true);
         if (name === "motion") {
           if (!playing && !reduced.matches) {
             playing = true;
@@ -616,6 +636,11 @@ function bindLab() {
       updateButtons();
     };
   }
+  // A paused player has no next physics tick. Recompute once on commit
+  // so a long warm-up never runs on every pixel of a slider drag.
+  byId("slack").onchange = () => {
+    if (!playing) restartAtPhase();
+  };
   for (const name of toggles)
     byId(name).onchange = (e) => {
       if (name === "sweep") {
@@ -624,13 +649,22 @@ function bindLab() {
       }
       state[name] = e.target.checked;
       if (name === "follow") engine.armPose(state);
+      if (name === "feedback") {
+        engine.setFeedback(state.feedback && !study(state.outfit));
+        restartAtPhase();
+      }
       if (name === "markers" && state.markers) state.graph = "motion";
       updateButtons();
     };
-  for (const name of ["point", "axis"])
+  for (const name of ["point", "axis", "iterations"])
     byId(name).onchange = (e) => {
       state[name] = Number(e.target.value);
     };
+  byId("showLoad").onclick = () => {
+    state.graph = state.graph === "force" ? "motion" : "force";
+    updateButtons();
+    byId("graph").closest(".chart").scrollIntoView({ block: "nearest" });
+  };
   byId("restoreLight").onclick = () => {
     Object.assign(state, lightingDefaults);
     updateButtons();
@@ -721,7 +755,7 @@ async function start() {
   byId("retryReplay").onclick = openValidation;
   bindGuide(byId);
   for (const [index, label] of points.entries()) byId("point").add(new Option(label, index));
-  engine = await loadEngine("./naturust.wasm");
+  engine = await loadEngine();
   timeline = new Timeline(engine);
   viewer = new Viewer(engine, (index) => {
     state.point = index;

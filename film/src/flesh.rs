@@ -66,6 +66,12 @@ impl Cage {
 
     /// Residual elastic load on the surface (newtons) for a display solve.
     pub fn residual(&self, rest: &Frame, moved: &[Vec3]) -> [Vec3; 19] {
+        self.energy_gradient(rest, moved).1
+    }
+
+    /// Potential in joules and its derivative with respect to the nineteen
+    /// surface displacements, including the movement of the interior node.
+    pub fn energy_gradient(&self, rest: &Frame, moved: &[Vec3]) -> (f64, [Vec3; 19]) {
         let mut x = [[0.; 3]; 20];
         for i in 0..19 {
             x[i] = rest.0[i];
@@ -76,10 +82,15 @@ impl Cage {
             add(&mut x[19], moved[i], 0.115);
         }
         let mut gradient = [[0.; 3]; 20];
+        let mut energy = 0.;
         for t in &self.cells {
-            t.accumulate(&x, &mut gradient, 140., 980.);
+            energy += t.accumulate(&x, &mut gradient, 140., 980.);
         }
-        from_fn(|i| gradient[i])
+        let center = gradient[19];
+        for i in [8, 9, 13, 14] {
+            add(&mut gradient[i], center, 0.115);
+        }
+        (energy, from_fn(|i| gradient[i]))
     }
 
     /// The per-node anchor stiffness represents the fit. Free surface

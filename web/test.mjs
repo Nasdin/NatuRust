@@ -250,6 +250,8 @@ test("every static preview and download resolves in the built site", async () =>
   for (const path of [
     "naturust-comfyui.zip",
     "naturust.wasm",
+    "naturust-simd.wasm",
+    "cloth-feedback.mp4",
     "bounce.mp4",
     "bounce-mesh.mp4",
     "walkthrough.mp4",
@@ -287,6 +289,21 @@ async function videoInfo(data) {
     input.dispose();
   }
 }
+
+test("the deployed cloth comparison and glass loop each play for five seconds", async () => {
+  for (const [name, width, height] of [
+    ["glass", 576, 768],
+    ["cloth-feedback", 1152, 960],
+  ]) {
+    const file = new URL("../dist/" + name + ".mp4", import.meta.url);
+    const video = await videoInfo(await readFile(file));
+    assert.equal(video.width, width);
+    assert.equal(video.height, height);
+    assert.equal(video.frames, 150);
+    assert.ok(Math.abs(video.fps - 30) < 0.001);
+    assert.ok(Math.abs(video.duration - 5) < 0.001);
+  }
+});
 
 test("the photo examples, local pose detector and five-second take ship together", async () => {
   const { examples } = await import("./photo-source.js");

@@ -13,7 +13,12 @@ export function gapStats(samples) {
 }
 
 export function appendSample(engine, history, t) {
-  history.push({ t, gap: gapStats(engine.gaps), xyz: engine.moved.map((v) => v.slice()) });
+  history.push({
+    t,
+    gap: gapStats(engine.gaps),
+    force: engine.fabricLoad,
+    xyz: engine.moved.map((v) => v.slice()),
+  });
   while (history.length && history[0].t < t - 3) history.shift();
 }
 
@@ -44,6 +49,8 @@ export class Timeline {
       arms,
       follow,
       slack,
+      state.feedback,
+      state.outfit,
       lean,
       tilt,
       weightless,

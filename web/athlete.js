@@ -242,6 +242,9 @@ export class Athlete {
   }
 
   fit(rest, volume) {
+    // Refresh the fitted NeDO graph before borrowing frame views. The
+    // change of fit can grow WebAssembly memory.
+    this.body?.api.refine_buffer();
     const { position: pos, skinWeight, skinIndex } = this.mesh.geometry.attributes;
     pos.array.set(this.original);
     skinWeight.array.set(this.weights);
@@ -430,7 +433,9 @@ export class Athlete {
       const attrs = this.mesh.geometry.attributes;
       // Keep the same solver clearance when the clothing is hidden.
       const lining = 4;
-      if (pane.constrain(attrs, lining, this.trunk) && this.body) {
+      // Finish the transition to the flat patch inside the lining
+      // allowance, including when the cloth has already compressed it.
+      if (pane.constrain(attrs, lining, this.trunk, 3) && this.body) {
         const used = this.pressure.spread(positions, pane, plane);
         // A free edge can move back over a corner of the sheet. Recover
         // its lost volume once, within the original displacement budget.
